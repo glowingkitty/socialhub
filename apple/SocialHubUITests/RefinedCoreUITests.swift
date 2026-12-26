@@ -27,12 +27,14 @@ final class RefinedCoreUITests: SocialHubUITestCase {
         let app = start("people")
         waitFor(app.scrollViews["people-list"], timeout: 30)
         snapshot(app, "\(device)-light-refined-core-people")
-        for (section, landmark) in [("posts", "post-composer"), ("chats", "chat-christopher"), ("spaces", "space-xhain")] {
+        for (section, landmark) in [("posts", "post-composer"), ("chats", "chat-christopher"), ("spaces", "spaces-list")] {
             app.terminate()
             app.launchArguments[app.launchArguments.count - 1] = section
             app.launch()
             waitFor(any(app, landmark), timeout: 30)
+            if section == "spaces" { waitFor(app.firstCard(of: section)) }
             snapshot(app, "\(device)-light-refined-core-\(section)")
+            if section == "spaces" { XCTAssertTrue(app.reveal(app.buttons["space-xhain"]), "Missing space-xhain") }
         }
     }
 
@@ -86,6 +88,25 @@ final class RefinedCoreUITests: SocialHubUITestCase {
         post.tap()
         XCTAssertTrue(any(app, "post-media-preview").waitForNonExistence(timeout: 10), "the box is empty again")
         waitFor(text(app, "Our garden today"))
+    }
+
+    func testAnOwnPhotoOpensAndCloses() {
+        let app = start("posts", extra: ["-SHPostPersistence", UUID().uuidString, "-SHTestPostPhoto"])
+        waitFor(any(app, "post-composer"), timeout: 30)
+        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
+        waitFor(any(app, "post-media-preview"))
+        typeText(into: any(app, "post-text-input"), "Our garden today")
+        app.buttons["share-post"].tap()
+        let row = app.buttons["latest-own-row"].firstMatch
+        waitFor(row)
+        row.tap()
+        let viewer = any(app, "media-viewer")
+        waitFor(viewer)
+        waitFor(app.buttons["media-like"])
+        snapshot(app, "\(device)-light-refined-core-photo-open")
+        app.buttons["close-media"].firstMatch.tap()
+        XCTAssertTrue(viewer.waitForNonExistence(timeout: 5))
+        waitFor(row)
     }
 
     func testACallStartsAndEnds() {

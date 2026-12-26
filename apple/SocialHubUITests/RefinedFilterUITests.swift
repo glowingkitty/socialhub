@@ -58,6 +58,19 @@ final class RefinedFilterUITests: SocialHubUITestCase {
         }
     }
 
+    /// 26 Dec 2026: taps in the sheet reached the cards behind it and opened one.
+    func testATapInTheSheetNeverOpensTheCardBehindIt() {
+        for section in ["events", "spaces"] {
+            let app = openFilter(section)
+            let sort = app.buttons["filter-sort"]
+            reveal(app, sort)
+            sort.tap()
+            XCTAssertTrue(app.buttons["sort-name"].waitForExistence(timeout: 5), "\(section): the sort page didn't open")
+            XCTAssertFalse(app.buttons["breadcrumb"].exists, "\(section): the page behind opened a card")
+            app.terminate()
+        }
+    }
+
     func testTheSortOrderIsAPageOfTheSheet() {
         let app = openFilter("events")
         let sort = app.buttons["filter-sort"]
