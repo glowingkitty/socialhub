@@ -546,7 +546,8 @@ try {
   // specs and timed out). A batch of many commits is refused: each fix goes through on its own.
   const webSpecs = selected('web');
   // What is live already was checked one by one and only comes back with the merge of main.
-  const commits = Number(git('rev-list', '--count', '--no-merges', `${base}..${revision}`, '--not', 'origin/main').trim());
+  // The limit keeps the web round short. A repair of red tests starts none (--finished-on), so there it is the finished round that counts.
+  const commits = Number(git('rev-list', '--count', '--no-merges', `${base}..${finishedOn ? sha(finishedOn) : revision}`, '--not', 'origin/main').trim());
   const batchLimit = Number(process.env.SOCIALHUB_TIER1_MAX_COMMITS ?? 25);
   if (commits > batchLimit && webSpecs.length > 120) {
     throw new Error(`Candidate is a batch of ${commits} commits selecting ${webSpecs.length} web specs: `
