@@ -600,7 +600,10 @@ try {
       const files = repaired({ red: first.red, changed: git('diff', '--no-renames', '--name-only', on, revision).split('\n').filter(Boolean), repeats: runsIn(repeatsHere, revision) });
       log(`Tier 1: the results of ${on.slice(0, 12)} are kept (${finishedLog}); only the repaired file runs again: ${files.join(', ')}`);
       record.finished_round = { log: finishedLog, on, here: repeatsHere, again: files };
-      return part('Tier 1 real backend, repaired test', () => realRun(revision, files)).then((run) => judge('real backend', 'real_red_on_dev', [run], files, (specs) => realRun(base, specs)));
+      // Every test of the file once, over four machines: on one it took 42 minutes (26 Dec 2026).
+      const shares = files.flatMap((spec) => [1, 2, 3, 4].map((n) => [spec, '--fully-parallel', `--shard=${n}/4`]));
+      return Promise.all(shares.map((share, n) => part(`Tier 1 real backend, repaired test ${n + 1}/${shares.length}`, () => realRun(revision, share))))
+        .then((runs) => judge('real backend', 'real_red_on_dev', runs, files, (specs) => realRun(base, specs)));
     }
     // The live version the repeats ran on: main, or an earlier one that main contains when a web fix went live meanwhile.
     const liveCommit = option('live') ? sha(option('live')) : main;
