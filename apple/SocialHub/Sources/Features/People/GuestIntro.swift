@@ -179,6 +179,7 @@ struct AccountDialogOverlay<Content: View>: View {
     let label: String
     let close: () -> Void
     @ViewBuilder let content: () -> Content
+    @State private var contentHeight: CGFloat?
 
     var body: some View {
         GeometryReader { proxy in
@@ -190,10 +191,14 @@ struct AccountDialogOverlay<Content: View>: View {
                     .ignoresSafeArea()
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)
-                ViewThatFits(in: .vertical) {
+                // One scroll view that is only as tall as its form, as in DemoMenu. A ViewThatFits between the form and a
+                // scrolling copy swapped copies when the keyboard took space, and the entries were lost with the first one.
+                ScrollView {
                     content().padding(padding)
-                    ScrollView { content().padding(padding) }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: contentHeight)
                 .frame(width: min(432, max(0, proxy.size.width - 32)))
                 .foregroundStyle(theme.ink)
                 .background(theme.surface, in: shape)
