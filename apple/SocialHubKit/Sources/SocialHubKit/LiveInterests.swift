@@ -2,7 +2,7 @@
 // added or made public (`interest_check {tag, kind}`); saving sends the public ones to the
 // account (`public_interests_set {ids, custom: [{tag, check_id}]}`, accounts only) and writes
 // the private ones into the end-to-end encrypted private profile (shared field `interests`,
-// `profile` → `profile_shared_set`, keeping the other shared fields). Your own interests are read
+// `profile_private_interests_set`, keeping the other shared fields). Your own interests are read
 // after sign-in (`me` → account.interests, `profile` → shared.interests); a connection's public
 // ones come with the connections rows, their private ones with `private_profile_refresh
 // {peer_id}`, at most every five minutes per person.
@@ -49,9 +49,10 @@ extension LiveSession {
             throw InterestError("Public interests need an account. Make them private or sign up.")
         }
         try await ensureGuestIdentity(.share)
-        var shared = try await sharedProfile()
-        shared["interests"] = split.privateInterests.isEmpty ? .null : Interests.wireJSON(split.privateInterests)
-        let saved = try await setSharedProfile(shared)
+        // Only this field: the core keeps everything else of the latest private profile.
+        let saved = try await call("profile_private_interests_set", [
+            "interests": split.privateInterests.isEmpty ? .null : Interests.wireJSON(split.privateInterests),
+        ])["shared"]
         ownPrivateInterests = Interests.fromWire(saved["interests"])
         onChange?()
     }
@@ -69,8 +70,42 @@ extension LiveSession {
         return OwnPublicProfile(try await call("public_profile_set", ["filter_profile": .object(fields)]))
     }
 
+    /// The own details People filters by, read again before they can be edited: saving replaces
+    /// what is stored (web `filterDetails.load`, own-details.ts). Waits for the sign-in to be
+    /// restored. "Not loaded" throws and never passes for "nothing stored": only nobody signed in
+    /// and no guest identity does. Returns the public ones (accounts only).
+    public func loadFilterDetails() async throws -> OwnPublicProfile? {
+        await start()
+        switch phase {
+        case .signedOut:
+            return nil
+        case .guest:
+            let shared = try await sharedProfile()
+            guard phase == .guest else { throw CancellationError() }
+            applyFilterDetails(shared)
+            return nil
+        case .signedIn:
+            let account = status?.accountId
+            let fields = try await publicProfile()
+            let me = try await call("me")
+            let shared = try await sharedProfile()
+            guard phase == .signedIn, status?.accountId == account else { throw CancellationError() }
+            ownInterests = Interests.fromWire((me["account"].isNull ? me : me["account"])["interests"])
+            applyFilterDetails(shared)
+            return fields
+        case .starting, .lockedElsewhere, .failed:
+            throw CoreError("device_storage_unavailable")
+        }
+    }
+
+    private func applyFilterDetails(_ shared: JSONValue) {
+        ownPrivateInterests = Interests.fromWire(shared["interests"])
+        ownPrivateFilterProfile = PeopleFilterProfile(wire: shared["filter_profile"])
+        onChange?()
+    }
+
     /// Your own interests: public from the account (accounts only), private from your encrypted
-    /// private profile. Failures leave none shown.
+    /// private profile. A failed read keeps what is shown: it says nothing about what is stored.
     public func refreshOwnInterests() async {
         if phase == .signedIn, let me = try? await call("me") {
             let account = me["account"].isNull ? me : me["account"]
@@ -78,7 +113,7 @@ extension LiveSession {
         } else if phase != .signedIn {
             ownInterests = []
         }
-        if let shared = try? await call("profile")["shared"] {
+        if let shared = try? await sharedProfile() {
             ownPrivateInterests = Interests.fromWire(shared["interests"])
             ownPrivateFilterProfile = PeopleFilterProfile(wire: shared["filter_profile"])
             // The own private name comes with the same private profile (web real.ts signedIn).
@@ -86,8 +121,6 @@ extension LiveSession {
             ownPrivateName = name.isEmpty ? nil : name
             // About me: the text and home city for people you've met (end-to-end encrypted).
             applyOwnAbout(shared)
-        } else {
-            ownPrivateInterests = []
         }
         onChange?()
     }

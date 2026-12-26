@@ -427,7 +427,9 @@ impl<T: Transport> Client<T> {
     }
 
     /// The owner's shared fields (no key): `{"shared":{…},"shared_version":n|null,
-    /// "shared_published":bool}`.
+    /// "shared_published":bool,"shared_loaded":bool}`. `shared_loaded` is false while this device
+    /// has never read the account's record: `shared` is then unknown, not empty, and must not be
+    /// edited or written back.
     /// `home_address` is the own address and who sees it (`{"address","visibility"}`, see
     /// `crate::home_address`); for apps written before it left the shared fields, the address
     /// is also shown as `shared.home_address` (stored form). It is never published with them.
@@ -449,6 +451,7 @@ impl<T: Transport> Client<T> {
             "shared": shared,
             "shared_version": p["version"],
             "shared_published": p["published"] == true,
+            "shared_loaded": self.token.is_null() || p["synced_at"].is_u64(),
             "home_address": self.home_address_view(),
         })
     }
@@ -660,6 +663,21 @@ impl<T: Transport> Client<T> {
             }
             if !attributes.is_empty() {
                 fields.insert("filter_profile".into(), profile);
+            }
+            Ok(shared)
+        })
+    }
+
+    /// Set or clear (null or empty) only the private interests (`profile_private_interests_set`),
+    /// keeping every other shared field of the latest version.
+    pub fn set_private_interests(&mut self, interests: &Value) -> Result<Value> {
+        let interests = normalize_shared(&json!({ "interests": interests }))?["interests"].clone();
+        self.change_shared(|mut shared| {
+            let fields = shared.as_object_mut().context("invalid_shared")?;
+            if interests.is_null() {
+                fields.remove("interests");
+            } else {
+                fields.insert("interests".into(), interests.clone());
             }
             Ok(shared)
         })
