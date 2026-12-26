@@ -148,7 +148,8 @@ the protection. Every app folder is excluded from device and iCloud backups.
 | Consent, app lock on/off, preferences (recent emoji, video muted, map layers, model consents, notification switches, calendar mode off/add/keep) | UserDefaults | clear (no personal data) | in backups | sign-out (prefix) |
 | Spotlight: contacts and public posts, events, spaces (only when "Show in Search" is on) | CoreSpotlight | system index (friends-only posts are no longer indexed) | system | sign-out, app lock, switch off |
 | Chat reminder, birthday, catch-up and message notifications | UNUserNotificationCenter / lock screen | system | system | delivered; withdrawn on sync and sign-out |
-| Public directory pages, public HTTP responses, MapKit tiles | Caches | clear (public) | Caches | sign-out, system |
+| Public directory pages: up to 96 people with their public profile and distance from the own city, and that city's point (~10 km); shown for 24 h | Caches `public-directory-*.json` | clear | Caches | sign-out here or elsewhere, account deletion, system |
+| Public HTTP responses, MapKit tiles | Caches | clear (public) | Caches | sign-out, system |
 
 Privacy manifests (`PrivacyInfo.xcprivacy`): app (UserDefaults CA92.1, FileTimestamp C617.1/3B52.1,
 DiskSpace E174.1/85F4.1, SystemBootTime 35F9.1), notification extension, share extension, widgets
