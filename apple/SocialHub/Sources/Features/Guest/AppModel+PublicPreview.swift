@@ -12,10 +12,21 @@ extension AppModel {
     /// Whether the public preview applies: live mode, no account on this device.
     var showsPublicPreview: Bool { guest.active && (guest.isLive || publicPreview != nil) }
 
-    var publicAPI: URL? { URL(string: DataMode.apiURL) }
+    var publicAPI: URL? {
+        #if DEBUG
+        if SignupTestCore.active { return nil } // the signup test never asks the live server
+        #endif
+        return URL(string: DataMode.apiURL)
+    }
 
     /// Loads (or reloads) the public preview when People or Posts appears (web GuestBrowse effect).
     func loadPublicPreview() async {
+        #if DEBUG
+        if SignupTestCore.active {
+            publicPreview = PublicPreview()
+            return
+        }
+        #endif
         guard guest.isLive, showsPublicPreview, let api = publicAPI else { return }
         do {
             let data = try await Self.publicGet(PublicPreviewAPI.previewURL(api: api))

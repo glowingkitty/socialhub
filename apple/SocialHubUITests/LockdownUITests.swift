@@ -136,42 +136,42 @@ final class LockdownUITests: SocialHubUITestCase {
         waitFor(text(app, "Lockdown is off"))
     }
 
-    /// LD-18: under a public post the comment field only says why.
-    func testAPublicCommentIsRefused() {
-        let app = launch(section: "posts", extra: look + ["-SHLockdownOn"])
-        let open = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'comments-'")).firstMatch
-        waitFor(open, timeout: 30)
-        for button in app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'comments-'")).allElementsBoundByIndex where button.isHittable {
-            button.tap()
-            let off = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'comment-off-'")).firstMatch
-            guard off.waitForExistence(timeout: 3) else { button.tap(); continue }
-            off.tap()
-            waitFor(any(app, "lockdown-notice"))
-            XCTAssertTrue(text(app, "Public comments show your username").exists)
-            shot(app, "lockdown-public-comment")
-            return
+    /// Scrolls down the posts until the button can be tapped (friends' posts come first).
+    /// The first of `identifiers` that comes into view counts.
+    private func reach(_ app: XCUIApplication, _ identifiers: String..., line: UInt = #line) -> XCUIElement {
+        for _ in 0..<14 {
+            if let id = identifiers.first(where: { app.buttons[$0].firstMatch.exists && app.buttons[$0].firstMatch.isHittable }) {
+                return app.buttons[id].firstMatch
+            }
+            app.swipeUp(velocity: .slow)
         }
-        XCTFail("no public post with comments on the first screen")
+        XCTFail("\(identifiers) can't be reached", line: line)
+        return app.buttons[identifiers[0]].firstMatch
     }
 
-    /// LD-19: a like on a public post opens the notice and stays off.
+    /// LD-18: under a public post the comment field only says why. "drawing" is Lena's public post.
+    func testAPublicCommentIsRefused() {
+        let app = launch(section: "posts", extra: look + ["-SHLockdownOn"])
+        waitFor(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'comments-'")).firstMatch, timeout: 30)
+        reach(app, "comments-drawing").tap()
+        reach(app, "comment-off-drawing").tap()
+        waitFor(any(app, "lockdown-notice"))
+        XCTAssertTrue(text(app, "Public comments show your username").exists)
+        shot(app, "lockdown-public-comment")
+    }
+
+    /// LD-19: a like on a public post opens the notice and stays off. These sample
+    /// posts are public and not liked yet.
     func testAPublicLikeIsRefused() {
         let app = launch(section: "posts", extra: look + ["-SHLockdownOn"])
-        let like = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'like-'")).firstMatch
-        waitFor(like, timeout: 30)
-        var tries = 0
-        while !like.isHittable, tries < 6 { app.swipeUp(velocity: .slow); tries += 1 }
-        let likes = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'like-'")).allElementsBoundByIndex
-        for button in likes where button.isHittable && !button.isSelected {
-            button.tap()
-            if any(app, "lockdown-notice").waitForExistence(timeout: 2) {
-                XCTAssertTrue(text(app, "Likes on public posts aren’t anonymous").exists)
-                app.buttons["lockdown-notice-ok"].tap()
-                XCTAssertTrue(any(app, "lockdown-notice").waitForNonExistence(timeout: 5))
-                XCTAssertFalse(button.isSelected, "nothing was liked")
-                return
-            }
-        }
-        XCTFail("no public post on the first screen")
+        waitFor(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'like-'")).firstMatch, timeout: 30)
+        let like = reach(app, "like-garden", "like-studio-motion", "like-repair-cafe-update", "like-open-workbench")
+        XCTAssertFalse(like.isSelected)
+        like.tap()
+        waitFor(any(app, "lockdown-notice"))
+        XCTAssertTrue(text(app, "Likes on public posts aren’t anonymous").exists)
+        app.buttons["lockdown-notice-ok"].tap()
+        XCTAssertTrue(any(app, "lockdown-notice").waitForNonExistence(timeout: 5))
+        XCTAssertFalse(like.isSelected, "nothing was liked")
     }
 }

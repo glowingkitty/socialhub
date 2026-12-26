@@ -21,6 +21,12 @@ final class ProfileImagesUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// The callback the last tap ran; the preview shows it a moment after the tap.
+    private func expectAction(_ app: XCUIApplication, _ value: String, line: UInt = #line) {
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'preview-action' AND label == %@", value)).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "expected \(value)", line: line)
+    }
+
     private func text(_ app: XCUIApplication, containing value: String) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
     }
@@ -177,7 +183,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             let skip = app.buttons["profile-photos-skip"]
             XCTAssertEqual(skip.label, "Skip for now")
             skip.tap()
-            XCTAssertEqual(element(app, "preview-action").label, "skip")
+            expectAction(app, "skip")
         }
         step("publicChecking") { app in
             XCTAssertEqual(app.buttons["pps-choose"].label, "Checking your photo…")
@@ -211,7 +217,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             let ratherNot = app.buttons["face-rather-not"]
             XCTAssertEqual(ratherNot.label, "I'd rather not")
             ratherNot.tap()
-            XCTAssertEqual(element(app, "preview-action").label, "rather-not")
+            expectAction(app, "rather-not")
         }
         step("privateNamed") { app in
             XCTAssertEqual(element(app, "profile-name").label, "Christopher", "the header shows the typed private name")
@@ -232,7 +238,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             let next = app.buttons["profile-photos-continue"]
             XCTAssertEqual(next.label, "Continue")
             next.tap()
-            XCTAssertEqual(element(app, "preview-action").label, "continue")
+            expectAction(app, "continue")
         }
         // Lockdown on (docs/specs/lockdown.md LD-2): name and photo optional, no "rather not".
         step("privateLockdown") { app in
