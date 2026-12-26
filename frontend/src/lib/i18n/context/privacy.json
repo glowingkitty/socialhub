@@ -18,6 +18,7 @@
   "lockdownLead": "One line under the title \"Lockdown mode\"",
   "lockdownSection": "Heading above the row \"Lockdown mode\" in Settings > Privacy",
   "lockdownSetting": "Row in Settings > Privacy; its value is On or Off",
+  "lockdownOpen": "Line under Lockdown mode in Settings while some of its settings haven't been changed yet",
   "lockdownTurnOn": "Main button: turn lockdown mode on",
   "lockdownTurnOff": "Main button: turn lockdown mode off",
   "lockdownTileSearch": "Tile under an icon, at most three short lines: others can't find you by searching",

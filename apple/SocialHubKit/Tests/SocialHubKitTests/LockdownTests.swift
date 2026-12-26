@@ -65,7 +65,8 @@ final class LockdownTests: XCTestCase {
         }
         let loaded = try await core.load()
         XCTAssertTrue(loaded)
-        let steps = try await core.set(true, places: .blur)
+        try await core.set(true, places: .blur)
+        let steps = try await core.plan(true)
         XCTAssertEqual(steps.count, 3)
         XCTAssertEqual(calls[1].0, "lockdown_set")
         XCTAssertEqual(calls[1].1, ["on": true, "places": "blur"])
@@ -160,6 +161,75 @@ final class LockdownTests: XCTestCase {
         XCTAssertNil(prefs.string(forKey: "socialhub-lockdown-v1"))
     }
 
+    /// The app was closed after the first setting: the next start sends only what is still missing.
+    func testAnInterruptedSwitchIsFinishedAtTheNextStart() async throws {
+        let server = LockdownServer()
+        let prefs = PrivatePrefs.for(UserDefaults(suiteName: "LockdownTests-\(UUID().uuidString)")!)
+        LockdownLogic.setOpen(LockdownOpen(on: true, places: .blur), "a", prefs)
+        let first = try await server.core.finish("a", prefs: prefs, sleep: { _ in server.closed = !server.changed.isEmpty }, current: { !server.closed })
+        XCTAssertTrue(first, "the closed run stops")
+        XCTAssertEqual(server.changed, ["last_seen"])
+        XCTAssertEqual(LockdownLogic.open("a", prefs), LockdownOpen(on: true, places: nil), "still open")
+
+        let done = try await server.core.finish("a", prefs: prefs, sleep: { _ in }, current: { true })
+        XCTAssertTrue(done)
+        XCTAssertEqual(server.changed, ["last_seen", "directory", "message_requests"], "each once")
+        XCTAssertNil(LockdownLogic.open("a", prefs))
+        XCTAssertTrue(LockdownLogic.knows("a", prefs))
+    }
+
+    func testAFailedSettingStaysOpenAndIsTriedAgain() async throws {
+        let server = LockdownServer()
+        server.failOnce = "directory"
+        let prefs = PrivatePrefs.for(UserDefaults(suiteName: "LockdownTests-\(UUID().uuidString)")!)
+        LockdownLogic.setOpen(LockdownOpen(on: true, places: nil), "a", prefs)
+        let first = try await server.core.finish("a", prefs: prefs, sleep: { _ in }, current: { true })
+        XCTAssertFalse(first)
+        XCTAssertNotNil(LockdownLogic.open("a", prefs))
+        let second = try await server.core.finish("a", prefs: prefs, sleep: { _ in }, current: { true })
+        XCTAssertTrue(second)
+        XCTAssertEqual(server.changed, ["last_seen", "message_requests", "directory"])
+        XCTAssertNil(LockdownLogic.open("a", prefs))
+    }
+
+    /// The core's plan leaves out a setting it can't read: an empty plan alone proves nothing.
+    func testAnEmptyPlanIsNotEnoughWhileSearchStillFindsThem() async throws {
+        let server = LockdownServer()
+        server.planIsBlind = true
+        let prefs = PrivatePrefs.for(UserDefaults(suiteName: "LockdownTests-\(UUID().uuidString)")!)
+        LockdownLogic.setOpen(LockdownOpen(on: true, places: nil), "a", prefs)
+        let done = try await server.core.finish("a", prefs: prefs, sleep: { _ in }, current: { true })
+        XCTAssertFalse(done)
+        XCTAssertNotNil(LockdownLogic.open("a", prefs))
+    }
+
+    /// Switched off on another device meanwhile: nothing is sent, the mark goes.
+    func testASwitchUndoneElsewhereIsNotFinished() async throws {
+        let server = LockdownServer()
+        server.on = false
+        let prefs = PrivatePrefs.for(UserDefaults(suiteName: "LockdownTests-\(UUID().uuidString)")!)
+        LockdownLogic.setOpen(LockdownOpen(on: true, places: .delete), "a", prefs)
+        let done = try await server.core.finish("a", prefs: prefs, sleep: { _ in }, current: { true })
+        XCTAssertTrue(done)
+        XCTAssertTrue(server.changed.isEmpty)
+        XCTAssertNil(LockdownLogic.open("a", prefs))
+    }
+
+    func testEveryStoredSwitchIsEquallyLong() {
+        let prefs = PrivatePrefs.for(UserDefaults(suiteName: "LockdownTests-\(UUID().uuidString)")!)
+        let all: [LockdownOpen?] = [nil] + [true, false].flatMap { on in
+            [LockdownOpen(on: on, places: nil)] + LockdownPlaces.allCases.map { LockdownOpen(on: on, places: $0) }
+        }
+        var lengths: Set<Int> = []
+        for open in all {
+            LockdownLogic.setOpen(open, "a", prefs)
+            XCTAssertEqual(LockdownLogic.open("a", prefs), open)
+            XCTAssertNil(LockdownLogic.open("b", prefs), "another account's switch is not ours")
+            lengths.insert(prefs.string(forKey: LockdownLogic.knownKey)?.count ?? 0)
+        }
+        XCTAssertEqual(lengths.count, 1)
+    }
+
     /// A device counts as informed only for the account whose switch it has read.
     func testTheReadSwitchBelongsToOneAccount() {
         let prefs = PrivatePrefs.for(UserDefaults(suiteName: "LockdownTests-\(UUID().uuidString)")!)
@@ -188,5 +258,38 @@ final class LockdownTests: XCTestCase {
         #else
         throw XCTSkip("Backup flags exist on Apple platforms only")
         #endif
+    }
+}
+
+/// The core's lockdown commands over three ordinary settings.
+@MainActor
+private final class LockdownServer {
+    var on = true
+    var failOnce: String?
+    var planIsBlind = false
+    var closed = false
+    var changed: [String] = []
+    private let settings = ["last_seen", "directory", "message_requests"]
+
+    var core: LockdownCore {
+        LockdownCore { [self] op, args in
+            switch op {
+            case "lockdown": return ["on": .bool(on)]
+            case "lockdown_plan":
+                let open = planIsBlind ? [] : settings.filter { !changed.contains($0) }
+                return .array(open.map { ["setting": .string($0), "value": false, "command": "change", "args": ["setting": .string($0)]] })
+            case "discovery_settings":
+                return ["listed": .bool(!changed.contains("directory")), "message_requests": .bool(!changed.contains("message_requests"))]
+            case "change":
+                let setting = args["setting"].string ?? ""
+                if failOnce == setting {
+                    failOnce = nil
+                    throw CoreError("offline")
+                }
+                changed.append(setting)
+                return [:]
+            default: return [:]
+            }
+        }
     }
 }
