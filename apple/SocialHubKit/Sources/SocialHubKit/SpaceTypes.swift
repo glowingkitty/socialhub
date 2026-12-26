@@ -1,3 +1,4 @@
+// i18n-ignore-file: the stored category values; the shown names are L10n.Spaces
 // The types a space can be given (owner decision, 25 December 2026): a physical place run by a
 // community, open to people, where one can drop in regularly. `rawValue` is what is stored in
 // `category`; other stored types stay and are shown as they are.

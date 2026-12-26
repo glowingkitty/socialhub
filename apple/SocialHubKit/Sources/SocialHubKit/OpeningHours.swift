@@ -112,6 +112,7 @@ public struct OpeningWeek: Hashable, Sendable {
     private static let day = "(?:mo(?:n(?:day)?)?|tu(?:e(?:s(?:day)?)?)?|we(?:d(?:nesday)?)?|th(?:u(?:r(?:s(?:day)?)?)?)?|fr(?:i(?:day)?)?|sa(?:t(?:urday)?)?|su(?:n(?:day)?)?)"
     private static let dayWords = "(\(day)(?:\\s*[-–,]\\s*\(day))*)"
     private static let time = "(\\d{1,2}):(\\d{2})\\s*[-–]\\s*(\\d{1,2}):(\\d{2})"
+    // i18n-ignore: a pattern for OpenStreetMap opening hours
     private static let open = "^(?:open\\s+)?\(dayWords)(?:\\s*[·,:]\\s*|\\s+)\(time)$"
     private static let closed = "^\(dayWords)\\s+(?:off|closed)$"
 

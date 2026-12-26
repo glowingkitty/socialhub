@@ -223,6 +223,7 @@ struct SectionViewButtons: View {
             }
     }
 
+    @ViewBuilder
     private var current: some View {
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: Self.spacing))
             : AnyLayout(VStackLayout(spacing: Self.spacing))
