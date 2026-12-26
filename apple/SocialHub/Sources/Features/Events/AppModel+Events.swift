@@ -90,7 +90,7 @@ extension AppModel {
         }.sorted { (ItemDates.date($0.startsAt) ?? .distantFuture) < (ItemDates.date($1.startsAt) ?? .distantFuture) }
     }
 
-    /// "Is it one of these?" while creating an event (web EventComposer, `events.similar`):
+    /// "Is it one of these?" when publishing an event for everyone (web EventComposer, `events.similar`):
     /// accounts ask the server, signed-out visitors the public endpoint, the demo its own events.
     func similarEvents(_ query: SimilarEvents.Query) async -> [EventItem] {
         if let live = liveItems { return (try? await live.similarEvents(query)) ?? [] }

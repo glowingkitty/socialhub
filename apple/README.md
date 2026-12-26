@@ -1796,11 +1796,12 @@ dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
   read-only full-screen picture in ProfilePage (large), owned by the profile chat.
 
 - Event duplicate check, "Is it one of these?" (5 Dec 2026; web `EventComposer.tsx`,
-  `lib/similar-events.ts`, 8ff04a9; server `GET /events/similar`, e20e3a7): creating an event
-  waits 300 ms after a title of 3+ characters (with the start once it changed and the map point
-  once found) and shows at most five public events of other people with cover, date, time and
+  `lib/similar-events.ts`, 8ff04a9; server `GET /events/similar`, e20e3a7): publishing an event
+  for everyone looks once (title, start and place; at most two seconds, never while typing and
+  never for another audience, 26 Dec; until the core's own two-second
+  limit ships, `c4d286720`, a hanging search can still delay the request after it) and shows at most five public events of other people with cover, date, time and
   place; picking one closes the composer and opens that event (`AppModel.openSimilarEvent`, the
-  live event joins the list first), "None of these, create mine" hides them. Live: core
+  live event joins the list first), "None of these, create mine" publishes. Live: core
   `events_similar` (`LiveSession.similarEvents`); signed out `/public/events/similar`; demo: kit
   `SimilarEvents.matches` (the server's rules). Kit: `SimilarEventsTests` (words, title/date/place
   rules, own/private/over excluded, at most five, online vs a chosen place, core args and the

@@ -42,15 +42,26 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         waitFor(element)
     }
 
-    /// "Is it one of these?" (web events-projects.spec.ts "creating an event suggests existing ones"):
-    /// typing a title like a demo event suggests it; picking opens it to join; "None of these"
-    /// hides them and creating still works.
+    /// "Is it one of these?" (web events-projects.spec.ts "publishing an event for everyone shows
+    /// existing ones first"): nothing while typing; "Create event" shows an event like it; picking
+    /// opens it to join; "None of these, create mine" publishes. Another audience: never compared.
     func testSimilarEventsSuggestOpenAndCreateAnyway() {
+        func publish(_ app: XCUIApplication, for audience: String? = nil) {
+            openComposer(app)
+            typeText(into: app.textFields["event-title"], "Crafting night")
+            XCTAssertFalse(any(app, "event-similar").waitForExistence(timeout: 1))
+            advance(app, "event")
+            chooseEventSpace(app)
+            advance(app, "event")
+            if let audience {
+                reveal(app, app.buttons[audience])
+                app.buttons[audience].tap()
+            }
+            reveal(app, app.buttons["event-save"])
+            app.buttons["event-save"].tap()
+        }
         let app = launch(section: "events")
-        openComposer(app)
-        typeText(into: app.textFields["event-title"], "Cr")
-        XCTAssertFalse(any(app, "event-similar").waitForExistence(timeout: 1))
-        typeText(into: app.textFields["event-title"], "afting night")
+        publish(app)
         let suggestion = app.buttons["event-similar-crafting"]
         waitFor(suggestion)
         XCTAssertEqual(suggestion.label, "Open Neurodivergent Crafting Night")
@@ -59,20 +70,19 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["Neurodivergent Crafting Night"])
 
         let fresh = launch(section: "events")
-        openComposer(fresh)
-        typeText(into: fresh.textFields["event-title"], "Crafting night")
-        waitFor(fresh.buttons["event-similar-crafting"])
-        fresh.buttons["event-similar-dismiss"].tap()
-        XCTAssertTrue(any(fresh, "event-similar").waitForNonExistence(timeout: 2))
-        advance(fresh, "event")
-        chooseEventSpace(fresh)
-        advance(fresh, "event")
-        let save = fresh.buttons["event-save"]
-        reveal(fresh, save)
-        save.tap()
+        publish(fresh)
+        let anyway = fresh.buttons["event-similar-dismiss"]
+        waitFor(anyway)
+        reveal(fresh, anyway)
+        anyway.tap()
         XCTAssertTrue(any(fresh, "event-composer").waitForNonExistence(timeout: 3))
         // The new event opens (one's own events are never suggested: SimilarEventsTests).
         waitFor(fresh.staticTexts["Crafting night"])
+
+        let friends = launch(section: "events")
+        publish(friends, for: "audience-close")
+        XCTAssertTrue(any(friends, "event-composer").waitForNonExistence(timeout: 3))
+        waitFor(friends.staticTexts["Crafting night"])
     }
 
     func testAddressIsRequiredAndOnlineNudgesToMeetInPerson() {

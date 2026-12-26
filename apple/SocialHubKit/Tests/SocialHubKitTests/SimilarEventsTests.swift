@@ -1,4 +1,4 @@
-// "Is it one of these?" while creating an event: the demo's rules (the same as the server's) and
+// "Is it one of these?" when publishing an event for everyone: the demo's rules (the same as the server's) and
 // the arguments sent to the core and the public endpoint. Fake clock: every check passes `now`.
 //
 // Web counterpart: frontend/tests/unit/similar-events.spec.ts (similar-events.ts)
@@ -37,6 +37,58 @@ final class SimilarEventsTests: XCTestCase {
         XCTAssertFalse(SimilarEvents.shouldSearch("la"))
         XCTAssertFalse(SimilarEvents.shouldSearch("the and"))
         XCTAssertTrue(SimilarEvents.shouldSearch("Lan"))
+    }
+
+    func testOnlyAnEventForEveryoneIsCompared() {
+        for audience in ItemAudience.allCases where audience != .everyone {
+            XCTAssertNil(SimilarEvents.query(title: "Lantern walk", audience: audience, startsAt: "2026-12-10T19:00:00+01:00"), audience.rawValue)
+        }
+        XCTAssertEqual(SimilarEvents.query(title: " Lantern walk ", audience: .everyone), .init(title: "Lantern walk"))
+        XCTAssertNil(SimilarEvents.query(title: "la", audience: .everyone))
+    }
+
+    func testPublishingNeverWaitsForASlowSearch() async {
+        let found = [item("walk", "Lantern walk")]
+        let quick = await SimilarEvents.inTime(5) { found }
+        XCTAssertEqual(quick, found)
+        let began = Date()
+        let slow = await SimilarEvents.inTime(0.05) { try? await Task.sleep(for: .seconds(30)); return found }
+        XCTAssertEqual(slow, [])
+        XCTAssertLessThan(Date().timeIntervalSince(began), 5)
+        XCTAssertLessThanOrEqual(SimilarEvents.wait, 2)
+    }
+
+    func testCancellingStopsTheSearch() async {
+        let stopped = expectation(description: "search stopped")
+        let search = Task {
+            await SimilarEvents.inTime(30) {
+                try? await Task.sleep(for: .seconds(30))
+                if Task.isCancelled { stopped.fulfill() }
+                return []
+            }
+        }
+        try? await Task.sleep(for: .milliseconds(50))
+        search.cancel()
+        let found = await search.value
+        XCTAssertEqual(found, [])
+        await fulfillment(of: [stopped], timeout: 5)
+    }
+
+    /// The title of a private event goes nowhere: the app searches in one place only, while
+    /// publishing, with a query that exists for everyone's events alone.
+    func testTheAppSearchesOnlyWhilePublishing() throws {
+        var apple = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { apple.deleteLastPathComponent() }
+        let sources = apple.appendingPathComponent("SocialHub/Sources")
+        var calls: [String] = []
+        for case let file as URL in try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)) where file.pathExtension == "swift" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            calls += Array(repeating: file.lastPathComponent, count: text.components(separatedBy: "model.similarEvents(").count - 1)
+        }
+        XCTAssertEqual(calls, ["EventForm.swift"])
+        let form = try String(contentsOf: sources.appendingPathComponent("Features/Events/EventForm.swift"), encoding: .utf8)
+        XCTAssertFalse(form.contains("SimilarEvents.Query("), "only SimilarEvents.query decides, by audience")
+        XCTAssertEqual(form.components(separatedBy: "mayPublish(").count - 1, 2, "declared once, called once: in submit")
     }
 
     func testTitleOnlyFindsPublicEventsOfOthersThatAreNotOver() {

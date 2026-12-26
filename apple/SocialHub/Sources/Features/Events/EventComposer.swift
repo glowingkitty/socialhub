@@ -21,7 +21,10 @@ import SwiftUI
 import SocialHubKit
 
 struct EventComposer: View {
+    /// "Is it one of these?", to scroll there.
+    static let similarId = "event-similar"
     @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
     let close: () -> Void
     @State private var form: EventForm
 
@@ -31,22 +34,25 @@ struct EventComposer: View {
     }
 
     var body: some View {
-        Group {
-            if RefinedDesign.isOn { RefinedEventSheet(form: form, close: close) } else { EventSteps(form: form, close: close) }
+        ScrollViewReader { reader in
+            Group {
+                if RefinedDesign.isOn { RefinedEventSheet(form: form, close: close) } else { EventSteps(form: form, close: close) }
+            }
+            // Existing events appear while the person looks at the button: bring them into view and say so.
+            .onChange(of: form.similar) { _, found in
+                guard !found.isEmpty else { return }
+                AccessibilityNotification.Announcement("\(SimilarEvents.heading) \(SimilarEvents.hint)").post() // i18n-ignore: two translated sentences
+                Task { withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(Self.similarId, anchor: .center) } }
+            }
         }
             .onAppear { form.load(model) }
+            .onChange(of: form.audience) { form.stopComparing() }
+            .onDisappear { form.stopComparing() }
             .task(id: form.sharedLink) {
                 guard let link = form.sharedLink else { return }
                 let found = await EventPageLookup.read(link)
                 guard !Task.isCancelled else { return }
                 form.applyShared(found)
-            }
-            .task(id: form.similarQuery) {
-                guard let query = form.similarQuery else { form.similar = []; return }
-                try? await Task.sleep(nanoseconds: UInt64(SimilarEvents.debounceMs) * 1_000_000)
-                guard !Task.isCancelled else { return }
-                let found = await model.similarEvents(query)
-                if !Task.isCancelled { form.similar = found }
             }
     }
 
@@ -75,7 +81,6 @@ private struct EventSteps: View {
             if form.editing || form.step == 0 {
                 ItemTextField(label: L10n.Events.fieldName, identifier: "event-title", text: $form.title)
                 if !form.lookupStatus.isEmpty { ItemHint(text: form.lookupStatus, identifier: "event-share-lookup") }
-                if !form.editing && !form.dismissed && !form.similar.isEmpty { similarField }
                 ItemTextField(label: L10n.Events.fieldDescription, identifier: "event-description", text: $form.text, limit: 4000, multiline: true)
                 if !form.parentOptions(model).isEmpty || !form.parentEventId.isEmpty { conferencePicker }
                 when
@@ -96,6 +101,7 @@ private struct EventSteps: View {
                 signupField
                 audienceField
             }
+            if !form.similar.isEmpty { similarField.id(EventComposer.similarId) }
             let status = ItemCopy.progress(form.stage)
             if !status.isEmpty {
                 Text(status).font(.lexend(14.4)).foregroundStyle(theme.ink).accessibilityIdentifier("item-status")
@@ -119,7 +125,8 @@ private struct EventSteps: View {
                         .accessibilityIdentifier("event-similar-\(item.id)")
                 }
             }
-            ItemButton(title: SimilarEvents.dismiss, kind: .outline, identifier: "event-similar-dismiss") { form.dismissed = true; form.similar = [] }
+            ItemButton(title: SimilarEvents.dismiss, kind: .outline, identifier: "event-similar-dismiss") { form.submit(model, close: close) }
+                .disabled(form.saving || form.busy)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
