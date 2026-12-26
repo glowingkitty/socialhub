@@ -188,6 +188,8 @@ struct GatheringUnavailable: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
     let kind: GatheringKind
+    /// The id that was opened; an event nobody lists (over, old notice) is asked from the server.
+    var id: String? = nil
     @State private var loading = true
 
     var body: some View {
@@ -214,6 +216,7 @@ struct GatheringUnavailable: View {
         }
         .task {
             if kind == .event { model.refreshEvents() } else { model.refreshSpaces() }
+            if kind == .event, let id { await model.openUnlisted(id) }
             // The refresh runs in its own task; give it a moment before saying it isn't there.
             try? await Task.sleep(for: .seconds(model.guest.isLive ? 2.5 : 0))
             loading = false

@@ -61,6 +61,7 @@ import { panels, openPanel, closePanel } from "#lib/panels";
 import { demo, ui, personById, saveDemo } from "#lib/demo";
 import { saveSpace } from "#lib/space-save";
 import GatheringCard from "#lib/components/GatheringCard";
+import CardList from "#lib/components/CardList";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
@@ -576,7 +577,7 @@ export default function SpacesPage({
                 }
               >
                 {(group) => (
-                  <div className="sc-spacespage cards collection-card-list">
+                  <CardList className="sc-spacespage">
                     {group.items.map((item) => (
                       <GatheringCard
                         dummy={!!item.dummy}
@@ -588,7 +589,7 @@ export default function SpacesPage({
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}
-                  </div>
+                  </CardList>
                 )}
               </SectionList>
             </SectionOverview>

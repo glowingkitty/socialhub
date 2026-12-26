@@ -398,5 +398,15 @@
   "filterImInterested": "Ich bin interessiert",
   "showEvents": "{count, plural, =0 {Keine Events} one {# Event anzeigen} other {# Events anzeigen}}",
   "sectionAbout": "Über das Event",
-  "projectAbout": "Über das Projekt"
+  "projectAbout": "Über das Projekt",
+  "timeScope": "Bevorstehende oder vergangene Events",
+  "timeUpcoming": "Bevorstehend",
+  "timePast": "Vergangen",
+  "statusWent": "War dabei",
+  "myEvents": "Meine Events",
+  "emptyUpcomingOwn": "Noch keine bevorstehenden Events. Tritt einem bei, dann erscheint es hier.",
+  "emptyPastOwn": "Events, bei denen du dabei warst, erscheinen hier, sobald sie vorbei sind.",
+  "emptyPast": "Keine vergangenen Events.",
+  "familiarWentOne": "{name} war dabei",
+  "youWent": "Du warst dabei"
 }

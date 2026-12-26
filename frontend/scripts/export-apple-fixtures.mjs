@@ -44,6 +44,8 @@ try {
       createdAt: post.createdAt ? (Date.parse(post.createdAt) - Date.UTC(2001, 0, 1)) / 1000 : undefined,
     })),
     events: fixtures.events,
+    // Over already: the demo history behind "Past" (web event-history.ts).
+    pastEvents: fixtures.pastEvents,
     spaces: fixtures.spaces,
     conversations: fixtures.conversations.map(chat => ({
       ...chat,

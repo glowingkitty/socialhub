@@ -3,7 +3,8 @@
 // lock on what only you added, and simple rows for their home address and where you met;
 // strangers see their public links; your own About me is edited in place, OwnAboutView.swift),
 // We both have met
-// ("Familiar faces": real mutual connections only), Events and Projects.
+// ("Familiar faces": real mutual connections only), Events (Upcoming / Past, the past ones also
+// from this device's history) and Projects.
 //
 // A hidden-post notice's link pins that post (yours, hidden after a report) at the top of your own
 // Posts tab, marked, with the next step and Appeal, and marks the notice seen.
@@ -12,7 +13,7 @@
 // PostsOverview.css (.hidden-post-pin),
 // ProfilePage.css, frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
 // frontend/src/lib/components/PrivateMessengers.tsx, PublicLinks.tsx, frontend/src/lib/mutual.ts,
-// ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx (events), ProjectCard.tsx/.css
+// ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx, EventsPage.tsx (events, EventTimeSwitch), ProjectCard.tsx/.css
 // About me interests: frontend/src/lib/components/InterestChips.tsx (Features/Interests).
 import SwiftUI
 import MapKit
@@ -35,6 +36,8 @@ struct ProfileTabContent: View {
     let openMapPosts: ([String]) -> Void
     let setEventsMap: (Bool) -> Void
     @State private var locationFilter: MapLocationFilter?
+    /// The Events tab's Upcoming / Past switch.
+    @State private var eventTime: EventTimeScope = .upcoming
     let destination: OwnPostDestination?
     let openProject: (String) -> Void
     /// The standing for the pinned hidden post's next step (loaded when one is pinned).
@@ -219,14 +222,21 @@ struct ProfileTabContent: View {
 
     @ViewBuilder private var events: some View {
         let items = model.profileEvents(of: person, own: own)
-        let events = Gatherings.filterEvents(items, search: views.eventsSearch, goingOnly: views.eventsGoing, hostName: { model.person($0)?.name })
-        let groups = locationFilter?.eventGroups(events) ?? Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
-                                            pointOf: { model.point(of: $0) })
+        // Upcoming as listed, or past newest first (web EventsPage `profileTime`).
+        let split = Joined.split(items)
+        let past = eventTime == .past
+        let events = Gatherings.filterEvents(past ? split.past : split.upcoming, search: views.eventsSearch, goingOnly: views.eventsGoing,
+                                             hostName: { model.person($0)?.name })
+        let groups = past ? (events.isEmpty ? [] : [ListGroup(key: "past", items: events)])
+            : locationFilter?.eventGroups(events) ?? Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
+                                                                           pointOf: { model.point(of: $0) })
+        let pastEmpty = own ? L10n.Events.emptyPastOwn : L10n.Events.emptyPast
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
-                                       emptyText: GatheringEmpty.text(.event, search: views.eventsSearch,
-                                                                      filter: views.eventsGoing ? .going : .all, interests: [],
-                                                                      nothingText: own ? L10n.Profile.eventsEmptyOwn : L10n.Profile.eventsEmpty),
+                                       emptyText: past && views.eventsSearch.isEmpty && !views.eventsGoing ? pastEmpty
+                                           : GatheringEmpty.text(.event, search: views.eventsSearch,
+                                                                 filter: views.eventsGoing ? .going : .all, interests: [],
+                                                                 nothingText: own ? L10n.Profile.eventsEmptyOwn : L10n.Profile.eventsEmpty),
                                        center: model.hereCenter, large: largeEvents, cardColumns: eventColumns,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
@@ -240,15 +250,22 @@ struct ProfileTabContent: View {
                                            setEventsMap(false)
                                        })
         Group {
-            if !items.isEmpty && views.eventsMap {
-                results.fullMap
-                    .frame(height: mapHeight)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .accessibilityIdentifier("profile-events-map")
-            } else {
-                results.list(embedded: true, showMap: !items.isEmpty && locationFilter == nil)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("profile-events-list")
+            VStack(alignment: .leading, spacing: 0) {
+                if !items.isEmpty {
+                    EventTimeSwitch(value: $eventTime)
+                        .padding(.bottom, 16)
+                        .onChange(of: eventTime) { _, _ in locationFilter = nil }
+                }
+                if !items.isEmpty && views.eventsMap {
+                    results.fullMap
+                        .frame(height: mapHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .accessibilityIdentifier("profile-events-map")
+                } else {
+                    results.list(embedded: true, showMap: !items.isEmpty && locationFilter == nil)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("profile-events-list")
+                }
             }
         }
         .transition(postsViewTransition(reduced: reduced))
@@ -266,8 +283,11 @@ struct ProfileTabContent: View {
             ? (model.liveItems != nil ? model.projects(of: personKey) : [])
             : (own ? model.projects(of: "me") : []) + ProfileInfo.projects(of: person.id, in: model.state.projects).filter { $0.own != true }
         VStack(spacing: 18) {
-            ForEach(items) { project in
-                ProfileProjectCard(project: project) { openProject(project.id) }
+            // As many side by side as the width allows, like event cards (CollectionLayoutRule).
+            LazyVGrid(columns: CollectionLayout.tracks(eventColumns), alignment: .leading, spacing: CollectionLayout.gap) {
+                ForEach(items) { project in
+                    ProfileProjectCard(project: project) { openProject(project.id) }
+                }
             }
             if items.isEmpty {
                 emptyLine(own ? L10n.Profile.projectsEmptyOwn : L10n.Profile.projectsEmpty)

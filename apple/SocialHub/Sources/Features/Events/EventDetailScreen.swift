@@ -44,7 +44,7 @@ struct EventDetailScreen: View {
                 content(event)
                     .task(id: eventId) { if event.conference != nil && event.parentEventId == nil { model.loadConference(event.id) } }
             }
-            else { GatheringUnavailable(kind: .event) }
+            else { GatheringUnavailable(kind: .event, id: eventId) }
         }
         .overlay { CatalogRemovalView(presentation: $removal) }
         .overlay {

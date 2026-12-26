@@ -153,8 +153,24 @@ Owner request (16 Dec 2026). **Join** / **Leave** is a button on the event page 
   rescheduled when the list changes on launch and every 15 minutes while open. Web: only while
   SocialHub is open. A join or change made on another device reaches a phone's reminders when the
   app is next opened.
-- Events tab: "My upcoming events" (the next three, any city, "Show all") tops the unfiltered
-  list; in "Events nearby" further joined ones come first, then by date.
+- Events tab: "My upcoming events" (the next three, any city) tops the unfiltered list; its
+  "Show all (N)" opens **My events** with an Upcoming / Past switch. In "Events nearby" further
+  joined ones come first, then by date.
+
+### Past events (owner, 22 Dec 2026)
+
+- A profile's Events tab (own and others') and My events have a small **Upcoming / Past** switch
+  at the top (shared `SegmentedSwitch`, web `EventTimeSwitch`, Apple `EventTimeSwitch`). Past is
+  newest first; an event you went to says **Went** (not Going) and has no Join button. My events'
+  past list holds what you went to, were interested in or host; your own profile shows what you
+  went to or host; another profile what that person went to or hosts, as far as you know.
+- Local-first: the server lists an event only until it ends, so past events come from this
+  device. The events you answered or host are kept in the sealed offline feed record (web
+  `socialhub-feed-v1`, Apple feed vault; FeedSnapshot `history`), at most 200, newest first, a
+  fresh copy replacing the kept one and an event you left dropping out (`keepHistory`, web
+  `event-history.ts`, Apple `AppModel+EventHistory.swift`). Nothing about them is kept in the
+  clear and they leave the device with the feed (sign-out, account deletion, "Remove this
+  device's data"). The demo shows its own past events (`fixtures.ts` `pastEvents`).
 - Spaces tab: by distance within a city, saved spaces first; a saved space has its own bookmark
   pin and is never folded into a map cluster.
 - `KnownNames.current()` / `knownNames()`: names of saved spaces and joined events, on the

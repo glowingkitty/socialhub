@@ -398,5 +398,15 @@
   "filterImInterested": "I’m interested",
   "showEvents": "{count, plural, =0 {No events} one {Show # event} other {Show # events}}",
   "sectionAbout": "About",
-  "projectAbout": "About"
+  "projectAbout": "About",
+  "timeScope": "Upcoming or past events",
+  "timeUpcoming": "Upcoming",
+  "timePast": "Past",
+  "statusWent": "Went",
+  "myEvents": "My events",
+  "emptyUpcomingOwn": "No upcoming events yet. Join one and it shows up here.",
+  "emptyPastOwn": "Events you went to show up here once they’re over.",
+  "emptyPast": "No past events to show.",
+  "familiarWentOne": "{name} went",
+  "youWent": "You went"
 }

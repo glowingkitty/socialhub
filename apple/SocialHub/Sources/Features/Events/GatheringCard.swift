@@ -37,11 +37,14 @@ extension AppModel {
         let familiar = EventMarks.going(event, marks: peerEventMarks)
         let photo = DemoMediaMode.catalogPhotosOff ? nil : event.photos?.first
         let shown = names(familiar)
+        // Over: a past event you went to says "Went" (web GatheringCard `over`).
+        let over = Joined.isOver(event)
         return GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image.isEmpty ? photo?.url(api: publicAPI)?.absoluteString ?? "" : event.image, line1: event.date, line2: event.time,
                                   status: event.cancelled == true ? ConferenceText.cancelled
-                                      : event.going ? L10n.Events.statusGoing : event.interested ? L10n.Events.statusInterested : nil,
+                                      : event.going ? (over ? L10n.Events.statusWent : L10n.Events.statusGoing)
+                                      : event.interested && !over ? L10n.Events.statusInterested : nil,
                                   faces: familiar.prefix(3).compactMap { person($0) },
-                                  label: ConferenceCopy.resultLabel(event) ?? (event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : event.listingSource?.name ?? ""), // i18n-ignore: the source name
+                                  label: ConferenceCopy.resultLabel(event) ?? (event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going, over: over) : event.listingSource?.name ?? ""), // i18n-ignore: the source name
                                   searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }, event.listingSource?.name].compactMap { $0 },
                                   cover: event.cover != nil ? itemAttachments(event.id).first : nil,
                                   ai: event.ai == true,

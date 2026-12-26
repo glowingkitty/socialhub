@@ -2152,3 +2152,18 @@ STATES.push(
 );
 // Run only when executed (compare-apple-screenshots.mjs imports DEVICES).
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();
+
+// Past events and width-based columns (owner, iPad TestFlight 13, 22 Dec 2026): My events with
+// Upcoming / Past, a profile's past events, two card columns on iPad portrait.
+// Apple: SocialHubUITests/EventsPastUITests.swift.
+STATES.push(
+  { id: "my-events-past", hash: "events", devices: ["iphone", "ipad", "mac"], explicit: true,
+    steps: [{ click: '[data-testid="events-show-all"]', waitFor: '[data-testid="my-events"]' },
+      { click: '[data-testid="events-time-past"]' }],
+    measure: ['[data-testid="my-events"] .segmented-switch', '[data-testid="my-events"] .collection-card-list'] },
+  { id: "profile-events-past", hash: "people", query: { panel: "profile:me" }, devices: ["iphone", "ipad", "mac"], explicit: true,
+    steps: [{ click: 'role=tab[name="Events"]' }, { click: '[data-testid="events-time-past"]' }],
+    measure: [".segmented-switch", ".profile-view-section .collection-card-list"] },
+  { id: "events-ipad-portrait-columns", hash: "events", devices: ["ipad"], explicit: true,
+    measure: [".section-group:not([data-group=\"mine\"]) .collection-card-list"] },
+);

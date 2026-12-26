@@ -234,9 +234,6 @@
     --profile-controls-left: 440px;
     --filter-control-bottom: 28px;
   }
-  .profile-view-section .cards.sc-eventspage {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
-  }
 }
 
 /* Both Posts modes share this space so switching views only reflows the feed. */

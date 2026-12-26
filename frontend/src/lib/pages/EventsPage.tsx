@@ -44,7 +44,11 @@ import { demo, ui, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import JoinButton from "#lib/components/JoinButton";
 import { goingPeople, interestedPeople } from "#lib/event-people";
-import { joinedFirst, upcomingJoined, UPCOMING_SHOWN } from "#lib/joined";
+import { joinedFirst, pastJoined, splitByTime, upcomingJoined, UPCOMING_SHOWN } from "#lib/joined";
+import { eventClock, eventStart, knownEvents } from "#lib/event-history";
+import SegmentedSwitch from "#lib/components/SegmentedSwitch";
+import SectionHeader from "#lib/components/SectionHeader";
+import CardList from "#lib/components/CardList";
 import { applyJoined } from "#lib/join-state";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
@@ -72,8 +76,21 @@ interface Props {
   panel?: boolean;
   onClose?: () => void;
   backLabel?: string;
-  /** A profile's Events tab; `empty` is its text when there's nothing at all (no search). */
-  profile?: { personId: string; items: EventItem[]; empty?: string };
+  /** A profile's Events tab (upcoming and past, the device's history included); `empty` is its
+   * text when there's nothing at all (no search), `own` the account's own profile. */
+  profile?: { personId: string; items: EventItem[]; empty?: string; own?: boolean };
+}
+
+export type TimeScope = "upcoming" | "past";
+
+/** The Upcoming / Past switch above a profile's events and My events (Apple EventTimeSwitch). */
+export function EventTimeSwitch({ value, onChange }: { value: TimeScope; onChange: (value: TimeScope) => void }) {
+  return (
+    <div className="sc-eventspage time-switch">
+      <SegmentedSwitch label={t("events.timeScope")} testId="events-time" value={value} onChange={onChange}
+        options={[{ id: "upcoming", label: t("events.timeUpcoming") }, { id: "past", label: t("events.timePast") }]} />
+    </div>
+  );
 }
 
 export default function EventsPage({
@@ -89,8 +106,21 @@ export default function EventsPage({
   backLabel ??= t("common.events");
   const inProfile = !!profile;
   const sample = !!useGuestAccount();
+  const state = useMutableState(() => ({
+    /** My events (from "Show all" under My upcoming events), and which half a list shows. */
+    mine: false,
+    time: "upcoming" as TimeScope,
+    locationFilter: undefined as MapLocationFilter | undefined,
+    selectionOverride: null as string | null,
+    filter: "all",
+    interests: [] as string[],
+    narrowing: noEventNarrowing,
+  }));
+  // A profile: upcoming (as listed) or past (newest first, the device's history included).
+  const profileTime = profile ? splitByTime(profile.items, eventClock(), eventStart) : undefined;
+  const pastProfile = !!profile && state.time === "past";
   // The live catalog is public. Filler is only used in demo mode.
-  const base = profile?.items ?? [
+  const base = profileTime?.[state.time] ?? [
     ...(REAL_BACKEND ? demo.events.filter(item => !!item.body || !!item.imported) : withFiller(demo.events, fillerEvents)),
     // The built-in 40C3 snapshot is the demo's; the real backend sends the programme (conference.ts).
     ...(REAL_BACKEND ? [] : congressEvents),
@@ -103,14 +133,6 @@ export default function EventsPage({
 
   applyJoined(demo.joinedListings ?? []);
 
-  const state = useMutableState(() => ({
-    allUpcoming: false,
-    locationFilter: undefined as MapLocationFilter | undefined,
-    selectionOverride: null as string | null,
-    filter: "all",
-    interests: [] as string[],
-    narrowing: noEventNarrowing,
-  }));
   const profileView = profile ? profileViewsOf(profile.personId).events : undefined;
   const filters = profileView ?? state;
   const filterId = useId();
@@ -121,7 +143,7 @@ export default function EventsPage({
     if (profileView) profileView.map = expanded;
     else setMapView("events", expanded);
   }
-  let selected = !profile ? allItems.find(
+  let selected = !profile ? knownEvents(allItems).find(
     (item) =>
       item.id ===
       (state.selectionOverride ??
@@ -219,16 +241,26 @@ export default function EventsPage({
   const now = (REAL_BACKEND ? new Date() : DEMO_TODAY).getTime();
   const upcoming = !profile && !state.locationFilter && !query.trim() && filters.filter === "all" && !state.interests.length && !narrowed
     ? upcomingJoined([...items, ...allItems.filter((item) => item.parentEventId && !items.some((other) => other.id === item.id))], now, startOf) : [];
-  const shownMine = state.allUpcoming ? upcoming : upcoming.slice(0, UPCOMING_SHOWN);
+  const shownMine = upcoming.slice(0, UPCOMING_SHOWN);
   const mineGroup: ListGroup<EventItem>[] = (REFINED ? [
     { key: "mine", heading: { title: t("events.youreGoing") }, items: shownMine.filter((item) => item.going) },
     { key: "interested", heading: { title: t("events.rsvpInterested") }, items: shownMine.filter((item) => !item.going) },
   ] : [{ key: "mine", heading: { title: t("events.myUpcoming") }, items: shownMine }]).filter((entry) => entry.items.length);
   const mineIds = new Set(shownMine.map((item) => item.id));
   const nearbyItems = items.filter((item) => !mineIds.has(item.id));
-  const groups = state.locationFilter
+  const groups = pastProfile
+    ? flatList(listItems, (a, b) => eventStart(b) - eventStart(a) || a.title.localeCompare(b.title))
+    : state.locationFilter
     ? flatList(listItems, (a, b) => byDate(a) - byDate(b) || a.title.localeCompare(b.title))
     : [...mineGroup, ...group(joinedFirst(nearbyItems.filter(item => !item.dummy), startOf), false), ...fillerGroups(group(nearbyItems.filter(item => item.dummy), true))];
+  // My events: everything you go to or are interested in (upcoming), or what you went to,
+  // were interested in or host (past, newest first, from this device's history too).
+  const mineView = !profile && state.mine;
+  const myEvents = mineView
+    ? state.time === "past"
+      ? pastJoined(knownEvents(allItems), now, startOf, (item) => !!item.own || (!!item.hostId && item.hostId === demo.me.id))
+      : upcomingJoined(allItems, now, startOf)
+    : [];
   // The event open in the side panel stays highlighted on the overview map.
   const openId = panels.selected?.kind === "event" ? panels.selected.id : "";
 
@@ -260,6 +292,12 @@ export default function EventsPage({
     demo.selectedSpace = id;
     saveDemo();
     goto(sectionHref("spaces", { query: { panel: `space:${id}` } }));
+  }
+
+  function showMine(open: boolean) {
+    state.mine = open;
+    state.time = "upcoming";
+    document.querySelector("[data-scroll-owner]")?.scrollTo({ top: 0 });
   }
 
   // Opened by id (a chat mention) but not in this account's list: say so instead of a list.
@@ -583,6 +621,27 @@ export default function EventsPage({
               </div>
             </article>
           </>
+        ) : mineView ? (
+          <section className="section-body section-card-width sc-eventspage my-events" data-section="events"
+            aria-labelledby="my-events-title" data-testid="my-events">
+            <button type="button" onClick={() => showMine(false)} aria-label={t("events.backTo", { label: t("common.events") })}
+              className="sc-eventspage back">
+              <Icon name={"memberBack"} width={14} height={24}></Icon>
+              {t("common.events")}
+            </button>
+            <SectionHeader glyph="events" level={2} id="my-events-title">{t("events.myEvents")}</SectionHeader>
+            <EventTimeSwitch value={state.time} onChange={(time) => (state.time = time)} />
+            {myEvents.length ? (
+              <CardList className="sc-eventspage">
+                {myEvents.map((item) => (
+                  <GatheringCard key={item.id} kind="event" item={item} query="" compact={inShell && !!panels.selected}
+                    onOpen={() => select(item.id)} />
+                ))}
+              </CardList>
+            ) : (
+              <p className="sc-eventspage empty">{state.time === "past" ? t("events.emptyPastOwn") : t("events.emptyUpcomingOwn")}</p>
+            )}
+          </section>
         ) : (
           <>
             {REFINED && profileView ? allItems.length > 0 ?
@@ -592,6 +651,9 @@ export default function EventsPage({
                 <ViewControls filterId={filterId} search={query} mapOn={mapExpanded}
                   onMap={() => expandMap(!mapExpanded)} />
               </div>
+            ) : null}
+            {profile && profile.items.length > 0 ? (
+              <EventTimeSwitch value={state.time} onChange={(time) => { state.time = time; state.locationFilter = undefined; }} />
             ) : null}
             <SectionOverview
               section="events"
@@ -692,12 +754,14 @@ export default function EventsPage({
                 groups={groups}
                 empty={
                   <p className={["sc-eventspage", "empty"].filter(Boolean).join(" ")}>
-                    {gatheringEmptyText("event", { search: query, filter: filters.filter, interests: state.interests, nothingText: profile?.empty, narrowed })}
+                    {pastProfile && !query.trim() && filters.filter === "all"
+                      ? profile?.own ? t("events.emptyPastOwn") : t("events.emptyPast")
+                      : gatheringEmptyText("event", { search: query, filter: filters.filter, interests: state.interests, nothingText: profile?.empty, narrowed })}
                   </p>
                 }
               >
                 {(group) => (
-                  <div className="sc-eventspage cards collection-card-list">
+                  <CardList className="sc-eventspage">
                     {group.items.map((item) => (
                       <GatheringCard
                         dummy={!!item.dummy}
@@ -709,13 +773,13 @@ export default function EventsPage({
                         onOpen={() => select(item.id)}
                       ></GatheringCard>
                     ))}
-                    {group.key === mineGroup.at(-1)?.key && upcoming.length > UPCOMING_SHOWN && (
-                      <button type="button" className="button outline show-all-upcoming" aria-expanded={state.allUpcoming}
-                        onClick={() => (state.allUpcoming = !state.allUpcoming)}>
-                        {state.allUpcoming ? t("events.showFewer") : t("events.showAll", { count: upcoming.length })}
+                    {group.key === mineGroup.at(-1)?.key && (
+                      <button type="button" className="button outline show-all-upcoming" data-testid="events-show-all"
+                        onClick={() => showMine(true)}>
+                        {t("events.showAll", { count: upcoming.length })}
                       </button>
                     )}
-                  </div>
+                  </CardList>
                 )}
               </SectionList>
             </SectionOverview>
