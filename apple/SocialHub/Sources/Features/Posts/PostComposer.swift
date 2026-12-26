@@ -398,7 +398,26 @@ struct PostComposer: View {
         }
     }
 
+    /// In two parts, because one chain of all of it is more than the compiler checks in time (Xcode 26.6).
     var body: some View {
+        followsDraft
+        .onKeyPress(.escape) {
+            guard picker != nil else { return .ignored }
+            composer.picker = nil
+            return .handled
+        }
+        .onAppear {
+            appearedAt = Date()
+            composer.connect(model, shareReference: shareReference)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Composer.a11yCreatePost)
+        .accessibilityValue(pickerTrace)
+        .accessibilityIdentifier("post-composer")
+        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || chooseFile || systemCamera || composer.viewing != nil)
+    }
+
+    private var followsScreen: some View {
         composerContent
         .refinedSheet(item: refinedSheetItem) { boxSheet($0.picker) }
         .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
@@ -434,6 +453,10 @@ struct PostComposer: View {
             // Starting a post: fresh quota numbers (another device may have posted meanwhile).
             if focused { Task { await composer.loadQuota() } }
         }
+    }
+
+    private var followsDraft: some View {
+        followsScreen
         .onChange(of: composer.draftKey) { _, _ in composer.scheduleSave() }
         .onChange(of: composer.draftId) { _, _ in composer.scheduleSave() }
         // The stored draft follows a little later (synced: once each attachment has finished uploading).
@@ -455,20 +478,6 @@ struct PostComposer: View {
         .onChange(of: model.guest.live?.uploads.busy ?? false, initial: true) { _, busy in
             model.postingBackground.uploads(running: busy)
         }
-        .onKeyPress(.escape) {
-            guard picker != nil else { return .ignored }
-            composer.picker = nil
-            return .handled
-        }
-        .onAppear {
-            appearedAt = Date()
-            composer.connect(model, shareReference: shareReference)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.Composer.a11yCreatePost)
-        .accessibilityValue(pickerTrace)
-        .accessibilityIdentifier("post-composer")
-        .holdsShellControls(when: textFocused || picker != nil || choosePhotos || chooseFile || systemCamera || composer.viewing != nil)
     }
 
     // MARK: Parts
