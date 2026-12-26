@@ -22,7 +22,8 @@ final class RefinedPicturesUITests: XCTestCase {
 
     private func start(_ section: String, appearance: String = "light", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHLook", "refined", "-SHSeed", "apple-reference",
+        // "YES" keeps the values in pairs: with one left over the Mac app starts without its window.
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHLook", "refined", "-SHSeed", "apple-reference",
                                "-SHAppearance", appearance, "-SHSection", section, "-ApplePersistenceIgnoreState", "YES"] + extra
         app.launch()
         return app
@@ -81,7 +82,7 @@ final class RefinedPicturesUITests: XCTestCase {
     }
 
     func testSignUp() {
-        let app = start("people", extra: ["-SHGuestPreview"])
+        let app = start("people", extra: ["-SHGuestPreview", "YES"])
         open(any(app, "guest-signup"))
         // Text inside the dialog: the button behind it would also be there if nothing had opened.
         keep(app, "guest-signup-web-only", "sign-up")
