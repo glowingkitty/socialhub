@@ -77,6 +77,16 @@ export function selection(ids, repeat) {
     '--grep', unique(parts.map(([, , text]) => title(text))).join('|'), `--repeat-each=${repeat}`];
 }
 
+/** Red tests on at most 12 machines. A test keeps all its screen sizes on one machine: a selection is every named title in
+ * every named size, so splitting them made two machines run both (26 Dec 2026: 33 slow tests took 15 minutes). */
+export function groups(ids, titles = 2) {
+  const byTitle = new Map();
+  for (const id of ids) { const title = id.replace(/ \[[\w-]+\]$/, ''); byTitle.set(title, [...(byTitle.get(title) ?? []), id]); }
+  const all = [...byTitle].sort(([a], [b]) => a.localeCompare(b)).map(([, same]) => same);
+  const count = Math.min(12, Math.ceil(all.length / titles));
+  return Array.from({ length: count }, (_, n) => all.filter((_, i) => i % count === n).flat());
+}
+
 /** Chance of at least this many red runs on the release if both versions were equally unreliable (Fisher, one-sided). */
 export function chance(release, live) {
   const choose = (n, k) => { let value = 1; for (let i = 1; i <= k; i++) value = value * (n - k + i) / i; return value; };

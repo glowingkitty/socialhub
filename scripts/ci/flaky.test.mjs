@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { chance, changeList, counts, finished, isOverdue, noted, readList, repaired, report, selection } from './flaky.mjs';
+import { chance, changeList, counts, finished, groups, isOverdue, noted, readList, repaired, report, selection } from './flaky.mjs';
 
 test('repeats are counted per test and project', () => {
   const text = ['  ✓  1 [phone] › tests/flows/a.spec.ts:3:1 › group › opens (1.0s)', '\x1b[31m  ✘  2 [phone] › tests/flows/a.spec.ts:3:1 › group › opens (30.1s)\x1b[39m', '  ✘  3 [laptop] › tests/flows/a.spec.ts:3:1 › group › opens (1.2m)', '  -  4 [phone] › tests/flows/a.spec.ts:9:1 › skipped'].join('\n');
@@ -44,4 +44,13 @@ test('releases checked at the same time do not lose each other’s entries', asy
   const file = join(mkdtempSync(join(tmpdir(), 'list-')), 'list.json');
   await Promise.all(['a', 'b', 'c'].map((id) => changeList((list) => noted(list, { id, why: 'w', release: 'r', owner: 'chat' }), file)));
   assert.deepEqual(readList(file).tests.map(({ id }) => id).sort(), ['a', 'b', 'c']);
+});
+test('a red test in two screen sizes is repeated on one machine only', () => {
+  const ids = Array.from({ length: 30 }, (_, n) => [`tests/a.spec.ts › t${n} [phone]`, `tests/a.spec.ts › t${n} [laptop]`]).flat();
+  const made = groups(ids);
+  assert.equal(made.length, 12);
+  assert.deepEqual(made.flat().sort(), [...ids].sort());
+  const titles = made.map((some) => new Set(some.map((id) => id.replace(/ \[.*/, ''))));
+  assert.equal(titles.reduce((sum, set) => sum + set.size, 0), 30, 'no title on two machines');
+  assert.deepEqual(groups([]), []);
 });

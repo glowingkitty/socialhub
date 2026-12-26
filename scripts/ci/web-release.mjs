@@ -29,7 +29,7 @@ import { tmpdir } from 'node:os';
 import { join, posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ancestor, checkStatus, fetchBranches, git, isSha, log, mainCheckout, processOutput, sha, state, status, tier1 } from './github.mjs';
-import { changeList, finished, isOverdue, judge, noted, readList, report as unstableReport, runPart, selection } from './flaky.mjs';
+import { changeList, finished, groups, isOverdue, judge, noted, readList, report as unstableReport, runPart, selection } from './flaky.mjs';
 import { ownerOfTest } from './revert.mjs';
 
 /** Written by `frontend/scripts/i18n.mjs build` from the message files, so they fit neither main nor dev. */
@@ -328,7 +328,7 @@ export async function screenCheck({ parts, machine, guarded, causes, list = { te
   if (screens.length) note(`${screens.length} red tests; repeating only these, on the release and on the live version`);
   const tests = await judge({
     red: screens, guarded, known: (id) => causes(red.get(id)), overdue: (id) => isOverdue(list, id),
-    repeat: (side, ids, times) => Promise.all(spread(ids, 4).map((some, n) => runPart(() => machine(side, ['repeat-web', ...selection(some, times)]), { name: `repeat ${side} ${n + 1}`, note }))),
+    repeat: (side, ids, times) => Promise.all(groups(ids).map((some, n) => runPart(() => machine(side, ['repeat-web', ...selection(some, times)]), { name: `repeat ${side} ${n + 1}`, note }))),
   });
   return { ok: !tests.some(({ blocks }) => blocks), problems, tests };
 }
