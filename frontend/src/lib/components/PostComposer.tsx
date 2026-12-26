@@ -740,8 +740,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   }, []);
   // Autosize: the field is as tall as its text (at least one line, or the open height). A field
   // with text shows all of it, focused or not, and never scrolls (owner, build 14); only an empty,
-  // unfocused field stays one line.
-  const showPostText = state.textEngaged || !!state.audio || !!state.text;
+  // unfocused field, or a box closed with ×, stays one line.
+  const showPostText = !state.closed && (state.textEngaged || !!state.audio || !!state.text);
   useLayoutEffect(() => {
     const element = field.current;
     if (!element) return;

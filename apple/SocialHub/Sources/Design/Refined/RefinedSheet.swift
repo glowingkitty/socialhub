@@ -301,6 +301,18 @@ extension View {
     }
 }
 
+/// Sheets over the Events and Spaces lists are presented over the window on iPhone and iPad: drawn in the
+/// page they lost taps to the list behind them (Features/Common/MapPicture.swift).
+enum RefinedMapPage {
+    static var presentsSheets: Bool {
+        #if os(iOS)
+        RefinedDesign.isOn
+        #else
+        false
+        #endif
+    }
+}
+
 private struct RefinedSheetOpen: Identifiable {
     let id = 0
 }

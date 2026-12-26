@@ -71,7 +71,7 @@ struct CommunityMap: View {
 
     var body: some View {
         GeometryReader { proxy in
-            map
+            place
                 .onAppear {
                     size = proxy.size
                     fit()
@@ -93,6 +93,50 @@ struct CommunityMap: View {
     }
 
     // MARK: Map
+
+    /// iPhone and iPad: only the full map is live (MapPicture.swift).
+    @ViewBuilder private var place: some View {
+        #if os(iOS)
+        if mode == .full { map } else { picture }
+        #else
+        map
+        #endif
+    }
+
+    #if os(iOS)
+    private var picture: some View {
+        ZStack {
+            if let viewport {
+                let (markers, titles) = currentMarkers
+                MapPicture(viewport: viewport)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if mode == .still { openInMaps() } else { onExpand?() }
+                    }
+                MapPins {
+                    ForEach(places.filter { $0.radiusM != nil }) { place in
+                        let across = viewport.length(metres: place.radiusM ?? 0) * 2
+                        Circle().fill(theme.accent.opacity(0.12))
+                            .overlay { Circle().strokeBorder(theme.accent, style: StrokeStyle(lineWidth: 2, dash: [6, 5])) }
+                            .frame(width: across, height: across)
+                            .allowsHitTesting(false)
+                            .mapSpot(viewport.point(place.point), anchor: .center)
+                    }
+                    ForEach(markers) { marker in
+                        if marker.isCluster {
+                            bubbleButton(marker)
+                                .mapSpot(viewport.point(marker.center), anchor: isMaxZoom ? PlacePinMarker.anchor : .center)
+                        } else {
+                            pinButton(marker, name: titles[marker.memberIds[0]] ?? "")
+                                .mapSpot(viewport.point(marker.center), anchor: PlacePinMarker.anchor)
+                        }
+                    }
+                }
+            }
+        }
+        .clipped()
+    }
+    #endif
 
     private var map: some View {
         let (markers, titles) = currentMarkers
@@ -195,7 +239,11 @@ struct CommunityMap: View {
     private var padding: ClusterPadding {
         switch mode {
         case .full: return ClusterPadding(top: 150, left: 60, bottom: 170, right: 130)
+        #if os(iOS)
+        case .mini: return ClusterPadding(top: 84 + Double(topInset), left: 60, bottom: 30 + Double(bottomFade), right: 130)
+        #else
         case .mini: return ClusterPadding(top: 84 + Double(topInset), left: 60, bottom: 30, right: 130)
+        #endif
         case .still: return ClusterPadding(top: 40 + Double(topInset), left: 30, bottom: 30, right: 130)
         }
     }
@@ -207,6 +255,12 @@ struct CommunityMap: View {
         fitted = (places, center)
         // A single area: the whole circle in view (web fits the circle's bounds).
         if places.count == 1, let radius = places[0].radiusM {
+            #if os(iOS)
+            if mode != .full {
+                viewport = .around(places[0].point, metres: radius * 2.6, size: size)
+                return
+            }
+            #endif
             let region = MKCoordinateRegion(center: places[0].point.mapCoordinate,
                                             latitudinalMeters: radius * 2.6, longitudinalMeters: radius * 2.6)
             if animated { withAnimation(Motion.page) { position = .region(region) } } else { position = .region(region) }

@@ -363,6 +363,8 @@ struct ProfilePage: View {
         }
         .overlay { dialogs(person) }
         .refinedSheet(isPresented: Binding(get: { RefinedDesign.isOn && menuOpen }, set: { menuOpen = $0 })) { relationSheet(person) }
+        .refinedSheet(isPresented: Binding(get: { RefinedMapPage.presentsSheets && filterOpen && hasViewButtons && tab == .events },
+                                           set: { if !$0 { filterOpen = false } })) { eventFilters }
         .refinedSheet(isPresented: Binding(get: { sheet == .met }, set: { if !$0, sheet == .met { sheet = nil } })) {
             MetSheet(name: first(person), place: model.metPlace(of: person), save: { model.saveMetPlace($0, for: person) }) { sheet = nil }
         }
@@ -437,7 +439,7 @@ struct ProfilePage: View {
                              searchText: model.searchBinding(.profile(personId, .posts)), showsRelationship: false,
                              onClose: { filterOpen = false })
         } else if tab == .events && RefinedDesign.isOn {
-            eventFilters.holdsSectionModal()
+            if !RefinedMapPage.presentsSheets { eventFilters.holdsSectionModal() }
         } else if tab == .events {
             GatheringFilterPanel(section: .events, labels: (all: L10n.Profile.filterAllEvents, mine: L10n.Profile.filterGoing),
                                  onlyMine: preferences.eventsGoing, sort: preferences.eventsSort,
