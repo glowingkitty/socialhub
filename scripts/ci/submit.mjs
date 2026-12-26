@@ -13,6 +13,7 @@ import { runPart } from './flaky.mjs';
 import { failingTests, verdict } from './web-red.mjs';
 import { fixesIn } from './web-release.mjs';
 import { realShards } from './release-tests.mjs';
+import { rerun } from './ui-rerun.mjs';
 import { baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
 import { budget } from './apple-select.mjs';
 
@@ -224,6 +225,8 @@ try {
   // there too are left to their owner. A test this change says it fixes is never excused.
   // The comparison an earlier version of this candidate already asked for, on the same base (see adoptResults).
   let joined = null;
+  // The same for tests that run again: a finished comparison of this base that already covers them decides.
+  let covering = null;
   const redOnBase = async (failed) => {
     const failures = failed.flatMap(([platform, { job }]) => {
       const names = onlyTestsFailed(platform, job)
@@ -236,6 +239,7 @@ try {
     save();
     const claimed = git('log', '--format=%B', `${base}..${revision}`).split('\n').filter((line) => line.startsWith('Fixes-Red:')).join('\n');
     if (failures.some(({ id }) => !id || claimed.includes(id.split('/')[1]))) return false;
+    if (!joined && covering && failures.every((failure) => covering.failures.some((known) => known.id === failure.id && known.platform === failure.platform))) joined = covering.id;
     const only = failures.map(({ platform, id }) => `${device[platform]}:${id}`).join(',');
     log(`Tier 1 Apple: checking ${failures.length} failing test(s) on the base ${base.slice(0, 12)}`);
     // Only a base run without a result is repeated; a finished one decides.
@@ -290,21 +294,27 @@ try {
   const proven = {};
   // A rebase over changes that reach no app build keeps the platforms this candidate already passed
   // (24 Dec: every web landing threw away finished Mac runs of the candidates behind it).
-  const adoptResults = () => {
-    const earlier = readdirSync(join(state, 'candidates')).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
+  const earlierCandidates = () => readdirSync(join(state, 'candidates')).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
       .map((name) => { try { return JSON.parse(readFileSync(join(state, 'candidates', name), 'utf8')); } catch { return null; } })
       .filter((item) => item?.apple_attempts?.length && item.apple_selection && item.revision !== revision
         && Date.now() - item.started < 20 * 3600_000).sort((a, b) => b.started - a.started);
-    const tests = (selection) => Object.entries(selection).map(([platform, entry]) => [platform, entry.tests]).sort();
-    for (const item of earlier) {
+  const sameInputs = (item, changed, anyTests = false) => {
+    const tests = (selection) => (anyTests ? [] : Object.entries(selection).map(([platform, entry]) => [platform, entry.tests]).sort());
+    return sameAppleInputs({
+      changed, before: tests(item.apple_selection), after: tests(record.apple_selection),
+      crateToml: (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } },
+      lock: { before: git('show', `${item.revision}:Cargo.lock`), after: git('show', `${revision}:Cargo.lock`) },
+    });
+  };
+  const adoptResults = () => {
+    for (const item of earlierCandidates()) {
       try {
-        if (item.kit_tests && JSON.stringify(item.kit_tests) !== JSON.stringify(kitTests)) continue;
-        if (!sameAppleInputs({
-          changed: git('diff', '--name-only', item.revision, revision).split('\n').filter(Boolean),
-          before: tests(item.apple_selection), after: tests(record.apple_selection),
-          crateToml: (name) => { try { return git('show', `${revision}:crates/${name}/Cargo.toml`); } catch { return null; } },
-          lock: { before: git('show', `${item.revision}:Cargo.lock`), after: git('show', `${revision}:Cargo.lock`) },
-        })) continue;
+        const changed = git('diff', '--name-only', item.revision, revision).split('\n').filter(Boolean);
+        const uiTestsOnly = changed.some((file) => uiTest.test(file));
+        if (!uiTestsOnly && item.kit_tests && JSON.stringify(item.kit_tests) !== JSON.stringify(kitTests)) continue;
+        // The Watch app and its tests use nothing of the iPhone's UI tests: its result holds when only those changed.
+        if (uiTestsOnly && JSON.stringify(item.apple_selection.watch?.tests) !== JSON.stringify(record.apple_selection.watch?.tests)) continue;
+        if (!sameInputs(item, uiTestsOnly ? changed.filter((file) => !uiTest.test(file)) : changed, uiTestsOnly)) continue;
         // A failure whose base check never ran stays a failure here: only that check is repeated.
         const unproven = item.apple_base_unproven ?? Boolean(item.apple_base_check
           && gh(`actions/runs/${item.apple_base_check}/jobs?per_page=100`).jobs.some(neverRan));
@@ -313,6 +323,7 @@ try {
             // A failure whose comparison with this very base was asked for: that comparison decides, here as there.
             const compared = result.state === 'failed' && !unproven && item.base === base && item.apple_base_check
               && item.apple_failures?.length && item.apple_failures.every((failure) => failure.id && failure.platform === platform);
+            if (uiTestsOnly && platform !== 'watch') continue;
             if (proven[platform] || !(result.state === 'passed' || (result.state === 'failed' && (unproven || compared)))) continue;
             if (compared) joined = item.apple_base_check;
             proven[platform] = { ...result, run: id };
@@ -324,11 +335,47 @@ try {
     }
     save();
   };
+  // Only UI test files differ from a finished iPhone run and the app is the same: its green results stay, and only the tests
+  // that use something changed, that were red, or that did not run there are asked for (26 Dec 2026: one repaired test
+  // helper cost a full 87-minute round). The Mac always runs again: its UI tests share files of that folder.
+  const uiTest = /^apple\/SocialHubUITests\/[^/]+\.swift$/;
+  const adoptUnchangedTests = () => {
+    if (!testsWorkflow || !selectiveWorkflow || proven.ios || !tier1Tests.ios?.length) return;
+    const sources = (commit) => Object.fromEntries(git('ls-tree', '-r', '--name-only', commit, 'apple/SocialHubUITests/').split('\n')
+      .filter((file) => uiTest.test(file)).map((file) => [file, git('show', `${commit}:${file}`)]));
+    let best = null;
+    for (const item of earlierCandidates()) {
+      try {
+        const changed = git('diff', '--name-only', item.revision, revision).split('\n').filter(Boolean);
+        if (!item.apple_selection.ios || !changed.some((file) => uiTest.test(file)) || !sameInputs(item, changed.filter((file) => !uiTest.test(file)), true)) continue;
+        for (const { id } of item.apple_attempts) {
+          const { state: was, job } = outcomes(gh(`actions/runs/${id}/jobs?per_page=100`).jobs, ['ios']).ios;
+          if (was === 'missing' || (was === 'failed' && !onlyTestsFailed('ios', job))) continue;
+          const red = was === 'passed' ? [] : failingAppleTests(execFileSync('gh', ['api', `repos/${repo}/actions/jobs/${job.id}/logs`],
+            { encoding: 'utf8', timeout: 120_000, maxBuffer: 256 * 1024 * 1024 }));
+          if (was === 'failed' && !red.length) continue;
+          const tests = rerun({ before: sources(item.revision), after: sources(revision), selection: tier1Tests.ios, had: item.apple_selection.ios.tests, red });
+          if (!tests || (best && best.tests.length <= tests.length)) continue;
+          best = { run: id, revision: item.revision, tests,
+            check: item.base === base && item.apple_base_check && !item.apple_base_unproven && item.apple_failures?.every((failure) => failure.id)
+              ? { id: item.apple_base_check, failures: item.apple_failures } : null };
+        }
+      } catch { /* a missing object or an expired run proves nothing */ }
+    }
+    if (!best) return;
+    record.apple_kept = { ios: { run: best.run, revision: best.revision, again: best.tests } };
+    log(`Tier 1 Apple: the app is the same as in run ${best.run} on ${best.revision.slice(0, 12)}, only UI test files changed: `
+      + `${tier1Tests.ios.length - best.tests.length} iPhone tests keep their result, ${best.tests.length} run again: ${best.tests.join(', ') || 'none'}`);
+    tier1Tests.ios = best.tests;
+    covering = best.check;
+    save();
+  };
   const required = () => (selectiveWorkflow ? applePlatforms : platforms);
   const missing = () => required().filter((platform) => !proven[platform]);
   const partial = git('show', `${workflowSource}:.github/workflows/apple.yml`).includes('tier1_platforms:');
   const attempt = async () => {
     adoptResults();
+    adoptUnchangedTests();
     const carried = Object.entries(proven).filter(([, result]) => result.state === 'failed');
     if (Object.keys(proven).length) record.apple = `https://github.com/${repo}/actions/runs/${(carried[0]?.[1] ?? Object.values(proven).at(-1)).run}`;
     // The comparison of red tests and the platforms GitHub still owes run side by side (Marco, 26 Dec 2026: no waiting
@@ -431,7 +478,9 @@ try {
   // specs and timed out). A batch of many commits is refused: each fix goes through on its own.
   const webSpecs = selected('web');
   // What is live already was checked one by one and only comes back with the merge of main.
-  const commits = Number(git('rev-list', '--count', '--no-merges', `${base}..${revision}`, '--not', 'origin/main').trim());
+  // The limit keeps the web checks inside their time, so a commit of iPhone UI test files alone does not count.
+  const commits = git('rev-list', '--no-merges', `${base}..${revision}`, '--not', 'origin/main').split('\n').filter(Boolean)
+    .filter((commit) => git('diff-tree', '--no-commit-id', '--name-only', '-r', commit).split('\n').some((file) => file && !uiTest.test(file))).length;
   const batchLimit = Number(process.env.SOCIALHUB_TIER1_MAX_COMMITS ?? 25);
   if (commits > batchLimit && webSpecs.length > 120) {
     throw new Error(`Candidate is a batch of ${commits} commits selecting ${webSpecs.length} web specs: `
