@@ -14,6 +14,16 @@ final class RefinedEventFormUITests: SocialHubUITestCase {
     private func write(_ title: String, in app: XCUIApplication) {
         app.textFields["event-title"].tap()
         app.textFields["event-title"].typeText(title + "\n")
+        // The keyboard and the suggestions move the form: the next tap waits until it stands still.
+        let save = app.buttons["event-save"]
+        var last = CGRect.null
+        var still = 0
+        for _ in 0..<40 where still < 3 {
+            let now = save.frame
+            still = now == last ? still + 1 : 0
+            last = now
+            Thread.sleep(forTimeInterval: 0.15)
+        }
     }
 
     private func chooseASpace(in app: XCUIApplication) {
@@ -32,8 +42,8 @@ final class RefinedEventFormUITests: SocialHubUITestCase {
 
     func testAnEventIsCreatedStraightFromEvents() {
         let app = form()
-        write("Picnic in the park", in: app)
         chooseASpace(in: app)
+        write("Picnic in the park", in: app)
         app.buttons["event-save"].tap()
         XCTAssertTrue(app.textFields["event-title"].waitForNonExistence(timeout: 5))
         waitFor(app.staticTexts["Picnic in the park"])
@@ -42,7 +52,6 @@ final class RefinedEventFormUITests: SocialHubUITestCase {
     /// "Save" on a page only goes back, and a missing place is asked for on its page.
     func testNothingIsCreatedBeforeCreate() {
         let app = form()
-        write("Picnic in the park", in: app)
         app.buttons["event-date"].tap()
         waitFor(app.buttons["month-next"])
         app.buttons["month-next"].tap()
@@ -50,6 +59,7 @@ final class RefinedEventFormUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["month-day-15"].isSelected)
         app.buttons["event-page-save"].tap()
         waitFor(app.buttons["event-save"])
+        write("Picnic in the park", in: app)
         app.buttons["event-save"].tap()
         waitFor(app.textFields["event-space-search"])
         XCTAssertTrue(app.staticTexts["item-error"].exists)

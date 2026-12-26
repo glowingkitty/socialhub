@@ -8,8 +8,7 @@ final class RefinedSpacePageUITests: SocialHubUITestCase {
         let app = media.map { launch(appearance: appearance, section: section, extra: look, media: $0) }
             ?? launch(appearance: appearance, section: section, extra: look)
         let button = app.buttons[card]
-        waitFor(button)
-        for _ in 0..<8 where !button.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(app.reveal(button), "Missing \(button)")
         button.tap()
         return app
     }

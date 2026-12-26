@@ -68,6 +68,8 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
             .frame(minHeight: heldHeight, alignment: .top)
             .clipped()
             .contentShape(Rectangle())
+            // A container: without it the name replaced those of the buttons inside.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("profile-section-content")
 #if os(iOS)
             .gesture(pan(.content))

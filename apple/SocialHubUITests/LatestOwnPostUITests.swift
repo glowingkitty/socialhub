@@ -133,37 +133,41 @@ final class LatestOwnPostUITests: SocialHubUITestCase {
         }
     }
 
-    func testMediaRowShowsThumbnailAndOpensViewer() {
+    func testMediaRowShowsThumbnailAndOpensViewer() { mediaRowShowsThumbnailAndOpensViewer("light") }
+
+    /// Its own test: closing and opening the app again can take a minute on the test machines, and both looks
+    /// together then ran out of the three minutes a test has (26 Dec 2026).
+    func testMediaRowShowsThumbnailAndOpensViewerInDark() { mediaRowShowsThumbnailAndOpensViewer("dark") }
+
+    private func mediaRowShowsThumbnailAndOpensViewer(_ appearance: String) {
         let caption = "A colour study for the latest row."
-        for appearance in ["light", "dark"] {
-            let app = launch(appearance: appearance, section: "posts",
-                             extra: ["-SHPostPersistence", UUID().uuidString, "-SHTestPostPhoto"])
-            app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
-            waitFor(element(app, "post-media-preview"))
-            let field = element(app, "post-text-input")
-            waitFor(field)
-            typeText(into: field, caption)
-            app.buttons["share-post"].firstMatch.tap()
+        let app = launch(appearance: appearance, section: "posts",
+                         extra: ["-SHPostPersistence", UUID().uuidString, "-SHTestPostPhoto"])
+        app.selectComposerAttachment("Photo Library", in: "post-more", button: "post-add-media")
+        waitFor(element(app, "post-media-preview"))
+        let field = element(app, "post-text-input")
+        waitFor(field)
+        typeText(into: field, caption)
+        app.buttons["share-post"].firstMatch.tap()
 
-            let row = latestRow(app, containing: caption)
-            waitFor(row)
-            XCTAssertFalse(latestRow(app, containing: fixtureText).exists)
-            waitFor(element(row, "latest-own-thumb"))
-            XCTAssertLessThanOrEqual(row.frame.height, avatar + 16)
-            snapshot(app, "\(device)-\(appearance)-posts-latest-row-media")
+        let row = latestRow(app, containing: caption)
+        waitFor(row)
+        XCTAssertFalse(latestRow(app, containing: fixtureText).exists)
+        waitFor(element(row, "latest-own-thumb"))
+        XCTAssertLessThanOrEqual(row.frame.height, avatar + 16)
+        snapshot(app, "\(device)-\(appearance)-posts-latest-row-media")
 
-            let before = row.frame
-            openLatestOwnPost(app)
-            let viewer = element(app, "media-viewer")
-            waitFor(viewer)
-            XCTAssertFalse(element(app, "post-dialog").exists)
-            waitFor(app.buttons["media-like"])
-            waitFor(viewer.staticTexts[caption].firstMatch)
-            app.buttons["close-media"].tap()
-            XCTAssertTrue(viewer.waitForNonExistence(timeout: 5))
-            XCTAssertTrue(row.isHittable)
-            XCTAssertEqual(row.frame.minY, before.minY, accuracy: 1)
-            app.terminate()
-        }
+        let before = row.frame
+        openLatestOwnPost(app)
+        let viewer = element(app, "media-viewer")
+        waitFor(viewer)
+        XCTAssertFalse(element(app, "post-dialog").exists)
+        waitFor(app.buttons["media-like"])
+        waitFor(viewer.staticTexts[caption].firstMatch)
+        app.buttons["close-media"].tap()
+        XCTAssertTrue(viewer.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.isHittable)
+        XCTAssertEqual(row.frame.minY, before.minY, accuracy: 1)
+        app.terminate()
     }
 }

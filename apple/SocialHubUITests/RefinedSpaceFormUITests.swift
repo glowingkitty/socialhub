@@ -33,6 +33,22 @@ final class RefinedSpaceFormUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["space-submit"].isEnabled)
     }
 
+    /// The form lies over the list: its buttons work and no card behind it opens.
+    func testATapInTheFormNeverOpensTheCardBehindIt() {
+        let app = form()
+        for button in ["space-address", "space-more-places"] {
+            waitFor(app.buttons[button])
+            app.buttons[button].tap()
+            waitFor(app.buttons["space-page-back"])
+            XCTAssertFalse(app.buttons["breadcrumb"].exists, "\(button): the page behind opened a card")
+            app.buttons["space-page-back"].tap()
+            waitFor(app.textFields["space-title"])
+        }
+        app.buttons["item-composer-close"].tap()
+        XCTAssertTrue(app.textFields["space-title"].waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["breadcrumb"].exists, "Closing opened a card")
+    }
+
     func testBackFromAPageKeepsTheForm() {
         let app = form()
         app.buttons["space-more-places"].tap()
