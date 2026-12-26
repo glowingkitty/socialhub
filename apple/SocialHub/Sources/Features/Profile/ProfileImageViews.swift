@@ -314,6 +314,22 @@ struct ProfileImagePickerView: View {
             .onAppear { AccessibilityNotification.Announcement(reason.text).post() }
     }
 
+    @ViewBuilder private var chooser: some View {
+        #if DEBUG
+        if SignupTestCore.active {
+            Button { onChoose { try SignupTestCore.picture() } } label: { chooserLabel }
+        } else {
+            PhotosPicker(selection: $item, matching: .images) { chooserLabel }
+        }
+        #else
+        PhotosPicker(selection: $item, matching: .images) { chooserLabel }
+        #endif
+    }
+
+    private var chooserLabel: some View {
+        PickerButton(title: state.chooseLabel, primary: state.choosePrimary, upload: true)
+    }
+
     private var actions: some View {
         FlowRow(spacing: 8) {
             if state.showsRetry {
@@ -321,9 +337,7 @@ struct ProfileImagePickerView: View {
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("profile-image-retry-\(kind.rawValue)")
             }
-            PhotosPicker(selection: $item, matching: .images) {
-                PickerButton(title: state.chooseLabel, primary: state.choosePrimary, upload: true)
-            }
+            chooser
             .buttonStyle(.pressable)
             .disabled(state.busy)
             .opacity(state.busy ? 0.45 : 1)

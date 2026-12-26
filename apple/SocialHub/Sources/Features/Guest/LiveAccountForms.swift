@@ -44,6 +44,16 @@ struct AccountField: View {
     var readOnly = false
     var kind: AccountFieldKind = .username
 
+    #if os(iOS)
+    /// The simulator's password suggestions would cover the fields in the signup test.
+    private var contentType: UITextContentType? {
+        #if DEBUG
+        if SignupTestCore.active { return nil }
+        #endif
+        return kind.contentType
+    }
+    #endif
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.lexend(13.6)).foregroundStyle(theme.muted)
@@ -61,7 +71,7 @@ struct AccountField: View {
             .disabled(readOnly)
             #if os(iOS)
             .textInputAutocapitalization(kind == .key ? .characters : .never)
-            .textContentType(kind.contentType)
+            .textContentType(contentType)
             .keyboardType(numeric ? .numberPad : .default)
             #endif
             .padding(.vertical, 11).padding(.horizontal, 12)
