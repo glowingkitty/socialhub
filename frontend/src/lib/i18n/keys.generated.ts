@@ -4836,6 +4836,7 @@ export interface MessageParams {
   "privacy.lockdownNoComment": undefined;
   "privacy.lockdownNoLike": undefined;
   "privacy.lockdownNoPictureLike": undefined;
+  "privacy.lockdownNoPost": undefined;
   "privacy.lockdownNoProject": undefined;
   "privacy.lockdownNoTitle": undefined;
   "privacy.lockdownOffBody": undefined;
@@ -4859,6 +4860,7 @@ export interface MessageParams {
   "privacy.lockdownTitle": undefined;
   "privacy.lockdownTurnOff": undefined;
   "privacy.lockdownTurnOn": undefined;
+  "privacy.lockdownUpdateApps": undefined;
   "privacy.methodAuthenticator": undefined;
   "privacy.methodEmail": undefined;
   "privacy.methodPasskey": undefined;
