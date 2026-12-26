@@ -68,6 +68,7 @@ import { ConfirmSheet } from "#lib/components/ProfileHeader";
 import ContactImageCrop from "#lib/components/ContactImageCrop";
 import { ImageFileInput } from "#lib/components/ImageUpload";
 import ReportDialog from "#lib/components/ReportDialog";
+import { useMetOpening } from "#lib/met-opening";
 import MetSheet from "#lib/components/MetSheet";
 import PersonGrid from "#lib/components/PersonGrid";
 import SectionHeader from "#lib/components/SectionHeader";
@@ -200,6 +201,7 @@ export default function ProfilePage({
   // The guest preview's sample profiles are demo filler: never shown as connections.
   let person = guestSample ? { ...personById(personId), dummy: true } : personById(personId),
     own = personId === "me";
+  const metOpening = useMetOpening(contact ? contact.meetingPlace : person && metPlaceOf(person));
   const target = own ? ownPostTarget(page.url) : null;
 
   let publicProfile =
@@ -856,6 +858,7 @@ export default function ProfilePage({
           onShareOwn={ownEditable && !guestAccount ? () => openPanel({ kind: "share" }, { preserveParent: true }) : undefined}
           metPlace={REFINED && !contact ? metPlaceOf(person) : undefined}
           onReport={otherPerson ? () => (state.reporting = true) : undefined}
+          metOpening={metOpening}
           onMetAt={REFINED ? () => (state.metSheet = true) : showMetHere}
           onEditPicture={mediaContact || ownMediaEditable || displayPerson.avatar ? (origin) => {
             if (mediaContact && !mediaContact.photoId) {

@@ -62,9 +62,24 @@ test("tags wrap and carry their icon", async ({ page }) => {
   await expect(tags.locator("[data-lucide]")).toHaveCount(await tags.count());
 });
 
-test("you met here: when, where and one way to change it", async ({ page }) => {
+test("you met here: the card opens the place, only the pencil changes it", async ({ page }) => {
   await openRefined(page, "MetCard");
-  await expect(page.getByRole("button", { name: "You met here in June 2025 Neighbourhood Garden Change where you met" })).toBeVisible();
+  await page.evaluate(() => document.addEventListener("preview-action", (event) => { document.body.dataset.action = (event as CustomEvent).detail; }));
+  const open = page.getByRole("button", { name: "You met here in June 2025 Neighbourhood Garden Open space page" });
+  const change = page.getByRole("button", { name: "Change where you met", exact: true });
+  await expect(page.locator("button button, button a, a button")).toHaveCount(0);
+  await open.click();
+  await expect(page.locator("body")).toHaveAttribute("data-action", "open");
+  await page.keyboard.press("Tab");
+  await expect(change).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-action", "met");
+  const size = (await change.boundingBox())!;
+  expect([size.width, size.height]).toEqual([44, 44]);
+  // Without a page of its own the card leads to the place in Maps.
+  await openRefined(page, "MetCard", "map");
+  await expect(page.getByRole("link", { name: "You met here in June 2025 Neighbourhood Garden Open Neighbourhood Garden in Maps" })).toHaveAttribute("href", /^https:/);
+  await expect(change).toBeVisible();
   await openRefined(page, "MetCard", "readOnly");
   await expect(page.locator(".met-card")).toContainText("Neighbourhood Garden");
   await expect(page.getByRole("button")).toHaveCount(0);
