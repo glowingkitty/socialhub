@@ -213,8 +213,8 @@ export default function AppShell({
     adding: false,
     composingEvent: false,
     desktop: true,
-    chromeHidden: false,
-    sectionControlsCollapsed: false,
+    /** The page is being moved: every bar and round button follows this. */
+    moving: false,
     blockingSurface: false,
   }));
   // The top fade sits at the very top, behind the top bar's controls (the bar has no
@@ -512,13 +512,12 @@ export default function AppShell({
   const canHideChrome = section !== "add_contact" && panel?.kind !== "share" && panel?.kind !== "chat" && !(state.desktop && panel);
   const blocked = obscured || state.blockingSurface || state.menuOpen || state.searchOpen || state.adding ||
     section === "add_contact" || panel?.kind === "share";
-  const chromeHidden = canHideChrome && !blocked && state.chromeHidden;
+  const chromeHidden = canHideChrome && !blocked && state.moving;
   const restoreChrome = useCallback(() => {
-    state.chromeHidden = false;
-    state.sectionControlsCollapsed = false;
+    state.moving = false;
   }, [state]);
   const hideChrome = useCallback(() => {
-    if (canHideChrome && !blocked && !hasBlockingSurface()) state.chromeHidden = true;
+    if (canHideChrome && !blocked && !hasBlockingSurface()) state.moving = true;
   }, [blocked, canHideChrome, state]);
   const collapseSectionControls = useCallback(() => {
     if (window.matchMedia(desktopPointer).matches) {
@@ -527,9 +526,8 @@ export default function AppShell({
         document.elementFromPoint(pointer.x, pointer.y)?.closest(shellControls))) return;
       if (document.activeElement?.matches(":focus-visible") && document.activeElement.closest(shellControls)) return;
     }
-    state.sectionControlsCollapsed = true;
-    hideChrome();
-  }, [hideChrome, refs, state]);
+    state.moving = true;
+  }, [refs, state]);
   useEffect(() => {
     const media = window.matchMedia(desktopPointer);
     const clearPointer = () => { refs.pointer = null; };
@@ -545,7 +543,7 @@ export default function AppShell({
     };
     const tab = (event: KeyboardEvent) => {
       if (event.key === "Tab" && media.matches && !hasBlockingSurface() &&
-        (state.chromeHidden || state.sectionControlsCollapsed)) {
+        state.moving) {
         // Re-enable the controls before the browser picks the next Tab stop.
         flushSync(restoreChrome);
       }
@@ -589,8 +587,7 @@ export default function AppShell({
   // Back is a step down in the in-app history depth that lib/panels.ts records per entry.
   const depthRef = useRef(0);
   const panelKey = panel ? (panel.kind === "share" ? "share" : `${panel.kind}:${panel.id}`) : "";
-  // The refined bars stay away until the list moves back, so another section or panel brings them back itself.
-  // The map too: opened from a post further down, its close button would stay hidden with the bars.
+  // Another section, panel or view starts with its bars, whatever was moving before.
   useEffect(() => { if (REFINED) restoreChrome(); }, [mapOn, panelKey, restoreChrome, section]);
   useLayoutEffect(() => {
     const pane = document.getElementById("context-pane");
@@ -611,7 +608,15 @@ export default function AppShell({
         listFrame = requestAnimationFrame(restore);
       };
       let listFrame = requestAnimationFrame(restore);
-      return () => cancelAnimationFrame(listFrame);
+      // Whoever scrolls on right away is not pulled back (as in the pane below).
+      const stop = () => cancelAnimationFrame(listFrame);
+      window.addEventListener("wheel", stop, { passive: true });
+      window.addEventListener("touchstart", stop, { passive: true });
+      return () => {
+        stop();
+        window.removeEventListener("wheel", stop);
+        window.removeEventListener("touchstart", stop);
+      };
     }
     if (!pane) return;
     // An own post opened by a link scrolls to its anchor in its own effect.
@@ -644,6 +649,11 @@ export default function AppShell({
     const pane = document.getElementById("context-pane");
     if (pane) return watchScrollActivity(pane, hideChrome, restoreChrome);
   }, [covered, canHideChrome, blocked, panelKey, hideChrome, restoreChrome]);
+  // The refined list, once for all its bars and buttons. An opened map moves the page to itself and keeps them.
+  const listMoves = REFINED && !covered && !blocked && !(mapVisible && mapOn);
+  useLayoutEffect(() => {
+    if (listMoves) return watchScrollActivity(window, collapseSectionControls, restoreChrome);
+  }, [listMoves, section, collapseSectionControls, restoreChrome]);
   useLayoutEffect(restoreChrome, [section, panel?.kind, panel && "id" in panel ? panel.id : null, blocked, canHideChrome, restoreChrome]);
   useEffect(() => {
     const update = () => {
@@ -680,7 +690,7 @@ export default function AppShell({
   }
 
   return (
-    <ViewChromeContext.Provider value={{ canHide: canHideChrome, blocked, hidden: chromeHidden, hide: hideChrome, restore: restoreChrome }}>
+    <ViewChromeContext.Provider value={{ canHide: canHideChrome, blocked, hidden: chromeHidden, moving: state.moving && !blocked, hide: hideChrome, restore: restoreChrome }}>
     <LayoutMotion open={!!panel} root={()=>refs.shellNode}>
       <div
         inert={obscured || undefined}
@@ -1288,7 +1298,7 @@ export default function AppShell({
           mapVisible={mapVisible}
           mapOn={mapVisible && mapOn}
           gridOn={gridOn}
-          sectionCollapse={{ collapsed: state.sectionControlsCollapsed, collapse: collapseSectionControls, restore: restoreChrome }}
+          sectionCollapse={{ collapsed: state.moving, collapse: collapseSectionControls, restore: restoreChrome }}
           inert={covered}
           search={ui.search}
           onSearch={REFINED && filterVisible ? () => { state.searchOpen = !state.searchOpen; } : undefined}
