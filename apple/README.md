@@ -4575,25 +4575,13 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   both ask for one when lockdown turns on; Apple keeps it in the Keychain, the web is the
   browser's app lock (PIN) set to lock immediately. "Forgot code" uses the existing "Log out"
   label; the core's sign-out still forgets its own journal.
-- Lockdown mode and the reordered signup profile steps (23 Dec 2026, owner-approved design,
-  docs/specs/lockdown.md): `LockdownSheet.swift` (graphic, heading, one sentence, six icon rows
-  with details on tap, "What it can't do", keep / city and month only / delete with a check mark
-  and the selected trait, separate delete confirmation, off with one confirm), the Settings →
-  Privacy switch row `LockdownSettingView`, `LockdownGraphic.swift` (the web's SVG shapes in the
-  accent colour), and `SignupProfileStepView.swift` on the real `ProfileHeaderView` (public step
-  first, then private name and face; "How we protect it" behind a tap; "I'd rather not" opens
-  the sheet). `SignupSteps.order` matches `signup-steps.ts`. Tests: `LockdownUITests`,
-  `ProfileImagesUITests`, kit `LockdownSheetFlowTests` (pending the Apple queue).
-  Remaining differences (defects unless marked allowed):
-  - Intro rows use the shared 40 pt tile and 56 pt row; the web sheet shrinks them to 34 px and
-    48 px. Each row is its own card with a 6 pt gap, like the web.
-  - Back and close are 44 pt (web 36 px) and the hero overlaps the nav row by 36 pt (web 40 px),
-    so the heading never runs under the close button (platform touch-target size).
-  - Signup sheet: the bottom sheet's handle and swipe-down stay, and the public step has its own
-    close button; the private step can't be closed (as on the web). Allowed (platform
-    conventions, system photo picker).
-  - "phone" / "device": iPhone says phone, iPad and Mac device; the web decides by a coarse
-    pointer under 820 px. Allowed (this device's wording).
+- Lockdown mode in the refined design (docs/specs/lockdown.md; screens approved on 25 Dec 2026):
+  `LockdownSheet.swift` draws the steps of the kit's `LockdownSheetFlow`, `LockdownNotice` says why
+  something isn't possible ("Not in lockdown mode"). `AppModel.refusedInLockdown(_:)` decides on the
+  device; every view that covers the window hosts the notice with `.showsLockdownNotice()`. The row is
+  the first one of Settings > Privacy. A device that has never read the switch reads it before
+  anything public goes out. `SignupSteps.order` matches `signup-steps.ts`. Tests: `LockdownUITests`,
+  `ProfileImagesUITests`, kit `LockdownTests` and `LockdownSheetFlowTests`.
 
 - Chat start card and older-message loading (16 Dec 2026): in parity with web `ChatStart.tsx`.
   Allowed differences: Apple Maps tiles; the Apple map choice is a system confirmation dialog.

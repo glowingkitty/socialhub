@@ -62,7 +62,7 @@ struct PostAudienceDialog: View {
 
     private func submit() {
         guard changed, !saving else { return }
-        if choice == "public", model.refusedInLockdown(.post) { return }
+        if choice == "public", model.refusedInLockdown(.post, again: { submit() }) { return }
         saving = true
         error = ""
         let next = choice

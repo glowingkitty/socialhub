@@ -1363,7 +1363,7 @@ struct PostComments: View {
 
     private func send() {
         guard canPost, !isGuest, !model.isFiller(post: post) else { return }
-        if post.audience == "public", model.refusedInLockdown(.comment) { return }
+        if post.audience == "public", model.refusedInLockdown(.comment, again: { send() }) { return }
         let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         sending = true
         // Public posts: the comment appears only after its check; until then it shows "Checking…".
