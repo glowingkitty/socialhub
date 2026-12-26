@@ -11,7 +11,7 @@ import { LegalDialog } from "#lib/legal/LegalDocument";
 import { circleContext } from "#lib/circles";
 import { useItemPicture } from "#lib/item-picture";
 import { avatarSrc } from "#lib/media";
-import { SIMILAR_DISMISS, SIMILAR_HEADING, SIMILAR_HINT } from "#lib/similar-events";
+import { SIMILAR_DISMISS, SIMILAR_HEADING, SIMILAR_HINT, showSimilar } from "#lib/similar-events";
 import { distanceOf } from "#lib/space-facts";
 import { pictureType, typePictureColour } from "#lib/type-pictures";
 import type { EventItem, Post, SpaceItem } from "#lib/types";
@@ -79,7 +79,6 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
     setPage("main");
   }
   function pick(date: string) {
-    form.setDateSet(true);
     if (range && date > form.startDate && form.endDate === form.startDate) return form.setEndDate(date);
     form.setStartDate(date);
     form.setEndDate(date);
@@ -116,11 +115,11 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
         </div>
       </div> : null}
       <input className="sheet-field title" required maxLength={200} aria-label={t("events.fieldName")} placeholder={t("events.fieldName")} value={form.title} onChange={(e) => form.setTitle(e.currentTarget.value)} />
-      {!editing && !form.dismissed && form.similar.length ? <section className="sheet-similar" aria-label={t(SIMILAR_HEADING)} data-testid="event-similar">
+      {form.similar.length ? <section ref={showSimilar} tabIndex={-1} className="sheet-similar" aria-label={t(SIMILAR_HEADING)} data-testid="event-similar">
         <strong>{t(SIMILAR_HEADING)}</strong><p className="sheet-hint">{t(SIMILAR_HINT)}</p>
         <ul className="sheet-rows">{form.similar.map((item) => <li key={item.id}><SheetRow picture={<ItemThumb item={item} />} title={item.title} label={t("events.openTitle", { title: item.title })}
           note={[item.date, item.time, item.body?.online ? t("events.online") : [...new Set([item.venue, item.address].filter(Boolean))].join(", ")].filter(Boolean).join(" · ")} end="chevron-right" onClick={() => form.openExisting(item)} /></li>)}</ul>
-        <button type="button" className="sheet-add" onClick={() => form.setDismissed(true)}><Lucide name="x" size={20} />{t(SIMILAR_DISMISS)}</button>
+        <button type="submit" className="sheet-add" disabled={form.saving || form.busy}><Lucide name="check" size={20} />{t(SIMILAR_DISMISS)}</button>
       </section> : null}
       <textarea className="sheet-field" maxLength={4000} rows={2} aria-label={t("events.fieldDescription")} placeholder={t("events.whatHappens")} value={form.text} onChange={(e) => form.setText(e.currentTarget.value)} />
       <div className="sheet-pair">
@@ -155,7 +154,7 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
     {page === "when" ? <div className="form-sheet-page">
       <MonthCalendar month={month} onMonth={setMonth} from={form.startDate} to={form.endDate} onPick={pick} />
       <div className="sheet-times">
-        <input className="sheet-time" type="time" required aria-label={t("events.startTime")} value={form.startTime} onChange={(e) => { form.setStartTime(e.currentTarget.value); form.setDateSet(true); }} />
+        <input className="sheet-time" type="time" required aria-label={t("events.startTime")} value={form.startTime} onChange={(e) => form.setStartTime(e.currentTarget.value)} />
         <Lucide name="arrow-right" size={22} />
         <input className="sheet-time" type="time" required aria-label={t("events.endTime")} value={form.endTime} onChange={(e) => form.setEndTime(e.currentTarget.value)} />
       </div>

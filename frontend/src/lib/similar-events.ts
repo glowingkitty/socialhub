@@ -1,7 +1,7 @@
 /**
- * "Is it one of these?" while creating an event (docs/specs/events-projects.md "Duplicate
- * check"): upcoming public events of other people whose title shares a word with the typed
- * title, around the chosen start and near the chosen map point once those are set.
+ * "Is it one of these?" when publishing an event for everyone (docs/specs/events-projects.md
+ * "Duplicate check"): upcoming public events of other people whose title shares a word with the
+ * new one's, around its start and near its place. Nothing is searched while typing.
  *
  * Accounts ask the server (`GET /events/similar` through the core, `/public/events/similar`
  * signed out); this file holds the shared wording and timing and the same rules for the demo's
@@ -11,10 +11,10 @@
 import type { PlainKey } from "./gatherings";
 import type { EventItem } from "./types";
 
-/** Suggestions start at this many typed characters. */
+/** Shorter titles are not compared. */
 export const SIMILAR_MIN_CHARS = 3;
-/** Wait this long after the last keystroke before searching. */
-export const SIMILAR_DEBOUNCE_MS = 300;
+/** Publishing waits at most this long for the answer. */
+export const SIMILAR_WAIT_MS = 2000;
 /** At most this many suggestions. */
 export const SIMILAR_MAX = 5;
 /** A suggestion overlaps this window around the chosen start. */
@@ -27,7 +27,7 @@ export const SIMILAR_HEADING: PlainKey = "events.similarHeading";
 export const SIMILAR_HINT: PlainKey = "events.similarHint";
 export const SIMILAR_DISMISS: PlainKey = "events.similarDismiss";
 
-/** What the composer knows so far. `startsAt` and `point` only once the person set them. */
+/** The event about to be published. `point`: its place, unless it is online. */
 export interface SimilarQuery {
   title: string;
   startsAt?: string;
@@ -97,4 +97,23 @@ export function similarEvents(events: EventItem[], query: SimilarQuery, now = ne
   // Sample events without a start come after dated ones.
   ranked.sort((a, b) => b.shared - a.shared || (a.apart === b.apart ? 0 : a.apart < b.apart ? -1 : 1) || a.distance - b.distance);
   return ranked.slice(0, SIMILAR_MAX).map(({ event }) => event);
+}
+
+/** The answer in time, or nothing: a slow or failed search never holds up publishing. */
+export async function similarInTime(search: () => Promise<EventItem[]>, waitMs = SIMILAR_WAIT_MS): Promise<EventItem[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<EventItem[]>((done) => { timer = setTimeout(() => done([]), waitMs); });
+  try {
+    return await Promise.race([search(), late]);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Existing events appear while the person looks at the button: bring them into view and read them out. */
+export function showSimilar(section: HTMLElement | null) {
+  section?.focus();
+  section?.scrollIntoView({ block: "nearest" });
 }

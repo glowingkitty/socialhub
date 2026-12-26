@@ -118,6 +118,21 @@ test('an invited-only event lists connections to pick and needs at least one', a
   await healthy(page);
 });
 
+test('only an event for everyone is compared with existing ones', async ({ page }) => {
+  const composer = await openComposer(page);
+  await composer.form.getByLabel('Event name').fill('Crafting night');
+  await composer.chooseSpace('xHain', /xHain Hack/);
+  await composer.submit({ anyway: false });
+  await expect(composer.similar).toBeVisible();
+  // For close friends: what was found is gone, and creating goes straight ahead.
+  await composer.root.getByRole('radio', { name: /^Close friends/ }).check();
+  await expect(composer.similar).toHaveCount(0);
+  await composer.submit({ anyway: false });
+  await expect(composer.form).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Event details', exact: true }).getByRole('heading', { name: 'Crafting night', exact: true })).toBeVisible();
+  await healthy(page);
+});
+
 test('the event list filters going and interested', async ({ page }) => {
   await page.goto('/#events');
   await page.getByRole('button', { name: 'View Neurodivergent Crafting Night', exact: true }).click();
@@ -180,17 +195,19 @@ test('create, edit and delete a project on the own profile', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'View project Repair café Kreuzberg', exact: true })).toHaveCount(0);
 });
 
-test('creating an event suggests existing ones: picking opens it to join, or create anyway', async ({ page }) => {
+test('publishing an event for everyone shows existing ones first: open one to join, or create anyway', async ({ page }) => {
   let composer = await openComposer(page);
-  // Under 3 characters nothing is suggested.
-  await composer.form.getByLabel('Event name').fill('Cr');
-  const similar = composer.form.getByRole('region', { name: 'Is it one of these?' });
-  await expect(similar).toHaveCount(0);
+  const { similar } = composer;
+  const found = similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' });
   await composer.form.getByLabel('Event name').fill('Crafting night');
-  await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
+  await composer.chooseSpace('xHain', /xHain Hack/);
+  await expect(similar).toHaveCount(0);
+  await composer.submit({ anyway: false });
+  await expect(found).toBeInViewport();
   await expect(similar).toContainText('xHain Hack & Makespace');
+  await expect(similar).toBeFocused();
   // Picking one opens that event instead of creating a duplicate; you can join it there.
-  await similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' }).click();
+  await found.click();
   await expect(composer.form).toHaveCount(0);
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
   await expect(pane.getByRole('heading', { name: 'Neurodivergent Crafting Night', exact: true })).toBeVisible();
@@ -199,21 +216,22 @@ test('creating an event suggests existing ones: picking opens it to join, or cre
 
   await closeEventRsvp(page);
 
-  // Create anyway: dismiss the suggestions and keep going.
+  // Create anyway: one tap, and it is published.
   composer = await openComposer(page);
   await composer.form.getByLabel('Event name').fill('Crafting night');
-  await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
-  await similar.getByRole('button', { name: 'None of these, create mine' }).click();
-  await expect(similar).toHaveCount(0);
   await composer.chooseSpace('xHain', /xHain Hack/);
-  await composer.submit();
+  await composer.submit({ anyway: false });
+  await expect(found).toBeVisible();
+  await similar.getByRole('button', { name: 'None of these, create mine' }).click();
   await expect(composer.form).toHaveCount(0);
   await expect(pane.getByRole('heading', { name: 'Crafting night', exact: true })).toBeVisible();
 
   // One's own event is never suggested back.
   composer = await openComposer(page);
   await composer.form.getByLabel('Event name').fill('Crafting');
-  await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
+  await composer.chooseSpace('xHain', /xHain Hack/);
+  await composer.submit({ anyway: false });
+  await expect(found).toBeVisible();
   await expect(similar.getByRole('button', { name: 'Open Crafting night', exact: true })).toHaveCount(0);
   await healthy(page);
 });
