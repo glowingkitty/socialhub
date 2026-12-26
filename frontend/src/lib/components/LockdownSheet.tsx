@@ -89,6 +89,7 @@ export default function LockdownSheet({ mode, askPlaces, busy, onConfirm, onClos
   const on = mode === "on";
   return sheet(on ? t("privacy.lockdownTitle") : t("privacy.lockdownOnTitle"), on ? t("privacy.lockdownLead") : undefined, <ShieldArt />, <>
     <ul className="lockdown-tiles">{TILES.map(([icon, label]) => <li key={icon} className="lockdown-tile"><Lucide name={icon} size={28} />{label()}</li>)}</ul>
+    {on ? <p className="lockdown-update">{t("privacy.lockdownUpdateApps")}</p> : null}
     <Bar side={<RoundButton icon="info" size={56} label={t("privacy.lockdownLimitsTitle")} className="lockdown-side" onClick={() => setStep("limits")} data-testid="lockdown-limits" />}>
       {on ? <MainButton icon="shield" label={t("privacy.lockdownTurnOn")} disabled={busy} data-testid="lockdown-turn-on" onClick={() => askPlaces ? setStep("places") : onConfirm("keep")} />
         : <MainButton icon="shield" label={t("privacy.lockdownTurnOff")} disabled={busy} data-testid="lockdown-turn-off" onClick={() => setStep("confirmOff")} />}
