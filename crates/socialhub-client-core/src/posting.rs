@@ -285,6 +285,11 @@ impl<T: Transport> Client<T> {
         } else {
             None
         };
+        // Lockdown (docs/specs/lockdown.md LD-18): comments only on end-to-end encrypted posts.
+        ensure!(
+            !self.lockdown_cached() || crate::lockdown::encrypted(&root),
+            "lockdown_public_comment"
+        );
         // The root post's author gets the comment's text and the post's excerpt sealed to each
         // of their devices.
         let excerpt = self.post_excerpt(&root);

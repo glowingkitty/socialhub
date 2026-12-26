@@ -31,5 +31,15 @@
   "shapeCard": "caption of the crop frame that becomes the card in People",
   "a11yPictureAiSuffix": "appended to a card’s accessibility label",
   "a11yBackgroundAiSuffix": "appended to a card’s accessibility label",
-  "a11yDummySuffix": "appended to a card’s accessibility label for demo filler people"
+  "a11yDummySuffix": "appended to a card’s accessibility label for demo filler people",
+  "stepTitleFace": "Face photo signup step (docs/specs/lockdown.md): stepTitleFace. Say the photo is uploaded encrypted; never \"never goes to the cloud\".",
+  "faceProtectLink": "Face photo signup step (docs/specs/lockdown.md): faceProtectLink. Say the photo is uploaded encrypted; never \"never goes to the cloud\".",
+  "faceRatherNot": "Face photo signup step (docs/specs/lockdown.md): faceRatherNot. Say the photo is uploaded encrypted; never \"never goes to the cloud\".",
+  "faceLockdownNote": "Face photo signup step (docs/specs/lockdown.md): faceLockdownNote. Say the photo is uploaded encrypted; never \"never goes to the cloud\".",
+  "choosePrivatePhotoShort": "Signup profile step on the profile header (docs/specs/lockdown.md): choosePrivatePhotoShort. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
+  "choosePublicPhotoShort": "Signup profile step on the profile header (docs/specs/lockdown.md): choosePublicPhotoShort. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
+  "faceShortLine": "Signup profile step on the profile header (docs/specs/lockdown.md): faceShortLine. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
+  "faceProtectBodyPhone": "Signup profile step on the profile header (docs/specs/lockdown.md): faceProtectBodyPhone. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
+  "faceProtectBodyDevice": "Signup profile step on the profile header (docs/specs/lockdown.md): faceProtectBodyDevice. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
+  "publicShortLine": "Signup profile step on the profile header (docs/specs/lockdown.md): publicShortLine. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\"."
 }

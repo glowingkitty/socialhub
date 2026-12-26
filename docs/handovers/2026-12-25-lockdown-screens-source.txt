@@ -1,0 +1,27 @@
+# ---------- lockdown mode (draft)
+LC=('#24505c','#16303a')
+def lart(i,h_=150): return f'<div style="height: {h_}px; background: {LC[0]}; display: flex; align-items: center; justify-content: center">{ibig(ic(i,50,"#fff3e4"))}</div>'
+def shut(h_=150): return f'<div style="height: {h_}px; background: {LC[0]}; display: flex; align-items: center; justify-content: center"><svg role="img" aria-label="Shield with a closed eye" viewBox="0 0 96 104" width="104" height="112" style="display: block"><path d="M48 4C60 13 74 17 88 18v32c0 26-17 41-40 50C25 91 8 76 8 50V18C22 17 36 13 48 4Z" fill="#16303a" stroke="#fff3e4" stroke-width="5" stroke-linejoin="round"></path><path d="M26 46c12 15 32 15 44 0M32 54l-6 8M48 58v10M64 54l6 8" fill="none" stroke="{t["ac"]}" stroke-width="6" stroke-linecap="round"></path></svg></div>'
+def ltile(i,l): return f'<div style="min-width: 0; border-radius: 24px; background: {gl()}; padding: 17px 6px 14px; display: flex; flex-direction: column; align-items: center; gap: 9px; font-size: 14px; line-height: 18px; font-weight: 600; text-align: center"><span style="color: {t["ac"]}; display: flex">{ic(i,28)}</span>{l}</div>'
+def lgrid(): return '<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">'+''.join(ltile(*a) for a in(('search-x','Not in search'),('heart','Likes without your name'),('map-pin-off','No places saved'),('calendar-x','Hidden at events'),('folder-x','Not in projects'),('lock-keyhole','Own code')))+'</div>'
+def lbar(l,i): return f'<div style="display: flex; justify-content: center; gap: 12px">{rnd(t,"info","What it can’t do",56,gl(),t["ac"])}{pbtn(l,i)}<span style="width: 56px"></span></div>'
+def lrows(*a): return f'<div style="border-radius: 26px; background: {gl()}; overflow: hidden">'+''.join(f'<div style="display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 0 16px; border-top: {"0" if n==0 else "1px solid rgba(255,255,255,.09)"}">{ic(i,23,t["ac"])}<span style="font-size: 16px; font-weight: 500">{x}</span></div>' for n,(i,x) in enumerate(a))+'</div>'
+def lock1(w): return S4(w,shut(),*LC,'Lockdown mode','For anyone whose safety depends on it',lgrid()+lbar('Turn on','shield'))
+def lock2(w): return S4(w,lart('map'),*LC,'Places you saved','Where and when you met people',tiles3((ic('check',28),'Keep',0),(ic('building-2',28),'City only',1),(ic('trash-2',28),'Delete',0))+pbtn('Continue','arrow-right'))
+def lock3(w): return S4(w,lart('trash-2'),*LC,'Delete all places?','You can’t get them back',f'<div style="display: flex; justify-content: center; gap: 12px">{rnd(t,"chevron-left","Back",56,gl(),t["ac"])}{pbtn("Delete","trash-2")}<span style="width: 56px"></span></div>')
+def lock4(w): return S4(w,shut(),*LC,'Lockdown is on','',lgrid()+lbar('Turn off','shield'))
+def lock5(w): return S4(w,lart('info',130),*LC,'What it can’t do','',lrows(('image-off','Remove what others already saved'),('smartphone','Protect your phone while it’s unlocked'),('server','Hide your IP address from our server'))+pbtn('Got it','check'))
+def lock6(w):
+    p=lambda n: f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 15px; font-weight: 600">{av(n,72)}{n}</div>'
+    o=f'<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 15px; font-weight: 600"><span style="width: 72px; height: 72px; border-radius: 50%; background: {gl()}; color: {t["ac"]}; display: flex; align-items: center; justify-content: center; font-size: 22px">+1</span>Others</div>'
+    return S4(w,f'<div style="height: 130px; background: #7d4468; display: flex; align-items: center; justify-content: center">{ibig(ic("heart",46,"#fff3e4"))}</div>','#7d4468','#46283f','4 likes','Only you see who',f'<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">{p("Lena")}{p("Mira")}{p("Jonas")}{o}</div>')
+def lock7(w): return S4(w,lart('folder-x'),*LC,'Not in lockdown mode','Joining a project shows it on your profile',pbtn('Got it','check'))
+BP={'Ph':'R2Privacy','Pad':'PadPrivacy','Mac':'MacSettings'}
+for k_,ti_,fn_ in(('Lock','Lockdown mode',lock1),('LockPl','Lockdown: saved places',lock2),('LockDel','Lockdown: delete places',lock3),('LockOn','Lockdown is on',lock4),('LockCant','Lockdown: what it can’t do',lock5),('LockLike','Likes, seen by the author',lock6),('LockProj','Lockdown: asked to join a project',lock7)):
+    for d_ in('Ph','Pad','Mac'): ins({'LockLike':{'Ph':'PhPost','Pad':'PadPost','Mac':'MacPost'},'LockProj':{'Ph':'R2ChatsC','Pad':'PadChatsList','Mac':'MacChatsList'}}.get(k_,BP)[d_],d_+k_,ti_,fn_(d_!='Ph'))
+for d_,b_ in BP.items():
+    h=open(OUT+b_+'.dc.html').read(); i=h.index('When you film your screen'); a=h.rindex('<section',0,i); z=h.index('</section>',i)+10; s_=h[a:z]
+    n_=s_.replace('When you film your screen','Stay as private as possible').replace('Recording mode','Lockdown mode').replace('Hides other people’s faces and names','').replace('aria-pressed="true"','aria-pressed="false"').replace(ic('video',21),ic('shield',21))
+    n_=re.sub(r'<span aria-hidden="true" style="width: 52px.*?</span></span>',lambda m:f'<span style="font-size: 14px; color: {t["mu"]}">Off</span>{ic("chevron-right",20,t["mu"])}',n_,flags=re.S)
+    assert n_.count('Lockdown mode')==1 and 'Off</span>' in n_ and ic('shield',21) in n_
+    open(OUT+d_+'LockSet.dc.html','w').write(h[:a]+n_+h[a:])

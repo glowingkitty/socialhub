@@ -45,9 +45,16 @@
   },
   "apple/SocialHub/Sources/Core/NotificationKeychain.swift": {
    "class": "key",
-   "reason": "Notification key in the shared Keychain group (ThisDeviceOnly).",
+   "reason": "Notification key, and the \"every notification says only New message\" flag the extension reads, in the shared Keychain group (ThisDeviceOnly, not synchronized).",
    "kinds": {
-    "keychain": 2
+    "keychain": 3
+   }
+  },
+  "apple/SocialHub/Sources/Features/Security/AppCodeLock.swift": {
+   "class": "key",
+   "reason": "Lockdown's own code: only the core's salted Argon2id check value and the wrong-code wait (WhenUnlockedThisDeviceOnly, not synchronized).",
+   "kinds": {
+    "keychain": 1
    }
   },
   "apple/SocialHub/Sources/Core/PrivateFileSealer.swift": {

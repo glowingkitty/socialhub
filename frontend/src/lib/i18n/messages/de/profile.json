@@ -399,5 +399,15 @@
   "scanFromPhoto": "Aus einem Foto",
   "scanPhotoNoCode": "Kein Code gefunden, den SocialHub öffnen kann. Versuch es mit einem anderen Foto.",
   "scanCameraDenied": "Der Kamerazugriff wurde verweigert. Erlaube ihn in den Browsereinstellungen oder nimm ein Foto des Codes.",
-  "scanCameraBusy": "Die Kamera wird von einer anderen App verwendet. Schließ sie und versuch es noch mal."
+  "scanCameraBusy": "Die Kamera wird von einer anderen App verwendet. Schließ sie und versuch es noch mal.",
+  "stepTitleFace": "Füge ein Foto deines Gesichts hinzu",
+  "faceProtectLink": "So schützen wir es",
+  "faceRatherNot": "Lieber nicht",
+  "faceLockdownNote": "Lockdown ist an, daher sind Name und Foto freiwillig. Du kannst sie jederzeit unter „Profil bearbeiten“ hinzufügen.",
+  "choosePrivatePhotoShort": "Foto deines Gesichts hinzufügen",
+  "choosePublicPhotoShort": "Öffentliches Bild hinzufügen",
+  "faceShortLine": "Nur Leute, die du getroffen hast, sehen es – verschlüsselt.",
+  "faceProtectBodyPhone": "Dein Handy prüft, ob es ein Gesicht und keine Nacktheit zeigt. Danach wird es Ende-zu-Ende-verschlüsselt hochgeladen, sodass unser Server es nicht sehen kann. Nur Leute, die du getroffen hast, bekommen den Schlüssel.",
+  "faceProtectBodyDevice": "Dein Gerät prüft, ob es ein Gesicht und keine Nacktheit zeigt. Danach wird es Ende-zu-Ende-verschlüsselt hochgeladen, sodass unser Server es nicht sehen kann. Nur Leute, die du getroffen hast, bekommen den Schlüssel.",
+  "publicShortLine": "Alle sehen das. Jedes Bild, das zu dir passt."
 }

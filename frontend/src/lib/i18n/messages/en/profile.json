@@ -399,5 +399,15 @@
   "scanFromPhoto": "From a photo",
   "scanPhotoNoCode": "No code found that SocialHub can open. Try another photo.",
   "scanCameraDenied": "Camera access was denied. Allow it in your browser settings, or use a photo of the code.",
-  "scanCameraBusy": "The camera is in use by another app. Close it and try again."
+  "scanCameraBusy": "The camera is in use by another app. Close it and try again.",
+  "stepTitleFace": "Add a photo of your face",
+  "faceProtectLink": "How we protect it",
+  "faceRatherNot": "I'd rather not",
+  "faceLockdownNote": "Lockdown is on, so a name and photo are optional. You can add them anytime in Edit profile.",
+  "choosePrivatePhotoShort": "Add a photo of your face",
+  "choosePublicPhotoShort": "Add a public picture",
+  "faceShortLine": "Only people you've met see it, encrypted.",
+  "faceProtectBodyPhone": "Your phone checks that it shows a face and no nudity. Then it's encrypted end to end before it's uploaded, so our server can't see it. Only people you've met get the key.",
+  "faceProtectBodyDevice": "Your device checks that it shows a face and no nudity. Then it's encrypted end to end before it's uploaded, so our server can't see it. Only people you've met get the key.",
+  "publicShortLine": "Everyone sees this. Any picture that feels like you."
 }
