@@ -28,7 +28,9 @@ final class CallsUITests: SocialHubUITestCase {
             waitFor(app.descendants(matching: .any)["call-screen"])
             let status = app.staticTexts["call-status"]
             waitFor(status)
-            XCTAssertTrue(["Calling…", "Ringing…"].contains(status.label))
+            // The demo answers after 2.4 s and is active 0.6 s later; a slow runner reads the label in
+            // that window (Tier 1 51290066050 saw "Connecting…"). Web shows the same three texts.
+            XCTAssertTrue(["Calling…", "Ringing…", "Connecting…"].contains(status.label), status.label)
             // The security code is hidden until ••• → Verify encryption (owner, 30 Nov 2026).
             let code = app.descendants(matching: .any)["call-code"]
             let options = app.buttons["call-options"]
@@ -42,7 +44,12 @@ final class CallsUITests: SocialHubUITestCase {
             snapshot(app, "call-verify-\(appearance)")
             app.buttons["call-verify-done"].tap()
             XCTAssertFalse(code.exists)
-            XCTAssertTrue(status.label.hasPrefix("0:0"))
+            // The call's running time. A slow runner needs more than ten seconds to get here (0:16 in run
+            // 51799818530), so any time counts, but the clock has to keep moving.
+            let shown = status.label
+            XCTAssertNotNil(shown.range(of: #"^\d+:[0-5]\d$"#, options: .regularExpression), shown)
+            let moves = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", shown), object: status)
+            XCTAssertEqual(XCTWaiter.wait(for: [moves], timeout: 5), .completed, "the time stands still at \(shown)")
             snapshot(app, "call-active-\(appearance)")
 
             // Mute is a toggle (`.isToggle`), which XCUITest no longer lists among buttons.
@@ -68,7 +75,7 @@ final class CallsUITests: SocialHubUITestCase {
             }
             snapshot(app, "call-header-control-\(appearance)")
             // Elsewhere: the pill at the top and the chat list's indicator.
-            app.buttons["‹ Chats"].firstMatch.tap()
+            app.buttons["breadcrumb"].firstMatch.tap()
             let pill = app.buttons["call-pill"]
             waitFor(pill)
             XCTAssertTrue(app.buttons["chat-christopher"].label.hasSuffix(", call in progress"))
@@ -94,8 +101,9 @@ final class CallsUITests: SocialHubUITestCase {
             // One card for the call (Marco, 13 Dec 2026): kind, start time and length; no started line.
             let header = app.descendants(matching: .any).matching(identifier: "call-card-header").firstMatch
             waitFor(header, timeout: 6)
-            XCTAssertTrue(header.label.hasPrefix("Voice call · "))
-            XCTAssertTrue(header.label.hasSuffix(" s") || header.label.contains("min"))
+            // The card keeps each part on one line with no-break spaces ("29\u{00A0}s").
+            let line = header.label.replacingOccurrences(of: "\u{00A0}", with: " ")
+            XCTAssertNotNil(line.range(of: #"^Voice call · \d{1,2}:\d{2}.* · (\d+ s|\d+ min( \d+ s)?)$"#, options: .regularExpression), line)
             XCTAssertFalse(app.descendants(matching: .any)["call-line"].exists)
             XCTAssertFalse(app.staticTexts["Voice call started"].exists)
             app.terminate()
