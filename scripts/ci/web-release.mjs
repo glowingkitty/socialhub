@@ -350,7 +350,7 @@ async function check(revision, rehearsal, receipt) {
   if (!single && !rehearsal && !ancestor(revision, sha('origin/dev'))) throw new Error('Land its merge on dev first (git merge -s ours, scripts/ci-submit.sh), or add --rehearsal');
   const settings = JSON.parse(readFileSync('tests/release-selection.json', 'utf8')).web_fix;
   // GitHub only takes a status for a commit it has; the tag brings it there without touching a branch.
-  if (single && !rehearsal) git('push', '--quiet', '--force', 'origin', `${revision}:refs/tags/ci-candidate/${revision}`);
+  if (single && !rehearsal) git('push', '--quiet', 'origin', `${revision}:refs/tags/ci-candidate/${revision}`);
   const report = (...args) => { if (!rehearsal) status(revision, tier1, ...args); };
   const started = new Date();
   const folder = mkdtempSync(join(tmpdir(), 'web-release-'));

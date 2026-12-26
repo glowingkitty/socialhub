@@ -177,6 +177,7 @@ test('a web fix never waits for Apple: app files stay behind, no queue is asked,
   assert.throws(() => fixFiles(['apple/SocialHub/A.swift'], []), /nothing in the web app/);
   // Occupied Apple queue: nothing on this path can even ask it.
   for (const file of ['web-release.mjs', 'flaky.mjs', 'promote-server.mjs', 'github.mjs', 'revert.mjs']) {
+    assert.doesNotMatch(readFileSync(join('scripts/ci', file), 'utf8'), /'push'[^\n]*'(-f|--force)'/, `${file}: no forced push`);
     assert.doesNotMatch(readFileSync(join('scripts/ci', file), 'utf8'), /apple_ci_queue|apple-capacity|mac_testflight_queue|testflight-batch|dispatch-exact/, file);
   }
 });
