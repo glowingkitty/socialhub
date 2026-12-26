@@ -112,6 +112,47 @@ test("too few posts: no button to see, and no post is missing", async ({ page })
   expect((await group.boundingBox())!.height).toBeLessThan(2);
 });
 
+// Without the button there is no other view to choose, so the one shown has to lead to every post and all its text.
+const LONG = `${Array.from({ length: 420 }, (_, index) => `w${index}`).join(" ")} #lastword`;
+for (const [pictures, by] of [[true, "tap"], [true, "keyboard"], [false, "scrolling"]] as const)
+  test(`few posts${pictures ? ", all with pictures" : ", one without a picture"}: each opens with its whole text by ${by}`, async ({ page }) => {
+    const seed = structuredClone({ ...fixtures, schemaVersion: 5 });
+    for (const post of seed.posts) if (post.authorId === "sofia") post.authorId = "marco";
+    const model = fixtures.posts.find(({ id }) => id === "supper-leftovers")!, { image } = fixtures.posts.find((post) => post.image && !post.video)!;
+    for (const id of ["one", "two", "three"])
+      seed.posts.push({ ...model, id: `few-${id}`, text: `${id} ${LONG}`, audience: "public", comments: [], image: pictures || id !== "two" ? image : undefined });
+    await page.addInitScript((data) => localStorage.setItem("socialhub-ui-demo-v1", JSON.stringify(data)), seed);
+    await page.goto("/?panel=profile:sofia&person=sofia#posts");
+    const pane = page.locator("#context-pane");
+    await expect(pane.locator('[data-post-id^="few-"]').first()).toBeVisible();
+    await expect(pane.locator(".post-grid-tile")).toHaveCount(pictures ? 3 : 0);
+    await expect(pane.getByRole("group", { name: "Profile post views" }).getByRole("button", { name: "Search and filter" })).toHaveCount(0);
+    for (const id of ["one", "two", "three"]) {
+      const post = pane.locator(`[data-post-id="few-${id}"]`).first();
+      let text = post.locator(".post-text");
+      if (!pictures) await post.scrollIntoViewIfNeeded();
+      if (pictures) {
+        await expect(post, "a screen reader hears which post it is").toHaveAccessibleName(new RegExp(id));
+        if (by === "tap") await post.click();
+        else await post.press("Enter");
+        text = page.locator(".media-viewer .viewer-text");
+      }
+      await expect(text).toContainText(id);
+      await expect(text).toContainText("#lastword");
+      // The last word can be brought into view: by the keyboard in the viewer, or by scrolling.
+      if (pictures && by === "keyboard") { await text.focus(); await page.keyboard.press("End"); }
+      else await text.evaluate((node) => { const end = document.createRange(); end.selectNodeContents(node); end.collapse(false); const box = node.getBoundingClientRect();
+        if (node.scrollHeight > node.clientHeight + 1) node.scrollTop = node.scrollHeight; else if (box.bottom > innerHeight) node.scrollIntoView({ block: "end", behavior: "instant" }); });
+      await expect.poll(() => text.evaluate((node) => {
+        const range = document.createRange(); range.selectNodeContents(node);
+        const last = [...range.getClientRects()].at(-1)!, box = node.getBoundingClientRect();
+        return last.bottom <= box.bottom + 2 && last.bottom <= innerHeight + 2 && last.top >= 0;
+      }), "the last word can be read").toBe(true);
+      await shot(page, `few-${pictures}-${by}-${id}`);
+      if (pictures) { await page.keyboard.press("Escape"); await expect(page.locator(".media-viewer")).toHaveCount(0); }
+    }
+  });
+
 test("with large text the filter button still stands alone and in full", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await page.goto("/?panel=profile:lena&person=lena#posts");

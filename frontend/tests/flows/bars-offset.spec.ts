@@ -90,6 +90,7 @@ test('the floating buttons move with the same timing as the tab bar', async ({ p
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/#posts');
   await expect(viewButton(page, 'filter')).toBeVisible();
+  const refined = await isRefined(page);
   const timing = await page.evaluate(() => {
     const of = (selector: string) => {
       const style = getComputedStyle(document.querySelector(selector)!);
@@ -101,7 +102,17 @@ test('the floating buttons move with the same timing as the tab bar', async ({ p
   });
   expect(timing.bar).not.toBeNull();
   expect(timing.add).toEqual(timing.bar);
-  expect(timing.filter).toEqual(timing.bar);
+  if (!refined) { expect(timing.filter).toEqual(timing.bar); return; }
+  // The refined buttons are one pill that slides to the edge and narrows there, in one movement of its own.
+  await page.evaluate(() => {
+    const pill = document.querySelector<HTMLElement>('.app-shell > .view-pill')!;
+    pill.addEventListener('transitionend', (event) => {
+      if (event.target === pill) pill.dataset.moved = `${pill.dataset.moved ?? ''} ${event.propertyName.replace('inset-inline-start', 'left')}:${event.elapsedTime.toFixed(2)}`;
+    });
+  });
+  await hideBars(page);
+  const moved = () => page.locator('.app-shell > .view-pill').evaluate((pill) => (pill as HTMLElement).dataset.moved ?? '');
+  for (const property of ['bottom', 'width', 'left']) await expect.poll(moved).toContain(`${property}:0.38`);
 });
 
 test('reduced motion: no slide, the buttons still end up at the edge', async ({ page }) => {
