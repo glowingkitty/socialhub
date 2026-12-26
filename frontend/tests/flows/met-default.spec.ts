@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { metPlace, placeSheet, searchPlace } from '../met-place';
+import { inNewLook } from '../refined';
 import { mockPlaces, stored } from '../contact-helpers';
 
 // docs/specs/met-default.md: "Where did you meet?" is filled from what you are doing (checked in,
@@ -25,7 +27,7 @@ test('a joined event that is on now is the place you met, and the contact links 
   await page.getByRole('region', { name: 'Event details', exact: true }).getByRole('button', { name: 'Interested', exact: true }).click();
 
   const form = await openForm(page);
-  await expect(form.getByRole('status', { name: 'Selected place' })).toContainText('Neurodivergent Crafting Night');
+  await expect(await metPlace(page, form)).toContainText('Neurodivergent Crafting Night');
   // The compact "Add where you met" button gave way to the filled-in place; it can be changed.
   await expect(form.getByRole('button', { name: /Add where you met/ })).toHaveCount(0);
   await form.getByLabel('Name', { exact: true }).fill('Robin Lee');
@@ -52,9 +54,9 @@ test.describe('near a saved space', () => {
     await mockPlaces(page);
     await page.clock.setFixedTime(LONG_BEFORE);
     const form = await openForm(page);
-    await expect(form.getByRole('status', { name: 'Selected place' })).toContainText('The Open Studio');
+    await expect(await metPlace(page, form)).toContainText('The Open Studio');
     await form.getByRole('button', { name: 'Remove place' }).click();
-    await expect(form.getByRole('status', { name: 'Selected place' })).toHaveCount(0);
+    await expect(await metPlace(page, form)).toHaveCount(0);
   });
 });
 
@@ -63,6 +65,12 @@ test('search lists SocialHub first, the map below', async ({ page }) => {
   await page.clock.setFixedTime(LONG_BEFORE);
   const form = await openForm(page);
   await form.getByRole('button', { name: /Add where you met/ }).click();
+  if (await inNewLook(page)) {
+    await searchPlace(page, placeSheet(page), 'crafting', /Neurodivergent Crafting Night/);
+    await placeSheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(await metPlace(page, form)).toContainText('Neurodivergent Crafting Night');
+    return;
+  }
   const search = form.getByRole('textbox', { name: 'Where did you meet?' });
   await search.fill('crafting');
   const social = form.getByTestId('place-picker-socialhub');

@@ -1,6 +1,9 @@
 import {test,expect} from '@playwright/test';
 import {preview,healthy,showAllPosts} from '../helpers';
+import {inNewLook} from '../refined';
+import {profileView} from '../post-views';
 import {people,posts,me} from '../../src/lib/fixtures';
+import {expandedDemoPosts} from '../../src/lib/demo-posts';
 import {circleContext,visiblePosts,orderPeople,fillCircleMetadata} from '../../src/lib/circles';
 import {groupByCircles} from '../../src/lib/circle-order';
 import {examplePopulation} from '../../src/lib/population';
@@ -100,13 +103,15 @@ test('profile origins and post audiences stay explicit in bare profiles',async({
  await expect(page.getByText('From Hamburg, Germany',{exact:true})).toBeVisible();
  await expect(page.getByText(/^Based in /)).toHaveCount(0);
  await preview(page,'pages/ProfilePage','following');
- await page.getByRole('button',{name:'Show list',exact:true}).click();
+ const views=page.getByRole('group',{name:'Profile post views',exact:true}),refined=await inNewLook(page);
+ await profileView(views,'Show list');
  await expect(page.getByText(posts.find(post=>post.id==='jonas-public-notebook')!.text,{exact:true})).toBeVisible();
  await expect(page.getByText(posts.find(post=>post.id==='canal-loop')!.text,{exact:true})).toHaveCount(0);
  // Your own posts open as a list already (415efe55); other people's as a grid.
  const showList = async (own:boolean) => {
-  if(own)await expect(page.getByRole('button',{name:'Show grid',exact:true})).toBeVisible();
-  else await page.getByRole('button',{name:'Show list',exact:true}).click();
+  if(own&&refined)await expect(page.locator('.post-grid')).toHaveCount(0);
+  else if(own)await expect(page.getByRole('button',{name:'Show grid',exact:true})).toBeVisible();
+  else await profileView(views,'Show list');
  };
  const expectPublic = async (own=false) => {
   await showList(own);
@@ -123,7 +128,20 @@ test('profile origins and post audiences stay explicit in bare profiles',async({
   await expect(details.getByRole('button',{name:'Change who can see this'})).toHaveCount(0);
   await details.getByRole('button',{name:'Close',exact:true}).click();
  };
- await preview(page,'pages/ProfilePage','public');await expectPublic();
+ await preview(page,'pages/ProfilePage','public');
+ if(refined){
+  // Too few posts for a filter button, all with pictures: the grid stays, and each opens as a whole.
+  const tile=page.locator('.post-grid-tile'),id=await tile.first().getAttribute('data-post-id');
+  await expect(tile).toHaveCount(1);
+  await expect(views.getByRole('button',{name:'Search and filter'})).toHaveCount(0);
+  await tile.click();
+  const viewer=page.getByRole('dialog',{name:'Fullscreen post media'});
+  await expect(viewer.locator('.viewer-text')).toHaveText([...posts,...expandedDemoPosts].find(post=>post.id===id)!.text);
+  await viewer.getByRole('button',{name:'Post details',exact:true}).click();
+  const details=page.getByRole('dialog',{name:'Post details',exact:true});
+  await expect(details.locator('.post-audience-icon[data-audience=public]').or(details.getByText('Public',{exact:true})).first()).toBeVisible();
+  await expect(details.getByRole('button',{name:'Change who can see this'})).toHaveCount(0);
+ }else await expectPublic();
  await preview(page,'pages/ProfilePage','own');
  await showList(true);
  await expect(page.getByText(posts.find(post=>post.id==='my-community-note')!.text,{exact:true})).toBeVisible();

@@ -1,4 +1,4 @@
-import { watchScrollActivity, watchScrollDirection } from "#lib/scroll-activity";
+import { watchScrollActivity } from "#lib/scroll-activity";
 import { REFINED } from "#lib/refined";
 import Lucide from "./Lucide";
 import { floating } from "#lib/floating";
@@ -41,14 +41,12 @@ export default function ViewControls({
   const filterButton = useRef<HTMLButtonElement>(null);
   const previousScope = useRef(filterId);
   const canCollapse = mapVisible || (filterVisible && !!sectionCollapse) || (restoreOnly && chrome?.canHide);
-  const collapsed = canCollapse && !blocked && (restoreOnly ? chrome?.hidden : sectionCollapse?.collapsed ?? (collapsedFor === filterId));
+  const collapsed = canCollapse && !blocked && (REFINED && chrome ? chrome.moving && !mapOn : restoreOnly ? chrome?.hidden : sectionCollapse?.collapsed ?? (collapsedFor === filterId));
   const collapseSection = sectionCollapse?.collapse;
   const restoreSection = sectionCollapse?.restore;
-  // An opened map moves the page to itself; its own button has to stay to close it again.
-  const tracking = canCollapse && !restoreOnly && !inert && !filter?.open && !blocked && !(REFINED && mapOn);
+  // The refined buttons follow the shell, which watches the page once for every bar (AppShell).
+  const tracking = !REFINED && canCollapse && !restoreOnly && !inert && !filter?.open && !blocked;
 
-  // Opened from a post further down, the buttons may already be away: the one that closes the map comes back.
-  useEffect(() => { if (REFINED && mapOn) setCollapsedFor(""); }, [mapOn]);
   useEffect(() => {
     if (previousScope.current === filterId) return;
     previousScope.current = filterId;
@@ -59,17 +57,17 @@ export default function ViewControls({
   useLayoutEffect(() => {
     if (!tracking) return;
     const pane = handle.current?.closest<HTMLElement>(".context-pane");
-    return (REFINED ? watchScrollDirection : watchScrollActivity)(pane ?? window, () => {
+    return watchScrollActivity(pane ?? window, () => {
       if (collapseSection) collapseSection();
       else {
         setCollapsedFor(filterId);
-        // On an opened page the shell itself hides the bars, and only while the page moves (AppShell):
-        // hidden from here, the back button would stay away until the page is scrolled back.
-        if (!REFINED || !pane) hideChrome?.();
+        hideChrome?.();
       }
     }, restoreSection ?? (() => setCollapsedFor("")));
   }, [collapseSection, restoreSection, filterId, hideChrome, tracking]);
 
+  // An opened page has no handle to bring its bars back: they come by themselves once it stands still.
+  if (REFINED && restoreOnly) return null;
   const controls = <>
       {!restoreOnly && <>
       {REFINED && onSearch ? (

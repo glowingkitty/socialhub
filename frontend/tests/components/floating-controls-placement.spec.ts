@@ -1,9 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { preview } from "../helpers";
+import { inNewLook } from "../refined";
+import { profileView } from "../post-views";
 
 // Design rule (AGENTS.md "Design rules"): floating view controls (grid/list, map, filter) always
 // sit at the bottom left; secondary actions ("…") sit at the top right of a full-screen view,
-// drawn like the close button at the top left.
+// drawn like the close button at the top left. Refined, an opened page has none of the main lists'
+// buttons: one filter button stands above the section it filters, and the other views are in its sheet.
 
 async function box(target: Locator) {
   const rect = await target.boundingBox();
@@ -33,7 +36,15 @@ test("another person's Posts tab keeps the view buttons at the bottom left, not 
   await page.getByRole("button", { name: "View Marco's profile", exact: true }).click();
   const profile = page.locator(".profile-page");
   await profile.getByRole("tab", { name: "Posts" }).click();
-  await expectBottomLeft(page, [profile.locator("button.filter-fab"), profile.locator("button.map-fab")]);
+  if (await inNewLook(page)) {
+    const views = profile.getByRole("group", { name: "Profile post views" });
+    await expect(views.getByRole("button")).toHaveCount(1);
+    await expect(profile.locator(".view-pill, .filter-fab, .map-fab, .grid-fab")).toHaveCount(0);
+    const filter = await box(views.getByRole("button", { name: "Search and filter" }));
+    expect(filter.y + filter.height, "above the posts it filters").toBeLessThanOrEqual((await box(profile.locator(".post-grid-tile").first())).y);
+    await profileView(views, "Show map");
+    await expect(profile.getByRole("region", { name: "Map of posts" })).toBeVisible();
+  } else await expectBottomLeft(page, [profile.locator("button.filter-fab"), profile.locator("button.map-fab")]);
   await expect(profile.locator(".inline-profile-controls")).toHaveCount(0);
 });
 

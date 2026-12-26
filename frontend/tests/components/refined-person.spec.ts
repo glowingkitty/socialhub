@@ -80,7 +80,7 @@ test("a changed place shows on the person and stays after a reload", async ({ pa
   await page.route("https://tile.openstreetmap.org/**", (route) => route.fulfill({ status: 204 }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/people?panel=profile:lena&design=refined");
-  await page.locator(".met-card button, button.met-card").first().click();
+  await page.getByRole("button", { name: "Change where you met" }).click();
   const tile = page.locator(".met-sheet-tiles button").nth(1);
   const name = (await tile.innerText()).trim();
   await tile.click();

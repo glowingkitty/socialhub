@@ -3,9 +3,8 @@ import { pinchExpandEvent } from "#lib/pinch-navigation";
 import { Suspense, lazy, useLayoutEffect, useRef } from "react";
 import { useStore } from "#lib/store";
 import "./CommunityMap.css";
-import { knownCity, mapsHref } from "#lib/places";
-import { circleContext } from "#lib/circles";
-import { demo } from "#lib/demo";
+import { mapsHref } from "#lib/places";
+import { shownAround } from "#lib/shown-around";
 import { gatheringPoint } from "#lib/gathering-geo";
 import MapBoundary from "./MapBoundary";
 import { t } from "#lib/i18n";
@@ -50,7 +49,7 @@ export default function CommunityMap({ kind, items, selectedId = "", onSelect, o
   // A hidden address has no spot to open in a maps app (the circle's centre is not the place).
   const href = single && point && !("addressHidden" in single && single.addressHidden) ? mapsHref({ label: single.address, ...point }) : undefined;
   // The first view fits the places around the current city (farther ones join on zoom-out).
-  const center = knownCity(circleContext(demo.me).city);
+  const center = shownAround().point;
   return (
     <div ref={map} data-pinch-expand={!!onExpand && !expanded || undefined} role="region" aria-label={label} className="map osm" data-component="CommunityMap">
       <MapBoundary>

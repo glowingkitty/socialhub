@@ -9,6 +9,9 @@ import "./ChatsRefined.css";
 import { demoSchedules } from "#lib/scheduled-messages";
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
+import { saveMetPlace } from "#lib/met-place";
+import { useMetOpening } from "#lib/met-opening";
+import MetSheet from "#lib/components/MetSheet";
 import { chatMeetingPlace, chatMetAt } from "#lib/chat-met";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { errorCode, friendlyError } from "#lib/backend/errors";
@@ -92,7 +95,7 @@ import { isUnanswered } from "#lib/reply-reminders";
 import type { Conversation } from "#lib/types";
 import { showingVoiceChat, useVoicePlace, useVoicePlayback, voiceJumpDone } from "#lib/voice-playback";
 import MessageBubble from "#lib/components/MessageBubble";
-import { messagePlace, placeText, type ChatPlace } from "#lib/chat-place";
+import { messagePlace, type ChatPlace } from "#lib/chat-place";
 import PictureQuote from "#lib/components/PictureQuote";
 import { clearPictureReplyDraft, draftLabel, pictureReplyDrafts, pictureReplyLabel } from "#lib/picture-reply";
 import type { PictureReply } from "#lib/backend/types";
@@ -152,7 +155,7 @@ import { chatReadAt, connectivity, offlineChatNotice } from "../offline";
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; media: ChatMedia[]; submitted: boolean; controller: AbortController; expiry?: ChatMediaPolicy; replyTo?: string }>();
 /** Text and sticker messages on their way, by their local id (= the message's id). */
-const sendingText = new Map<string, { chatId: string; text: string; controller: AbortController; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[]; pictureReply?: PictureReply; place?: ChatPlace }>();
+const sendingText = new Map<string, { chatId: string; text: string; controller: AbortController; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[]; pictureReply?: PictureReply; place?: ChatPlace; shared?: SharedItem }>();
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -222,6 +225,8 @@ export default function ChatsPage({
     chatInfo: false,
     /** Disappearing messages picker (chat info or the line at the top of the chat). */
     disappearingPicker: false,
+    /** "Where you met" (the pencil at the start of the chat). */
+    metSheet: false,
     groupInvite: false,
     // The full-screen viewer of a chat photo or video.
     viewer: null as null | { messageId: string; index: number; once?: boolean; gallery?: Message[] },
@@ -312,6 +317,7 @@ export default function ChatsPage({
   // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
   const listLoading = chatListLoading(demo.conversations.filter((chat) => !chat.request).length);
   const meetingPlace = selected && chatMeetingPlace(selected);
+  const metOpening = useMetOpening(meetingPlace);
   // Real connections only (no demo filler), the newest not-yet-chatted first (lib/chat-candidates.ts).
   const people = state.chooserOpen
     ? chatCandidates(demo.people, demo.conversations, { search: state.peopleSearch, live: !!remoteChats })
@@ -490,14 +496,15 @@ export default function ChatsPage({
   const animatedSends = useRef(new Set<string>()).current;
 
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
-  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[], place?: ChatPlace) {
+  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[], place?: ChatPlace, shared?: SharedItem) {
     if (!selected) return;
     markReplied();
     const message = appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
     message.place = place;
+    if (shared) message.shared = shared;
     animatedSends.add(message.id);
     // A reply to a profile picture (docs/specs/profile-picture-history.md): the reference only.
-    const draft = sticker || place ? undefined : pictureReplyDrafts[selected.id];
+    const draft = sticker || place || shared ? undefined : pictureReplyDrafts[selected.id];
     if (draft) {
       message.pictureReply = { owner: draft.owner, picture: draft.picture };
       clearPictureReplyDraft(selected.id);
@@ -511,12 +518,12 @@ export default function ChatsPage({
    * The message is in the chat the moment Send is tapped ("Sending…"), under the id the core then
    * sends it with; the server's copy takes the bubble's place (docs/specs/chat-sending.md).
    */
-  function sendRemote(text: string, file?: File, linkPreview?: LinkPreview, mentions?: MessageMention[], sticker?: import("#lib/types").MessageSticker, place?: ChatPlace) {
+  function sendRemote(text: string, file?: File, linkPreview?: LinkPreview, mentions?: MessageMention[], sticker?: import("#lib/types").MessageSticker, place?: ChatPlace, shared?: SharedItem) {
     if (!selected || !remoteChats) return;
     markReplied();
     const id = crypto.randomUUID();
     const replyTo = sticker ? undefined : state.reply?.id;
-    const draft = sticker || file || place ? undefined : pictureReplyDrafts[selected.id];
+    const draft = sticker || file || place || shared ? undefined : pictureReplyDrafts[selected.id];
     const pictureReply = draft ? { owner: draft.owner, picture: draft.picture } : undefined;
     if (draft) clearPictureReplyDraft(selected.id);
     const now = new Date();
@@ -524,6 +531,7 @@ export default function ChatsPage({
     animatedSends.add(id);
     selected.messages = [...selected.messages, {
       id, authorId: "me", text: sticker ? `Sticker: ${sticker.alt}` : text, replyTo, linkPreview, sticker, place,
+      ...(shared ? { shared } : {}),
       ...(mentions?.length && !file ? { mentions } : {}),
       ...(pictureReply ? { pictureReply } : {}),
       ...(file ? { attachment: file.name } : {}),
@@ -531,7 +539,7 @@ export default function ChatsPage({
       upload: { phase: "sending", done: 0, total: 0 },
     }];
     if (!sticker) state.reply = null;
-    sendingText.set(id, { chatId: selected.id, text, controller: new AbortController(), file, replyTo, linkPreview, sticker, mentions, pictureReply, place });
+    sendingText.set(id, { chatId: selected.id, text, controller: new AbortController(), file, replyTo, linkPreview, sticker, mentions, pictureReply, place, shared });
     void deliver(id);
     askAt("message", selected.title);
   }
@@ -547,7 +555,7 @@ export default function ChatsPage({
     patch({ phase: "sending", done: 0, total: 0 });
     try {
       if (job.sticker) await remoteChats.sendSticker?.(job.chatId, job.sticker, id, job.controller.signal);
-      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id, job.controller.signal, job.pictureReply, undefined, job.place);
+      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id, job.controller.signal, job.pictureReply, job.shared, job.place);
       if (!sendingText.delete(id)) return;
       // Only if the server's copy isn't here yet (a poll may have brought it already).
       if (chat.messages.find((m) => m.id === id)?.upload) patch({ phase: "sent", done: 0, total: 0 });
@@ -1711,7 +1719,8 @@ export default function ChatsPage({
                   profileHref={sectionHref("people", { query: { person: selected.personIds[0], panel: `profile:${selected.personIds[0]}` } })}
                   onProfile={panel ? event => { event.preventDefault(); openPanel({ kind: "profile", id: selected!.personIds[0] }); } : undefined}
                   meeting={meetingPlace}
-                  onMeeting={panel || inShell ? () => openPanel({ kind: "profile", id: selected!.personIds[0] }) : undefined}
+                  metOpening={metOpening}
+                  onEditMeeting={() => (state.metSheet = true)}
                   encryption={remoteChats && selected.community?.moderation?.tier !== "cloud_review" ? { postQuantum: selected.postQuantum, hint: !selected.postQuantum && !selected.request ? UPGRADE_HINT : undefined } : null}
                   demoNote={remoteChats ? undefined : t("chats.demoNote")}
                   settings={selected.request ? undefined : { disappearing: selected.disappearing, muted: isMuted(selected, now), onOpen: () => (state.chatInfo = true) }} />
@@ -1941,9 +1950,9 @@ export default function ChatsPage({
                   scheduleReplyTo={state.reply?.id} onScheduled={() => { state.reply = null; }}
                   onSend={(text, preview, mentions) =>
                   remoteChats ? sendRemote(text, undefined, preview, mentions) : send(text, undefined, preview, mentions)}
-                  onSharePlace={(place) => remoteChats
-                    ? sendRemote(placeText(place), undefined, undefined, undefined, undefined, place)
-                    : send(placeText(place), undefined, undefined, undefined, place)}
+                  onSharePlace={({ text, place, shared }) => remoteChats
+                    ? sendRemote(text, undefined, undefined, undefined, undefined, place, shared)
+                    : send(text, undefined, undefined, undefined, place, shared)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   recipient={isGroup(selected) ? selected.title : selected.title.trim().split(/\s+/)[0]}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
@@ -2215,6 +2224,10 @@ export default function ChatsPage({
           state.messageDialog = null;
         }}
       />}
+      {selected && state.metSheet && personById(selected.personIds[0]) ? (
+        <MetSheet name={personById(selected.personIds[0]).name.split(" ")[0]} value={meetingPlace}
+          onSave={(place) => saveMetPlace({ person: personById(selected!.personIds[0]) }, place)} onClose={() => (state.metSheet = false)} />
+      ) : null}
       {selected && state.disappearingPicker ? (
         <DisappearingPicker seconds={selected.disappearing ?? 0} canChange={canChangeDisappearing(selected)}
           onClose={() => (state.disappearingPicker = false)}

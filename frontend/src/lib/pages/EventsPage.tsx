@@ -51,10 +51,12 @@ import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import ViewControls from "#lib/components/ViewControls";
+import SectionFilter, { FILTER_FROM } from "#lib/components/SectionFilter";
 import { DEMO_TODAY, distanceKm, eventDate, flatList, groupByPlace, groupByUpcoming, type ListGroup } from "#lib/list-groups";
 import { knownCity } from "#lib/places";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
+import { shownAround } from "#lib/shown-around";
 import type { EventItem } from "#lib/types";
 import { REFINED } from "#lib/refined";
 import { EventFilterSheet } from "#lib/components/GatheringFilterSheet";
@@ -183,7 +185,8 @@ export default function EventsPage({
     ? { latitude: item.latitude, longitude: item.longitude } : undefined;
   const today = REAL_BACKEND ? new Date() : DEMO_TODAY;
   const narrowed = eventNarrowingCount(state.narrowing) > 0;
-  const cityHere = knownCity(circleContext(sample ? sampleMe : demo.me).city);
+  const around = sample ? { city: circleContext(sampleMe).city, point: knownCity(circleContext(sampleMe).city) } : shownAround();
+  const cityHere = around.point;
   const listed = allItems.filter(
     (item) =>
       (!narrowed || (matchesWhen(state.narrowing.when, itemEventDate(item)?.getTime() ?? NaN, item.endsAt ? Date.parse(item.endsAt) : undefined, today) &&
@@ -202,13 +205,13 @@ export default function EventsPage({
   // Sessions of a conference are never pins: the conference is one.
   const mapItems = items.filter((item) => !item.parentEventId && (!item.body || item.latitude !== undefined));
   const sort = profileView?.sort ?? sortOf("events");
-  const here = circleContext(sample ? sampleMe : demo.me).city;
+  const here = around.city;
   const group = (list: EventItem[], filler: boolean): ListGroup<EventItem>[] =>
     sort === "upcoming"
       ? groupByUpcoming(list, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND && !filler ? new Date() : DEMO_TODAY)
       : sort === "name"
         ? flatList(list, (a, b) => a.title.localeCompare(b.title))
-        : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? { point: eventPlace(item) } : { point: gatheringPoint(item) }), here);
+        : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? { point: eventPlace(item) } : { point: gatheringPoint(item) }), here, undefined, undefined, around.point);
   const listItems = state.locationFilter ? items.filter(item => state.locationFilter!.ids.has(item.id)) : items;
   const byDate = (item: EventItem) => itemEventDate(item)?.getTime() ?? Infinity;
   // "My upcoming events" tops the unfiltered Events tab, whatever city they are in.
@@ -582,7 +585,9 @@ export default function EventsPage({
           </>
         ) : (
           <>
-            {profileView && allItems.length > 0 ? (
+            {REFINED && profileView ? allItems.length > 0 ?
+              <SectionFilter filterId={filterId} query={query} label={t("events.profileViews")} few={allItems.length < FILTER_FROM} map={{ on: mapExpanded, set: expandMap }} /> : null
+            : profileView && allItems.length > 0 ? (
               <div className="profile-view-controls" role="group" aria-label={t("events.profileViews")}>
                 <ViewControls filterId={filterId} search={query} mapOn={mapExpanded}
                   onMap={() => expandMap(!mapExpanded)} />
@@ -622,7 +627,8 @@ export default function EventsPage({
               {REFINED && (!inProfile || allItems.length > 0) ? <EventFilterSheet count={listItems.length} filter={filters.filter} onFilter={(value) => { filters.filter = value; }}
                 interests={state.interests} onInterests={(value) => { state.interests = value; }} options={interestOptions(allItems.map((item) => item.interests), mine)} mine={mine}
                 value={state.narrowing} onChange={(value) => { state.narrowing = value; }}
-                local={profileView ? { id: filterId, query, onSearch: (value) => { profileView.query = value; }, sort, onSort: (value) => { profileView.sort = value; } } : undefined} /> : null}
+                local={profileView ? { id: filterId, query, onSearch: (value) => { profileView.query = value; }, sort, onSort: (value) => { profileView.sort = value; } } : undefined}
+                onMap={() => expandMap(true)} /> : null}
               {!REFINED && (!inProfile || allItems.length > 0) && <FilterPanel
                 section="events"
                 count={listItems.length}
