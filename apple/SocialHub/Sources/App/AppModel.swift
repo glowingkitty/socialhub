@@ -489,6 +489,9 @@ final class AppModel: DemoStateHolder {
         live?.onContactsChanged = { [weak self] in Task { await self?.loadLiveContacts() } }
         live?.privatePhotoEvidence = { [weak live] photo in
             guard let live else { throw CoreError("403: account_required") }
+            #if DEBUG
+            if SignupTestCore.active { return nil }
+            #endif
             try await PrivatePhotoChecks.shared.check(photo.large)
             do {
                 return try await PrivatePhotoAttest.evidence(for: photo, live: live)

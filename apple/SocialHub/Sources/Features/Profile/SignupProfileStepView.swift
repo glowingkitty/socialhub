@@ -110,7 +110,14 @@ struct SignupProfileStepView<PickerContent: View>: View {
     }
 
     private func choose() {
-        if !busy { choosing = true }
+        guard !busy else { return }
+        #if DEBUG
+        if SignupTestCore.active {
+            onChoose { try SignupTestCore.picture() }
+            return
+        }
+        #endif
+        choosing = true
     }
 
     // MARK: Header
