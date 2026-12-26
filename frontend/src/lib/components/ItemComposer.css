@@ -99,7 +99,7 @@
 .item-media-preparing { width: 216px; border-radius: 12px; background: var(--surface-soft); border: 1px dashed var(--line); display: grid; place-items: center; }
 .item-media-preparing > .item-tile-badge { position: static; color: var(--ink); background: transparent; }
 /* "Is it one of these?" while creating an event (lib/similar-events.ts). */
-.item-similar { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--accent-soft); }
+.item-similar { outline: none; display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--accent-soft); }
 .item-similar > small { color: var(--muted); }
 .item-similar ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .item-similar li > button {

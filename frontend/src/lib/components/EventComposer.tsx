@@ -23,7 +23,7 @@ import { t, tRich, useLanguage } from "#lib/i18n";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { pictureSrc } from "#lib/media";
 import { postMedia } from "#lib/demo-post-store";
-import { SIMILAR_DEBOUNCE_MS, SIMILAR_DISMISS, SIMILAR_HEADING, SIMILAR_HINT, shouldSearchSimilar } from "#lib/similar-events";
+import { SIMILAR_DISMISS, SIMILAR_HEADING, SIMILAR_HINT, shouldSearchSimilar, showSimilar, similarInTime, type SimilarQuery } from "#lib/similar-events";
 import type { Post } from "#lib/types";
 import TagEditor, { useTags } from "./TagEditor";
 import ItemMediaField from "./ItemMediaField";
@@ -157,38 +157,24 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
   const [saving, setSaving] = useState(false);
   const [progress, setProgress] = useState<PublishProgress | null>(null);
   const [error, setError] = useState(preview?.error ?? "");
-  // "Is it one of these?" (creating only): the date counts once the person changed it.
-  const [dateSet, setDateSet] = useState(!!prefill?.startsAt);
+  // "Is it one of these?": asked once when publishing a new event for everyone, never while typing.
   const [similar, setSimilar] = useState<EventItem[]>(preview?.similar ?? []);
-  const [dismissed, setDismissed] = useState(false);
-  const similarRequest = useRef(0);
+  /** What was last compared: publishing the same again goes ahead. */
+  const compared = useRef("");
+  const compareRun = useRef(0);
   const zone = body?.timezone && event ? body.timezone : localTimeZone();
   // The live build keeps the sample people in the store: they have no account to invite.
   const connections = demo.people.filter((person) => person.connected && !person.dummy && (!REAL_BACKEND || person.id.startsWith("acct:")));
   const editing = !!event;
 
-  const similarStart = dateSet ? toRfc3339(startDate, startTime) : "";
-  const similarPoint = !online && space?.latitude !== undefined && space.longitude !== undefined
-    ? `${Math.round(space.latitude * 1e6)},${Math.round(space.longitude * 1e6)}` : "";
   // Opened straight from Events nobody has loaded the spaces yet, and an event needs one.
   useEffect(() => { if (!preview) void backend().spaces?.refresh().catch(() => undefined); }, [!!preview]);
+  // Another audience, or closing the form, stops a publish that still waits for the comparison,
+  // and what it found is gone.
   useEffect(() => {
-    if (event || compact || preview || dismissed) return;
-    const request = ++similarRequest.current;
-    const query = title.trim();
-    if (!shouldSearchSimilar(query) || !backend().events?.similar) {
-      setSimilar([]);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      const [lat, lon] = similarPoint ? similarPoint.split(",").map(Number) : [];
-      backend().events!.similar!({ title: query, ...(similarStart ? { startsAt: similarStart } : {}),
-        ...(similarPoint ? { point: { lat_e6: lat, lon_e6: lon } } : {}) })
-        .then((found) => { if (request === similarRequest.current) setSimilar(found); })
-        .catch(() => { if (request === similarRequest.current) setSimilar([]); });
-    }, SIMILAR_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [event, preview, dismissed, title, similarStart, similarPoint]);
+    if (!preview) setSimilar([]);
+    return () => { compareRun.current += 1; };
+  }, [audience]);
 
   function openExisting(item: EventItem) {
     if (preview) return;
@@ -203,6 +189,23 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
     setPage(where);
   }
   const stepped = !REFINED && !compact && !editing;
+
+  /** Whether to publish now: false while existing events are shown, or when the person changed who can see it meanwhile. */
+  async function compare(draft: EventBody) {
+    const { similar: search } = backend().events ?? {};
+    if (editing || compact || audience !== "public" || !search || !shouldSearchSimilar(draft.title)) return true;
+    const { lat_e6, lon_e6 } = draft.place ?? {};
+    const query: SimilarQuery = { title: draft.title, startsAt: draft.starts_at,
+      ...(lat_e6 !== undefined && lon_e6 !== undefined ? { point: { lat_e6, lon_e6 } } : {}) };
+    const key = JSON.stringify(query);
+    if (key === compared.current) return true;
+    const run = ++compareRun.current;
+    const found = await similarInTime(() => search(query));
+    if (run !== compareRun.current) return false;
+    compared.current = key;
+    setSimilar(found);
+    return !found.length;
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -240,6 +243,7 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
     }
     setSaving(true);
     try {
+      if (!(await compare(draft))) return;
       const result = await events.save({ body: draft, audience, invitees: audience === "invited" ? invitees : [], media, id: event?.id }, setProgress);
       if (result.status === "blocked") {
         setError(result.reason ? t("events.eventBlockedReason", { reason: result.reason }) : t("events.eventBlocked"));
@@ -267,9 +271,9 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
 
   return {
     page, setPage, event, editing, compact, note: prefill?.note, step, setStep, title, setTitle, text, setText, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate, endTime, setEndTime,
-    setDateSet, zone, parent, setParent, parentEvents, ticket, setTicket, online, setOnline, onlineUrl, setOnlineUrl, space, setSpace, tags, external, setExternal, externalUrl, setExternalUrl,
+    zone, parent, setParent, parentEvents, ticket, setTicket, online, setOnline, onlineUrl, setOnlineUrl, space, setSpace, tags, external, setExternal, externalUrl, setExternalUrl,
     audience, setAudience, invitees, setInvitees, connections, addressFor, setAddressFor, approval, setApproval, questions, setQuestions, media, setMedia, busy, setBusy, saving,
-    status: progressText(progress), error, setError, similar, dismissed, setDismissed, openExisting, submit,
+    status: progressText(progress), error, setError, similar, openExisting, submit,
   };
 }
 
@@ -282,9 +286,9 @@ function EventSteps({ form, event, onClose, preview, prefill }: Props & { form: 
   const id = useId();
   const [guidelines, setGuidelines] = useState(false);
   const {
-    editing, compact, step, setStep, title, setTitle, text, setText, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate, endTime, setEndTime, setDateSet, zone, parent, setParent, parentEvents,
+    editing, compact, step, setStep, title, setTitle, text, setText, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate, endTime, setEndTime, zone, parent, setParent, parentEvents,
     ticket, setTicket, online, setOnline, onlineUrl, setOnlineUrl, space, setSpace, tags, external, setExternal, externalUrl, setExternalUrl, audience, setAudience, invitees, setInvitees, connections,
-    addressFor, setAddressFor, approval, setApproval, questions, setQuestions, media, setMedia, busy, setBusy, saving, status, error, setError, similar, dismissed, setDismissed, openExisting, submit,
+    addressFor, setAddressFor, approval, setApproval, questions, setQuestions, media, setMedia, busy, setBusy, saving, status, error, setError, similar, openExisting, submit,
   } = form;
   const Presentation = editing ? Modal : BottomSheet;
   return (
@@ -300,31 +304,6 @@ function EventSteps({ form, event, onClose, preview, prefill }: Props & { form: 
           <label>{t("events.fieldName")}
             <input required maxLength={200} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
           </label>
-          {!editing && !dismissed && similar.length ? (
-            <section className="item-similar" aria-label={t(SIMILAR_HEADING)} data-testid="event-similar">
-              <strong>{t(SIMILAR_HEADING)}</strong>
-              <small>{t(SIMILAR_HINT)}</small>
-              <ul>
-                {similar.map((item) => {
-                  const cover = similarCover(item);
-                  const where = item.body?.online ? t("events.online") : [item.venue, item.address].filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).join(", ");
-                  return (
-                    <li key={item.id}>
-                      <button type="button" onClick={() => openExisting(item)} aria-label={t("events.openTitle", { title: item.title })}>
-                        {cover ? <img src={cover} alt="" /> : <span className="item-similar-mark" aria-hidden="true" />}
-                        <span>
-                          <strong>{item.title}</strong>
-                          <small>{[item.date, item.time].filter(Boolean).join(" · ")}</small>
-                          {where ? <small>{where}</small> : null}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <button type="button" className="button outline" onClick={() => setDismissed(true)}>{t(SIMILAR_DISMISS)}</button>
-            </section>
-          ) : null}
           <label>{t("events.fieldDescription")}
             <textarea maxLength={4000} rows={3} value={text} onChange={(e) => setText(e.currentTarget.value)} />
           </label>
@@ -337,8 +316,8 @@ function EventSteps({ form, event, onClose, preview, prefill }: Props & { form: 
           </label>}
           <fieldset className="item-times">
             <legend>{t("events.when")}</legend>
-            <label>{t("events.startDate")}<input type="date" required value={startDate} onChange={(e) => { setStartDate(e.currentTarget.value); setDateSet(true); if (endDate < e.currentTarget.value) setEndDate(e.currentTarget.value); }} /></label>
-            <label>{t("events.startTime")}<input type="time" required value={startTime} onChange={(e) => { setStartTime(e.currentTarget.value); setDateSet(true); }} /></label>
+            <label>{t("events.startDate")}<input type="date" required value={startDate} onChange={(e) => { setStartDate(e.currentTarget.value); if (endDate < e.currentTarget.value) setEndDate(e.currentTarget.value); }} /></label>
+            <label>{t("events.startTime")}<input type="time" required value={startTime} onChange={(e) => setStartTime(e.currentTarget.value)} /></label>
             <label>{t("events.endDate")}<input type="date" required value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} /></label>
             <label>{t("events.endTime")}<input type="time" required value={endTime} onChange={(e) => setEndTime(e.currentTarget.value)} /></label>
             <small className="item-hint">{t("events.timesAreIn", { zone: zone.replace(/_/g, " ") })}</small>
@@ -449,6 +428,31 @@ function EventSteps({ form, event, onClose, preview, prefill }: Props & { form: 
             ) : null}
           </fieldset>
         </div>
+        {similar.length ? (
+          <section ref={showSimilar} tabIndex={-1} className="item-similar" aria-label={t(SIMILAR_HEADING)} data-testid="event-similar">
+            <strong>{t(SIMILAR_HEADING)}</strong>
+            <small>{t(SIMILAR_HINT)}</small>
+            <ul>
+              {similar.map((item) => {
+                const cover = similarCover(item);
+                const where = item.body?.online ? t("events.online") : [item.venue, item.address].filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).join(", ");
+                return (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => openExisting(item)} aria-label={t("events.openTitle", { title: item.title })}>
+                      {cover ? <img src={cover} alt="" /> : <span className="item-similar-mark" aria-hidden="true" />}
+                      <span>
+                        <strong>{item.title}</strong>
+                        <small>{[item.date, item.time].filter(Boolean).join(" · ")}</small>
+                        {where ? <small>{where}</small> : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button type="submit" className="button outline" disabled={saving || busy}>{t(SIMILAR_DISMISS)}</button>
+          </section>
+        ) : null}
         {status ? <p className="item-status" role="status">{status}</p> : null}
         {error ? <p className="item-field-error" role="alert">{error}</p> : null}
         <footer className="item-composer-actions">

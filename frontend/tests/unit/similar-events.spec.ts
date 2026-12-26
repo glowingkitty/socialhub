@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { similarEvents, similarWords, shouldSearchSimilar } from '../../src/lib/similar-events';
+import { similarEvents, similarInTime, SIMILAR_WAIT_MS, similarWords, shouldSearchSimilar } from '../../src/lib/similar-events';
 import type { EventItem } from '../../src/lib/types';
 
 // The demo's "Is it one of these?" rules, the same as the server's (gatherings.rs similar_ids).
@@ -47,4 +47,12 @@ test('online events never match a chosen place', () => {
   const online = item('online', 'Lantern talk', { body: { title: 'Lantern talk', text: '', starts_at: '', ends_at: '', timezone: 'UTC', online: { url: 'https://example.org' } } });
   expect(ids(similarEvents([online], { title: 'lantern' }, now))).toEqual(['online']);
   expect(ids(similarEvents([online], { title: 'lantern', point: { lat_e6: 52_515_000, lon_e6: 13_450_000 } }, now))).toEqual([]);
+});
+
+test('publishing never waits for a slow or failed search', async () => {
+  const found = [item('walk', 'Lantern walk')];
+  expect(await similarInTime(async () => found)).toEqual(found);
+  expect(await similarInTime(async () => { throw new Error('offline'); })).toEqual([]);
+  expect(await similarInTime(() => new Promise(() => undefined), 20)).toEqual([]);
+  expect(SIMILAR_WAIT_MS).toBeLessThanOrEqual(2000);
 });

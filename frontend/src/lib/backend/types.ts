@@ -960,8 +960,8 @@ export interface EventsBackend {
   notices(): Promise<ItemNotice[]>;
   seen(ids: string[]): Promise<void>;
   /**
-   * "Is it one of these?" while creating an event: at most five upcoming public events of other
-   * people like the one being typed (lib/similar-events.ts). Accounts ask the server, the demo
+   * "Is it one of these?" when publishing for everyone: at most five upcoming public events of
+   * other people like the new one (lib/similar-events.ts). Accounts ask the server, the demo
    * matches its own events.
    */
   similar?(query: import("../similar-events").SimilarQuery): Promise<import("../types").EventItem[]>;

@@ -14,6 +14,6 @@ export const variants = {
   external: { onClose, preview: { step: 1, external: true } },
   invited: { onClose, preview: { step: 2, audience: "invited" } },
   editing: { onClose, event: editing, preview: {} },
-  similar: { onClose, preview: { title: "Crafting night", similar: sampleEvents.filter((e) => ["crafting", "drawing-circle"].includes(e.id)) } },
+  similar: { onClose, preview: { step: 2, title: "Crafting night", similar: sampleEvents.filter((e) => ["crafting", "drawing-circle"].includes(e.id)) } },
   error: { onClose, preview: { error: "Add the address where you’ll meet. Events are about meeting in person." } },
 };

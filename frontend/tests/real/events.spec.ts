@@ -240,7 +240,7 @@ test('three people: public and private events, RSVP and connections going, notic
   }
 });
 
-test('creating an event suggests the same public event of someone else: open it and join', async ({ page, browser }, info) => {
+test('publishing an event shows the same public event of someone else first: open it and join', async ({ page, browser }, info) => {
   test.setTimeout(240_000);
   const captions = proofCaptions(info);
   const alice = account('similarhost');
@@ -262,7 +262,7 @@ test('creating an event suggests the same public event of someone else: open it 
     await createEvent(page, alice, { title, address: 'Landwehrkanal, Berlin', audience: /^Everyone/ });
     captions.endStep('Alice creates a public lantern walk.');
 
-    // Bob starts creating the same event: the title (and the same day) finds Alice's one.
+    // Bob starts creating the same event: typing sends nothing, "Create event" finds Alice's one.
     await go(b, '/#events', bob);
     await b.getByRole('button', { name: 'Add event', exact: true }).click();
     const composer = await eventForm(b);
@@ -270,16 +270,20 @@ test('creating an event suggests the same public event of someone else: open it 
     if (composer.refined) await composer.setWhen({ start: `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}` });
     else await composer.form.getByLabel('Start date').fill(`${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`);
     await composer.to('main');
-    const search = b.waitForResponse((res) => res.url().startsWith(API_URL + '/events/similar') && res.ok());
-    await composer.form.getByLabel('Event name').fill(`${tag.toLowerCase()} walk`);
-    await search;
-    const similar = composer.form.getByRole('region', { name: 'Is it one of these?' });
+    const searches: string[] = [];
+    b.on('request', (req) => { if (req.url().includes('/events/similar')) searches.push(req.url()); });
+    await composer.form.getByLabel('Event name').pressSequentially(`${tag.toLowerCase()} walk`);
+    await composer.chooseSpace(`Hall ${tag}`, new RegExp(`Hall ${tag}`));
+    expect(searches).toEqual([]);
+    await composer.submit({ anyway: false });
+    const { similar } = composer;
     const suggestion = similar.getByRole('button', { name: `Open ${title}`, exact: true });
     await expect(suggestion).toBeVisible();
     await expect(similar).toContainText('Landwehrkanal, Berlin');
+    expect(searches).toHaveLength(1);
     await settled(b);
     await b.screenshot({ path: info.outputPath('similar-suggestion.png'), scale: 'css' });
-    captions.endStep('Bob types the same title: “Is it one of these?” shows Alice’s event.');
+    captions.endStep('Bob creates the same event: “Is it one of these?” shows Alice’s event first.');
 
     await suggestion.click();
     await expect(composer.form).toHaveCount(0);
@@ -293,14 +297,76 @@ test('creating an event suggests the same public event of someone else: open it 
     // also matches other specs' public walks on the same server (any shared word counts).
     await go(page, '/#events', alice);
     await page.getByRole('button', { name: 'Add event', exact: true }).click();
-    const own = page.getByRole('form', { name: 'Create event' });
+    const own = await eventForm(page);
     const ownSearch = page.waitForResponse((res) => res.url().startsWith(API_URL + '/events/similar') && res.ok());
-    await own.getByLabel('Event name').fill(tag.toLowerCase());
+    await own.form.getByLabel('Event name').fill(tag.toLowerCase());
+    await own.chooseSpace(`Hall ${tag}`, new RegExp(`Hall ${tag}`));
+    await own.submit({ anyway: false });
     expect((await (await ownSearch).json()).events).toEqual([]);
-    await expect(own.getByRole('region', { name: 'Is it one of these?' })).toHaveCount(0);
+    // Nothing similar: published with that one tap.
+    await expect(own.form).toHaveCount(0);
+    await expect(pane(page).getByRole('heading', { name: tag.toLowerCase(), exact: true })).toBeVisible();
+
+    // A search without an answer holds nothing up.
+    await page.route('**/events/similar**', () => undefined);
+    await go(page, '/#events', alice);
+    await page.getByRole('button', { name: 'Add event', exact: true }).click();
+    const slow = await eventForm(page);
+    await slow.form.getByLabel('Event name').fill(`${tag.toLowerCase()} again`);
+    await slow.chooseSpace(`Hall ${tag}`, new RegExp(`Hall ${tag}`));
+    const unanswered = page.waitForRequest((req) => req.url().includes('/events/similar'));
+    await slow.submit({ anyway: false });
+    await unanswered;
+    await expect(slow.form).toHaveCount(0);
+    await expect(pane(page).getByRole('heading', { name: `${tag.toLowerCase()} again`, exact: true })).toBeVisible();
   } finally {
     await context.close();
   }
+});
+
+test('the title of a private event never leaves the browser readable, from the first letter to saving', async ({ page }) => {
+  test.setTimeout(180_000);
+  const alice = account('privatetitle');
+  await signUp(page, alice);
+  {
+    const cli = cliDevice();
+    await cli.login(alice.email);
+    cli.run(['development-entitlement']);
+  }
+  const words = [`Moonpicnic${Date.now().toString(36)}`, 'saxifrage'];
+  const seen: string[] = [];
+  let sent = 0;
+  const readable = (text: string) => { let plain = text; try { plain = decodeURIComponent(text.replace(/\+/g, ' ')); } catch { /* not an address */ } return `${text} ${plain}`.toLowerCase(); };
+  // The first word's beginning is enough: a search while typing sends only a part.
+  const watch = (what: string, text: string) => {
+    sent += 1;
+    if (readable(text).includes('moonp') || readable(text).includes('saxif')) seen.push(what);
+  };
+  page.context().on('request', (req) => {
+    watch(`address ${new URL(req.url()).pathname}`, req.url());
+    watch(`headers ${new URL(req.url()).pathname}`, JSON.stringify(req.headers()));
+    watch(`body ${new URL(req.url()).pathname}`, req.postDataBuffer()?.toString('latin1') ?? '');
+  });
+  page.on('websocket', (socket) => socket.on('framesent', ({ payload }) => watch('socket', payload.toString())));
+
+  await go(page, '/#events', alice);
+  await page.getByRole('button', { name: 'Add event', exact: true }).click();
+  const composer = await eventForm(page);
+  // "Everyone" is still chosen while typing, as for every new event.
+  await composer.form.getByLabel('Event name').pressSequentially(words.join(' '), { delay: 120 });
+  await page.waitForTimeout(1000); // Nothing happens: longer than any wait after the last letter.
+  await page.route('https://photon.komoot.io/api/**', (route) => route.fulfill({ json: { type: 'FeatureCollection', features: [{
+    type: 'Feature', geometry: { type: 'Point', coordinates: [13.41, 52.52] }, properties: { name: 'Parkweg 3', city: 'Berlin', country: 'Germany' } }] } }));
+  await addEventSpace(page, composer, 'Quiet courtyard', 'Parkweg 3');
+  await composer.to('audience');
+  await composer.root.getByRole('radio', { name: /^People you’ve met/ }).check();
+  const posted = page.waitForRequest((req) => req.url() === API_URL + '/posts' && req.method() === 'POST');
+  await composer.submit();
+  expect((await posted).postDataJSON().header.visibility).toBe('private');
+  await expect(composer.form).toHaveCount(0);
+  await expect(pane(page).getByRole('heading', { name: words.join(' '), exact: true })).toBeVisible();
+  expect(sent).toBeGreaterThan(0);
+  expect(seen).toEqual([]);
 });
 
 test('a house party: the address only for people who sign up, a sign-up form, the host accepts', async ({ page, browser }, info) => {
