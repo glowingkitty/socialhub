@@ -34,6 +34,8 @@ interface Props {
   pending: number;
   onPending: () => void;
   onClose: () => void;
+  /** Before the own code shows; false keeps Scan (a guest who gave no name). */
+  onWantCode?: () => Promise<boolean>;
   backLabel: string;
   /** Previews: a fixed place (null: none) and the first view. */
   place?: MeetingPlace | null;
@@ -77,7 +79,7 @@ function ScanFrame({ active, onCode }: { active: boolean; onCode: (text: string)
 }
 
 /** "Share my profile" in the refined design (docs/ui/refined, `R2Connect`, `PhScan`). The code itself comes from ShareProfile. */
-export default function ShareLook({ name, qr, qrAlt, qrMs, status, onCopyCode, onShare, shareBusy, pending, onPending, onClose, backLabel, place, start = "code" }: Props) {
+export default function ShareLook({ name, qr, qrAlt, qrMs, status, onCopyCode, onShare, shareBusy, pending, onPending, onClose, backLabel, onWantCode, place, start = "code" }: Props) {
   useStore();
   const [view, setView] = useState(start);
   const [adding, setAdding] = useState(false);
@@ -95,7 +97,8 @@ export default function ShareLook({ name, qr, qrAlt, qrMs, status, onCopyCode, o
     setReading(false);
     if (!text || !openScannedCode(text)) setPhotoNote(t("profile.scanPhotoNoCode"));
   }
-  function show(next: "code" | "scan") {
+  async function show(next: "code" | "scan") {
+    if (next === "code" && onWantCode && !(await onWantCode())) return;
     setPhotoNote("");
     setView(next);
   }
@@ -105,8 +108,8 @@ export default function ShareLook({ name, qr, qrAlt, qrMs, status, onCopyCode, o
     <div className="share-shape" aria-hidden="true" />
     <RoundButton icon="x" label={t("profile.a11yCloseShare")} aria-description={t("profile.a11yBackTo", { label: backLabel })} size={52} iconSize={24} className="share-close" onClick={onClose} />
     <div className="share-switch" role="group" aria-label={t("profile.a11yShareSwitch")}>
-      <button type="button" aria-pressed={!scanning} onClick={() => show("code")}><Lucide name="qr-code" size={19} />{t("profile.shareMyCode")}</button>
-      <button type="button" aria-pressed={scanning} onClick={() => show("scan")}><Lucide name="scan-line" size={19} />{t("profile.shareScan")}</button>
+      <button type="button" aria-pressed={!scanning} onClick={() => void show("code")}><Lucide name="qr-code" size={19} />{t("profile.shareMyCode")}</button>
+      <button type="button" aria-pressed={scanning} onClick={() => void show("scan")}><Lucide name="scan-line" size={19} />{t("profile.shareScan")}</button>
     </div>
     <div className="share-body">
       {scanning ? <ScanFrame active={!adding} onCode={openScannedCode} /> : <div className="share-square share-code">

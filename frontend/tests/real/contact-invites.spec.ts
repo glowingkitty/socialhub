@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { showAllWays } from '../person';
-import { account, openContact, opened, signUp } from './backend';
+import { account, openContact, opened, openImport, signUp } from './backend';
 
 const contact = 'Robin Imported';
 async function shareLink(page: Page) {
@@ -43,7 +43,7 @@ test('@phone contact invite from an imported entry requires consent, links the s
   await signUp(page, owner);
 
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
-  await page.getByRole('link', { name: 'Import instead', exact: true }).click();
+  await openImport(page);
   await page.getByRole('button', { name: /Device contacts/ }).click();
   await page.locator('input[accept*=".vcf"]').setInputFiles({
     name: 'synthetic-contacts.vcf', mimeType: 'text/vcard',

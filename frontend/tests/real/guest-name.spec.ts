@@ -116,3 +116,23 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await other.close();
   }
 });
+
+test('a guest can scan without a name; only their own code asks for one', async ({ page }) => {
+  await showToCamera(page, null);
+  await page.goto('/#people');
+  await opened(page);
+  await page.getByRole('button', { name: 'Add contact', exact: true }).click();
+  const share = page.locator('.share-look');
+  await expect(share.getByRole('heading', { name: 'Scan their code' })).toBeVisible();
+  const sheet = page.getByRole('dialog', { name: 'Your profile' });
+  await expect(sheet).toHaveCount(0);
+  // No name given: Scan stays open.
+  await share.getByRole('button', { name: 'My code' }).click();
+  await sheet.getByRole('button', { name: 'Not now' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(share).toHaveAttribute('data-view', 'scan');
+  await share.getByRole('button', { name: 'My code' }).click();
+  await acceptProfileSheet(page, 'Robin Lee');
+  await qrBytes(page);
+  await expect(share).toHaveAttribute('data-view', 'code');
+});

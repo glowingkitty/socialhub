@@ -5,7 +5,7 @@
  * over silently. Synthetic accounts only.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { account, addContact, expectContact, mailCode, opened, signUp, signedIn } from './backend';
+import { account, addContact, expectContact, openContactForm, mailCode, opened, signUp, signedIn } from './backend';
 
 const passiveScreen = (page: Page) => page.getByRole('heading', { name: 'SocialHub is open in another tab' });
 const useHereDialog = (page: Page) => page.getByRole('dialog', { name: 'SocialHub is open in another tab or window' });
@@ -76,7 +76,7 @@ test('Use here moves the device both ways without losing a write in flight', asy
   await page.goto('/#people');
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  await openContactForm(page);
   const entry = page.getByRole('region', { name: 'Enter a contact' });
   await entry.getByLabel('Name', { exact: true }).fill('Robin Lee');
   await second.getByRole('button', { name: 'Sign up', exact: true }).click();

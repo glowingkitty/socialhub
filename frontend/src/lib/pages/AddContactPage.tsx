@@ -2,12 +2,13 @@ import { parseGroupInvite } from "#lib/group-invite";
 import { queueConnectionScan } from "#lib/connection-scan";
 import { parseConnectionQr } from "#lib/connection-qr";
 import { takeAccepted } from "#lib/accepted-contact";
-import { takeAddHandoff } from "#lib/add-handoff";
+import { openScanPage, takeAddHandoff } from "#lib/add-handoff";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "#lib/components/PersonIcon";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { easeInOut, easeOut, fadeDuration, freezeClone, motionSettled, pageDuration, reducedMotion, setMotionHint, smallDuration } from "#lib/motion";
+import { REFINED } from "#lib/refined";
 import { useStore } from "#lib/store";
 import "./AddContactPage.css";
 import Icon from "#lib/components/Icon";
@@ -158,6 +159,9 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
       ? { ...emptyDraft(), name: accepted.name, accounts: [profileLinkAccount(accepted.personId)] }
       : initialView !== "scan" || handed?.kind === "form" ? emptyDraft() : null,
   );
+  // Nothing to go on from: the refined design scans on "Share my profile". Before the first paint.
+  const [toScanPage] = useState(REFINED && inSheet && mode === "scan" && !handed);
+  useLayoutEffect(() => { if (toScanPage) openScanPage(); }, []);
   const [scanPlatform, setScanPlatform] = useState<TypedPlatform | null>(null);
   const [focusName, setFocusName] = useState(false);
   const connections = backend().connectionCodes;
@@ -354,7 +358,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
 
   // Camera: requested only while the scanner shows, released when it closes or a code is read.
   useEffect(() => {
-    if (mode !== "scan" || transitioning || handing || !camera || !scanOpen) return;
+    if (toScanPage || mode !== "scan" || transitioning || handing || !camera || !scanOpen) return;
     const abort = new AbortController();
     let stream: MediaStream | null = null;
     setCameraState({ status: "starting" });

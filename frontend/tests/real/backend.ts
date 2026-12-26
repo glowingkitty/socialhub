@@ -251,6 +251,22 @@ const contactsGrid = (page: Page) => page.getByRole('main');
 /** A contact card in the People view. */
 export const contactCard = (page: Page, name: string) => contactsGrid(page).getByRole('button', { name: new RegExp(name) }).first();
 
+/** From the page "Add contact" opens to the empty form: today's scanner, or the refined "Share my profile" at Scan. */
+export async function openContactForm(page: Page) {
+  const refined = page.getByRole('button', { name: 'Add someone without scanning' });
+  const manually = page.getByRole('button', { name: 'Add a contact manually' });
+  await refined.or(manually).first().click();
+  if (await page.locator('html').getAttribute('data-design') === 'refined') await page.getByRole('button', { name: 'By hand' }).click();
+}
+
+/** From the same page to the import. */
+export async function openImport(page: Page) {
+  const refined = page.getByRole('button', { name: 'Add someone without scanning' });
+  const instead = page.getByRole('link', { name: 'Import instead', exact: true });
+  await refined.or(instead).first().click();
+  if (await page.locator('html').getAttribute('data-design') === 'refined') await page.locator('.add-someone').getByRole('button', { name: 'Contacts', exact: true }).click();
+}
+
 /** Add a contact through the real add-contact UI: photo, name, phone, extra home city. */
 export async function addContact(page: Page, c: { name: string; phone?: string; city?: string; photo?: boolean; email?: string; notes?: string }) {
   await page.goto('/#people');
@@ -258,7 +274,7 @@ export async function addContact(page: Page, c: { name: string; phone?: string; 
   await showToCamera(page, null);
   await page.getByRole('button', { name: 'Add contact', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  await openContactForm(page);
   // Fixture people behind the form are marked demo filler only, never real contacts.
   await expect(page.locator('.contact-people .profile-card').filter({ hasText: 'Lena' }).filter({ hasNot: page.locator('.dummy-label') })).toHaveCount(0);
   const form = page.getByRole('region', { name: 'Enter a contact' });

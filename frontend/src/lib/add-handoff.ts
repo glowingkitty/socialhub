@@ -10,6 +10,7 @@ import { backend, REAL_BACKEND } from "./backend";
 import { demo } from "./demo";
 import { parseGroupInvite } from "./group-invite";
 import { sectionHref } from "./navigation";
+import { openPanel } from "./panels";
 import { goto } from "./router";
 import type { AccountSource, Person } from "./types";
 
@@ -29,6 +30,25 @@ export function openAddContact(handoff: AddHandoff) {
 export function takeAddHandoff(): AddHandoff | null {
   const next = pending;
   pending = null;
+  return next;
+}
+
+let scanFirst = false;
+
+/**
+ * The refined design has one page for codes, "Share my profile": adding a contact without anything
+ * to go on from opens it at Scan, over People.
+ */
+export function openScanPage() {
+  void goto(sectionHref("people", { preservePanel: false }), { replace: true, reset: false });
+  scanFirst = true;
+  void openPanel({ kind: "share" });
+}
+
+/** Whether the share page that opens now starts at Scan (once). */
+export function takeScanFirst(): boolean {
+  const next = scanFirst;
+  scanFirst = false;
   return next;
 }
 
