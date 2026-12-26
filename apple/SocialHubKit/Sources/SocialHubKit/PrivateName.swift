@@ -23,8 +23,12 @@ public enum PrivateName {
     /// Signup step 1 ("Introduce yourself"): the name with the required private photo.
     public static var stepTitle: String { L10n.Profile.stepTitlePrivate }
     public static var stepLead: String { L10n.Profile.stepLeadPrivate }
-    public static var stepProgress: String {
+    public static var stepProgress: String { stepProgress(photoRequired: SignupSteps.facePhotoRequired) }
+
+    static func stepProgress(photoRequired: Bool) -> String {
         let step = SignupSteps.progress(.privateProfile)
+        // The name is still needed, so the step itself isn't called optional.
+        guard photoRequired else { return L10n.Profile.stepProgressPlain(index: step.index, total: step.total) }
         return L10n.Profile.stepProgressPrivate(index: step.index, total: step.total)
     }
     public static var stepLater: String { L10n.Profile.stepLaterPrivate }

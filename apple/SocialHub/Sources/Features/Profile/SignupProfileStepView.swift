@@ -199,7 +199,7 @@ struct SignupProfileStepView<PickerContent: View>: View {
         VStack(spacing: 10) {
             if kind == .private {
                 let saving = name?.saving ?? false
-                let ready = (state.isDone || lockdown) && !busy && !saving
+                let ready = SignupSteps.canLeaveFaceStep(photoSaved: state.isDone, lockdown: lockdown) && !busy && !saving
                 ProfileButton(title: saving ? PrivateName.saving : ProfileImageCopy.next(kind), kind: .primary,
                               identifier: "profile-photos-continue", fillsRow: true, action: onContinue)
                     .disabled(!ready)
@@ -330,7 +330,7 @@ private struct LiveSignupProfileStep: View {
     private func saveName() {
         let lockdown = model.lockdownOn
         // Lockdown waives the private name and face photo (docs/specs/lockdown.md LD-2).
-        guard !saving, lockdown || picker.state.isDone else { return }
+        guard !saving, SignupSteps.canLeaveFaceStep(photoSaved: picker.state.isDone, lockdown: lockdown) else { return }
         let problem = PrivateName.problem(name, required: !lockdown)
         guard problem.isEmpty else { nameError = problem; return }
         if lockdown, name.trimmingCharacters(in: .whitespaces).isEmpty { onNext(); return }

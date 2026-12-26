@@ -224,7 +224,7 @@ extension LiveSession: ProfileImageBackend {
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account, original == ownProfileImages else { return }
         var pending = status.pending
         if !status.hasPrivate {
-            if !pending, !lockdownOn, signupPhotoStep == nil { signupPhotoStep = .private }
+            if !pending, SignupSteps.asksAgainForFacePhoto(lockdown: lockdownOn), signupPhotoStep == nil { signupPhotoStep = .private }
             setOwnImage(.private, nil)
             ownMediaSync.privateKey = nil
         } else if let privateThumb {

@@ -220,6 +220,7 @@
   "stepTitlePrivate": "Introduce yourself",
   "stepLeadPrivate": "Add your private name and a clear photo of yourself to continue. People you’ve met will see both.",
   "stepProgressPrivate": "Step {index, number} of {total, number} · photo required",
+  "stepProgressPlain": "Step {index, number} of {total, number}",
   "stepProgressOptional": "Step {index, number} of {total, number} · optional",
   "stepLaterPrivate": "You can change both any time in Edit profile.",
   "stepTitlePublic": "Add a public photo",
