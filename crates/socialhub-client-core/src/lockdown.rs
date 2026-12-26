@@ -261,6 +261,13 @@ impl<T: Transport> Client<T> {
         self.state["lockdown_on"] == true
     }
 
+    /// Whether this account is in lockdown, read again before something that can't be taken back:
+    /// another device may have switched it on. Without an answer the last known value counts.
+    pub(crate) fn lockdown_now(&mut self) -> bool {
+        self.lockdown()
+            .map_or_else(|_| self.lockdown_cached(), |state| state["on"] == true)
+    }
+
     /// `{"on": bool}` from the encrypted record (guests: this device).
     pub fn lockdown(&mut self) -> Result<Value> {
         if self.is_anonymous() || self.token.is_null() {
