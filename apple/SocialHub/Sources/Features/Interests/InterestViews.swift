@@ -502,7 +502,8 @@ struct InterestsEditorView<Extra: View>: View {
     @ViewBuilder var extra: () -> Extra
 
     @State private var draft: [OwnInterest] = []
-    @State private var loaded = false
+    /// Saving replaces the stored list, so nothing can be picked or saved before it is here.
+    @State private var ready = false
     @State private var note = ""
     @State private var error = false
     @State private var saving = false
@@ -515,6 +516,11 @@ struct InterestsEditorView<Extra: View>: View {
             InterestPickerView(value: Binding(get: { draft }, set: { draft = $0; note = ""; error = false }),
                                allowPublic: model.interestsPublicAllowed,
                                checkTag: { tag, visibility in try await model.checkInterestTag(tag, visibility: visibility) })
+                .disabled(!ready)
+            if !ready, note.isEmpty {
+                Text(L10n.Common.loading).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("interests-loading")
+            }
             if !note.isEmpty {
                 Text(note)
                     .font(.lexend(12.8, error ? .semibold : .regular))
@@ -525,13 +531,25 @@ struct InterestsEditorView<Extra: View>: View {
                 Spacer(minLength: 0)
                 extra()
                 ProfileButton(title: saveLabel ?? L10n.Interests.save, kind: .primary, identifier: "interests-save") { Task { await save() } }
-                    .disabled(saving)
+                    .disabled(saving || !ready)
             }
         }
-        .onAppear {
-            guard !loaded else { return }
-            loaded = true
+        .task {
+            guard !ready else { return }
             draft = Interests.ownInterests(model.ownPerson)
+            // The demo has everything on the device.
+            if model.guest.isLive {
+                do {
+                    try await model.loadPeopleFilterDetails()
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    note = Interests.errorText(error, fallback: L10n.Common.errorGeneric)
+                    self.error = true
+                    return
+                }
+                draft = Interests.ownInterests(model.ownPerson)
+            }
+            ready = true
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("interests-editor")

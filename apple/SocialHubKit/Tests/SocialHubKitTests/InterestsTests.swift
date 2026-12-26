@@ -348,4 +348,81 @@ final class InterestsTests: XCTestCase {
         XCTAssertNil(live.ownPrivateName, "signing out forgets the private name")
         XCTAssertFalse(live.signupInterestsStep)
     }
+
+    /// The filter setup sheet edits what is stored, not what the app happened to have loaded; a
+    /// failed read throws, so the sheet stays locked instead of saving over it.
+    @MainActor
+    func testFilterDetailsAreReadBeforeTheyCanBeEdited() async throws {
+        let live = session()
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.meInterests = ["ids": ["design"]]
+        bridge.ownPublicProfile = ["city": "Berlin", "filter_profile": ["languages": ["English"]]]
+        bridge.ownShared = ["interests": ["ids": ["climbing"]], "filter_profile": ["languages": ["English", "Finnish"]]]
+        let fields = try await live.loadFilterDetails()
+        XCTAssertEqual(fields?.filterProfile?.languages, ["English"])
+        XCTAssertEqual(fields?.filterProfile?.city, "Berlin")
+        XCTAssertEqual(live.ownPrivateFilterProfile?.languages, ["English", "Finnish"])
+        XCTAssertEqual(live.ownInterests, ["design"])
+        XCTAssertEqual(live.ownPrivateInterests, ["climbing"])
+
+        bridge.failing["profile"] = "network_unreachable"
+        do {
+            _ = try await live.loadFilterDetails()
+            XCTFail("a failed read must not unlock the sheet")
+        } catch {}
+        XCTAssertEqual(live.ownPrivateFilterProfile?.languages, ["English", "Finnish"], "a failed read keeps what was shown")
+        await live.refreshOwnInterests()
+        XCTAssertEqual(live.ownPrivateInterests, ["climbing"], "a failed refresh doesn't empty the list")
+    }
+
+    /// The core answers although it never read the private profile: unknown, not empty.
+    @MainActor
+    func testAnUnreadPrivateProfileNeverPassesForAnEmptyOne() async throws {
+        let live = session()
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.ownShared = ["name": "Ari", "interests": ["ids": ["climbing"]]]
+        await live.refreshOwnInterests()
+        bridge.sharedLoaded = false
+        do {
+            _ = try await live.loadFilterDetails()
+            XCTFail("an unread profile must not unlock the editors")
+        } catch {}
+        do {
+            _ = try await live.sharedProfile()
+            XCTFail("About me must not edit an unread profile")
+        } catch {}
+        await live.refreshOwnInterests()
+        XCTAssertEqual(live.ownPrivateInterests, ["climbing"])
+        XCTAssertEqual(live.ownPrivateName, "Ari")
+    }
+
+    /// Opened before the sign-in is restored: the load waits for it. Nobody signed in and no
+    /// guest identity is the only "nothing stored".
+    @MainActor
+    func testFilterDetailsWaitForTheSessionAndNothingStoredNeedsNoIdentity() async throws {
+        let live = session()
+        XCTAssertEqual(live.phase, .starting)
+        let fields = try await live.loadFilterDetails()
+        XCTAssertNil(fields)
+        XCTAssertEqual(live.phase, .signedOut)
+        XCTAssertNil(bridge.args(of: "profile"), "nothing to read without an identity")
+    }
+
+    /// A guest's private profile is on this device: a failed read is an error here too.
+    @MainActor
+    func testAGuestsFailedReadKeepsTheEditorsLocked() async throws {
+        let live = session()
+        try await live.ensureGuestIdentity(.share)
+        XCTAssertEqual(live.phase, .guest)
+        bridge.ownShared = ["name": "Ari", "interests": ["ids": ["climbing"]]]
+        let fields = try await live.loadFilterDetails()
+        XCTAssertNil(fields)
+        XCTAssertEqual(live.ownPrivateInterests, ["climbing"])
+        bridge.failing["profile"] = "storage"
+        do {
+            _ = try await live.loadFilterDetails()
+            XCTFail("a failed read must not unlock the editors")
+        } catch {}
+        XCTAssertEqual(live.ownPrivateInterests, ["climbing"])
+    }
 }

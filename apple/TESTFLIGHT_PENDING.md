@@ -16,4 +16,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - new: Record audio for a post: what you say lands in the post text, where you can edit it, and one tap removes the audio.
 - fixed: A post you're writing for close friends or people you've met never switches to Everyone by itself.
 - fixed: Your private name is no longer erased when you open its field before your profile has loaded.
+- fixed: People filters and interests: your saved details load before you can change them, so an early save no longer replaces them.
 <!-- pending:end -->
