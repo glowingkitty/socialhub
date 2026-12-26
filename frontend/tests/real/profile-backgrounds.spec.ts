@@ -241,7 +241,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
       .toHaveAttribute('data-step', 'empty', { timeout: 30_000 });
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Close', exact: true }).click();
     await cp.reload();
-    await cp.locator('article').filter({ hasText: publicPost }).locator('button.author').click();
+    await cp.getByRole('region', { name: 'Posts by city' }).locator('article').filter({ hasText: publicPost }).locator('button.author').click(); // The profile open beside the list shows the post too.
     await expect(header(cp)).toBeVisible();
     await expect(ownBackground(header(cp))).toHaveCount(0, { timeout: 30_000 });
     await expect(placeholder(header(cp))).toBeVisible();
