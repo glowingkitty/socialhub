@@ -16,6 +16,9 @@
   max-width: none;
   opacity: 0;
 }
+.icon[data-component="Icon"] svg[data-component="Icon"] {
+  display: block;
+}
 .artwork[data-component="Icon"]::after {
   content: "";
   position: absolute;
