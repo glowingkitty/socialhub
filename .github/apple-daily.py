@@ -37,7 +37,8 @@ DEVICES = {
     "macos": {"scheme": "SocialHub_macOS", "destination": "platform=macOS", "target": "SocialHubMacUITests",
               "dirs": ["SocialHubMacUITests"],
               "files": ["LiveCallPairUITests", "CommunityReviewUITests", "ChatMessageMenuUITests",
-                        "ComposerSurfaceUITests", "ImageCropGestureUITests", "ContactInviteUITests"]},
+                        "ComposerSurfaceUITests", "ImageCropGestureUITests", "ContactInviteUITests",
+                        "RefinedPicturesUITests"]},
     "watch": {"scheme": "SocialHubWatch", "destination": "platform=watchOS Simulator,name=Apple Watch Series 11 (46mm)",
               "target": "SocialHubWatchUITests", "dirs": ["SocialHubWatchUITests"]},
 }

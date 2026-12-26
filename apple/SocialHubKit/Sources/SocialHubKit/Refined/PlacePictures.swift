@@ -1,3 +1,4 @@
+// i18n-ignore-file: OpenStreetMap's own values, never shown
 // A place without a photo shows a coloured piece of map with an icon for its kind.
 // Web counterpart: frontend/src/lib/place-pictures.ts
 import Foundation
