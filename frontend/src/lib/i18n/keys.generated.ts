@@ -5325,6 +5325,7 @@ export interface MessageParams {
   "profile.stepLeadPrivate": undefined;
   "profile.stepLeadPublic": undefined;
   "profile.stepProgressOptional": { "index": number; "total": number };
+  "profile.stepProgressPlain": { "index": number; "total": number };
   "profile.stepProgressPrivate": { "index": number; "total": number };
   "profile.stepTitleFace": undefined;
   "profile.stepTitlePrivate": undefined;

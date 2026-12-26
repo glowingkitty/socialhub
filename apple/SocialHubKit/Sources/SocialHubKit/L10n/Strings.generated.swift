@@ -10523,6 +10523,8 @@ extension L10n {
         public static var stepLeadPublic: String { L10n.string("profile.stepLeadPublic", "Your public photo is what everyone sees. It can be anything that feels like you.") }
         /// Step {index, number} of {total, number} · optional
         public static func stepProgressOptional(index: Int, total: Int) -> String { L10n.format("profile.stepProgressOptional", "Step %1$lld of %2$lld · optional", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
+        /// Step {index, number} of {total, number}
+        public static func stepProgressPlain(index: Int, total: Int) -> String { L10n.format("profile.stepProgressPlain", "Step %1$lld of %2$lld", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
         /// Step {index, number} of {total, number} · photo required
         public static func stepProgressPrivate(index: Int, total: Int) -> String { L10n.format("profile.stepProgressPrivate", "Step %1$lld of %2$lld · photo required", [L10n.Arg.int(index), L10n.Arg.int(total)]) }
         /// Add a photo of your face

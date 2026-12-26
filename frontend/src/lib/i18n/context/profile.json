@@ -41,5 +41,6 @@
   "faceShortLine": "Signup profile step on the profile header (docs/specs/lockdown.md): faceShortLine. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
   "faceProtectBodyPhone": "Signup profile step on the profile header (docs/specs/lockdown.md): faceProtectBodyPhone. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
   "faceProtectBodyDevice": "Signup profile step on the profile header (docs/specs/lockdown.md): faceProtectBodyDevice. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
-  "publicShortLine": "Signup profile step on the profile header (docs/specs/lockdown.md): publicShortLine. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\"."
+  "publicShortLine": "Signup profile step on the profile header (docs/specs/lockdown.md): publicShortLine. Short. Photo is uploaded end-to-end encrypted; never \"never goes to the cloud\".",
+  "stepProgressPlain": "Progress above the face photo step of signup when the photo is optional; the name is still needed"
 }

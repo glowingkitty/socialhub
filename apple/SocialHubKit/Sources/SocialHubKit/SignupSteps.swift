@@ -25,6 +25,20 @@ public enum SignupStep: String, CaseIterable, Sendable {
 }
 
 public enum SignupSteps {
+    /// Whether a new account needs a photo of the face (Lockdown always waives it). `false` leaves
+    /// the step in place with the photo optional; the private name stays required.
+    public static let facePhotoRequired = true
+
+    /// Whether the face step can be left: photo saved, waived by Lockdown, or not required.
+    public static func canLeaveFaceStep(photoSaved: Bool, lockdown: Bool, required: Bool = facePhotoRequired) -> Bool {
+        photoSaved || lockdown || !required
+    }
+
+    /// Whether the face step opens by itself for a signed-in account without a private photo.
+    public static func asksAgainForFacePhoto(lockdown: Bool, required: Bool = facePhotoRequired) -> Bool {
+        required && !lockdown
+    }
+
     /// The one place that orders the steps.
     public static let order: [SignupStep] = [.account, .publicPhoto, .privateProfile, .background, .interests, .people]
 

@@ -419,6 +419,22 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertTrue(live.signupInterestsStep, "the interests step follows the backgrounds")
     }
 
+    func testTheFacePhotoIsRequired() {
+        XCTAssertTrue(SignupSteps.facePhotoRequired)
+        XCTAssertFalse(SignupSteps.canLeaveFaceStep(photoSaved: false, lockdown: false, required: true))
+        XCTAssertTrue(SignupSteps.canLeaveFaceStep(photoSaved: true, lockdown: false, required: true))
+        XCTAssertTrue(SignupSteps.canLeaveFaceStep(photoSaved: false, lockdown: true, required: true))
+        XCTAssertTrue(SignupSteps.asksAgainForFacePhoto(lockdown: false, required: true))
+        XCTAssertFalse(SignupSteps.asksAgainForFacePhoto(lockdown: true, required: true))
+        XCTAssertEqual(PrivateName.stepProgress(photoRequired: true), "Step 2 of 5 · photo required")
+    }
+
+    func testAnOptionalFacePhotoIsNeverAskedForAgain() {
+        XCTAssertTrue(SignupSteps.canLeaveFaceStep(photoSaved: false, lockdown: false, required: false))
+        XCTAssertFalse(SignupSteps.asksAgainForFacePhoto(lockdown: false, required: false))
+        XCTAssertFalse(PrivateName.stepProgress(photoRequired: false).contains("required"))
+    }
+
     func testLoggingInWithAPrivatePhotoDoesNotOpenThePhotoSteps() async throws {
         bridge.imageStatus["me"] = ["private": true, "private_key": "existing"]
         let live = session()

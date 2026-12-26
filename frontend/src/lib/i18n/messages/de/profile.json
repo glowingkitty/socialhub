@@ -220,6 +220,7 @@
   "stepTitlePrivate": "Stell dich vor",
   "stepLeadPrivate": "Füge deinen privaten Namen und ein klares Foto von dir hinzu. Beides sehen nur Leute, die du getroffen hast.",
   "stepProgressPrivate": "Schritt {index, number} von {total, number} · Foto erforderlich",
+  "stepProgressPlain": "Schritt {index, number} von {total, number}",
   "stepProgressOptional": "Schritt {index, number} von {total, number} · optional",
   "stepLaterPrivate": "Du kannst beides jederzeit unter „Profil bearbeiten“ ändern.",
   "stepTitlePublic": "Öffentliches Foto hinzufügen",
