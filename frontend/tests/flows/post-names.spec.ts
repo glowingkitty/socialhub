@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openLatestOwnPost } from '../latest-own-post';
+import { profileView } from '../post-views';
 
 // Which name shows (owner request, 29 Nov 2026): the own profile shows the private name large
 // with @username small below; posts show the name their audience sees: met and close-friends
@@ -29,6 +30,6 @@ test('posts show the private name to people met and the username on public posts
 test('the profile Posts tab follows the same rule', async ({ page }) => {
   await page.goto('/?panel=profile:lena#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: 'Show list', exact: true }).click();
+  await profileView(profile.getByRole('group', { name: 'Profile post views' }), 'Show list');
   await expect(profile.locator('[data-post-id="drawing"] .author strong')).toHaveText('lena');
 });

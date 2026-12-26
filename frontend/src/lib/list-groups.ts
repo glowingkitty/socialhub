@@ -132,13 +132,16 @@ export function groupByPlace<T>(
   here: string,
   unplaced: (item: T) => string = () => t("shell.aroundTheWorld"),
   tierOf?: (item: T) => Tier,
+  /** Centre of `here` when the app doesn't know the city (lib/shown-around.ts). */
+  from?: GeoPoint,
 ): ListGroup<T>[] {
-  const origin = knownCity(here);
+  const origin = knownCity(here) ?? from;
   const cities = new Map<string, ListGroup<T>>();
   const rest = new Map<string, ListGroup<T>>();
   for (const item of items) {
     const place = placeOf(item);
-    const city = place?.city?.split(",")[0].trim() || cityNear(place?.point);
+    const city = place?.city?.split(",")[0].trim() || cityNear(place?.point)
+      || (from && place?.point && distanceKm(from, place.point) <= 30 ? here : undefined);
     if (!city) {
       const label = unplaced(item);
       const group = rest.get(label) ?? { key: `other:${label}`, heading: { title: label }, items: [] };

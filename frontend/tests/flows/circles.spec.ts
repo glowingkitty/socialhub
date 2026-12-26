@@ -2,6 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import {healthy} from '../helpers';
 import {choose,openFilter,openSearch,relation,showResults} from '../list-filter';
 import {inNewLook} from '../refined';
+import {profileView} from '../post-views';
 import {posts,people} from '../../src/lib/fixtures';
 const personOrder=(page:Page)=>page.locator('[data-person-id]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-person-id')));
 const feedPosts=(page:Page)=>page.locator('#main-content [data-post-id]');
@@ -74,7 +75,7 @@ test('unshared follower presence cannot be found through People search or leak m
  if(!await inNewLook(page))await showResults(page).click();
  await page.getByRole('button',{name:"View spokeandsteel.cc's profile",exact:true}).click();
  const pane=page.getByRole('region',{name:'Profile details',exact:true});await expect(pane).toBeVisible();
- await pane.getByRole('button',{name:'Show list',exact:true}).click();
+ await profileView(pane.getByRole('group',{name:'Profile post views',exact:true}),'Show list');
  await expect(pane.getByText(posts.find(post=>post.id==='canal-loop')!.text,{exact:true})).toHaveCount(0);
  await expect(pane.getByText(posts.find(post=>post.id==='jonas-public-notebook')!.text,{exact:true})).toBeVisible();
  await pane.getByRole('tab',{name:'About me',exact:true}).click();await expect(pane.getByText('From Berlin, Germany',{exact:true})).toBeVisible();

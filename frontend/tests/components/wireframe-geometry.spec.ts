@@ -54,9 +54,9 @@ test('contact form mobile preserves the photo, platform row, field stack, map an
  await geometry(page.locator('.photo-circle'),{x:110,y:93,width:170,height:170});
  await geometry(page.getByRole('group',{name:'Linked accounts'}),{x:31,y:294,width:328,height:46});
  await geometry(page.getByLabel('Name',{exact:true}),{x:31,y:348,width:328,height:46});
- await geometry(page.locator('.place-picker'),{x:31,y:402,width:328});
+ if(!await inNewLook(page))await geometry(page.locator('.place-picker'),{x:31,y:402,width:328});
  // "Where did you meet?" starts as one compact button (no map, no location request).
- await geometry(page.getByRole('button',{name:/Add where you met/}),{x:31,y:402,width:328,height:46});
+ await geometry(page.getByRole('button',{name:/Add where you met/}),{x:31,width:328,...(await inNewLook(page)?{height:52}:{y:402,height:46})});
  await expect(page.locator('.place-picker .map-preview, .place-picker .place-map')).toHaveCount(0);
  await geometry(page.getByRole('button',{name:'Save contact',exact:true}),{x:108,y:761,width:174,height:40});
  await expect(page.getByText('Capture a photo',{exact:false})).toBeVisible();await screenshot(page,'contact-phone-390x812');

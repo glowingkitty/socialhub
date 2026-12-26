@@ -3,7 +3,9 @@ import VoiceStrip, { VoiceTimer } from "./VoiceStrip";
 import SketchEditor from "./SketchEditor";
 import ComposerActionRow, { ComposerActionIcon, type ComposerAction } from "./ComposerActionRow";
 import PlacePicker from "./PlacePicker";
-import { chatPlace, type ChatPlace } from "#lib/chat-place";
+import { chatPlace, placeText } from "#lib/chat-place";
+import { placeMessage, type PlaceMessage } from "#lib/chat-place-share";
+import PlaceSheet from "./PlaceSheet";
 import PostPollEditor, { blankQuestion } from "./PostPollEditor";
 import { projectCover } from "./StoryView";
 import { Suspense, lazy, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
@@ -57,7 +59,7 @@ interface Props {
   draft?: MessageDraft;
   /** `mentions`: the spaces and events named with "@" (docs/specs/chat-mentions.md). */
   onSend: (text: string, preview?: LinkPreview, mentions?: MessageMention[]) => void | Promise<void>;
-  onSharePlace?: (place: ChatPlace) => void | Promise<void>;
+  onSharePlace?: (message: PlaceMessage) => void | Promise<void>;
   /** Typing "@" opens the space and event picker (chats; not message requests). */
   mentions?: boolean;
   schedules?: MessageSchedules;
@@ -681,7 +683,8 @@ export default function MessageComposer(props: Props) {
     if (!sharedPlace || sharingPlace || disabled || !props.onSharePlace) return;
     setSharingPlace(true);
     try {
-      await props.onSharePlace(chatPlace(sharedPlace));
+      const place = chatPlace(sharedPlace);
+      await props.onSharePlace({ text: placeText(place), place });
       setSecondaryPanel(null);
     } catch {
       notify(t("chats.sendError"));
@@ -985,7 +988,14 @@ export default function MessageComposer(props: Props) {
       {props.schedules && secondaryPanel === "schedule" && <MessageSchedule
         schedules={props.schedules} compose={scheduleView === "new"} canCompose={canSchedule}
         onCompose={scheduleDraft} onClose={() => { setSecondaryPanel(null); setScheduleView(null); }} />}
-      {secondaryPanel === "location" && <BottomSheet heading={t("chats.sharePlace")}
+      {REFINED && secondaryPanel === "location" && <PlaceSheet heading={t("chats.sharePlace")} purpose="chat" locate="ask" action={{ icon: "send", label: t("common.share") }}
+        failed={t("chats.sendError")} onClose={() => setSecondaryPanel(null)}
+        onDone={async (place) => {
+          if (disabled || !props.onSharePlace) return;
+          await props.onSharePlace(placeMessage(place));
+          setSecondaryPanel(null);
+        }} />}
+      {!REFINED && secondaryPanel === "location" && <BottomSheet heading={t("chats.sharePlace")}
         closeDisabled={sharingPlace} onClose={() => setSecondaryPanel(null)}
         footer={<button type="button" className="button primary" disabled={!sharedPlace || sharingPlace}
           onClick={() => void sharePlace()}>{t("common.share")}</button>}>

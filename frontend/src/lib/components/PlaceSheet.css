@@ -1,0 +1,14 @@
+.place-sheet-tiles .met-sheet-tile { height: 100px; border-radius: 24px; }
+.place-sheet-tiles button { align-content: start; gap: 0; }
+.met-sheet .place-sheet-tiles button > .place-sheet-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 9px; line-height: 18px; font-weight: var(--weight-semibold); white-space: normal; overflow-wrap: anywhere; }
+.place-sheet-distance { color: var(--muted); font-size: .8125rem; font-weight: var(--weight-medium); }
+.place-sheet-note { margin: 0; color: var(--muted); text-align: center; }
+.place-sheet-skip { justify-self: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: none; color: var(--ink); font-size: .9375rem; font-weight: var(--weight-semibold); }
+/* The ring of the chosen tile needs room at the edge of the scrolling sheet. */
+.place-sheet .met-sheet-body { padding: 4px 4px 0; }
+/* Small phones: the search field shows without scrolling. */
+@media (max-height: 760px) and (max-width: 899px) {
+  .place-sheet .met-sheet-picture { height: 132px; }
+  .place-sheet .met-sheet-body { gap: 14px; }
+  .place-sheet-tiles .met-sheet-tile { height: 84px; }
+}

@@ -122,9 +122,10 @@ test("zoom changes only media, pan has limits, and pull-down closes at 1x", asyn
   await page.mouse.dblclick(point.x, point.y);
   await expect(stage).toHaveAttribute("data-zoom", "1");
   await listen(page);
+  // Far enough to close by distance alone (a fifth of the height); a short pull closes only when it is quick.
   await page.mouse.move(point.x, point.y);
   await page.mouse.down();
-  await page.mouse.move(point.x, point.y + 125, { steps: 6 });
+  await page.mouse.move(point.x, point.y + before.height * 0.3, { steps: 6 });
   await page.mouse.up();
   await expect.poll(() => events(page)).toEqual(["media-viewer"]);
 });

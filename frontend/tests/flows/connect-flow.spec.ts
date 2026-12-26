@@ -1,3 +1,4 @@
+import { metPlace } from '../met-place';
 import { test, expect, type Page } from '@playwright/test';
 import { mockPlaces, stored } from '../contact-helpers';
 import { inNewLook } from '../refined';
@@ -115,7 +116,7 @@ test('a SocialHub search result continues in the prefilled form; where you met i
   await expect(form.getByRole('button', { name: /Signal linked: marco\.01/ })).toBeVisible();
   await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
   // Where you met: the event or space right here (tonight's crafting night at xHain), preselected.
-  await expect(form.locator('.place-picker-chosen')).toContainText(/Crafting Night|xHain/, { timeout: 15000 });
+  await expect(await metPlace(page, form)).toContainText(/Crafting Night|xHain/, { timeout: 15000 });
   await form.getByRole('button', { name: 'Save and send request' }).click();
   await expect(page.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible();
   const saved = (await stored(page)).contacts.find((contact: { accounts?: { kind: string; raw: string }[] }) =>

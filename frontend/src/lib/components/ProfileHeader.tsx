@@ -4,6 +4,7 @@ import { t } from "#lib/i18n";
 import { meetingSummary } from "#lib/meeting-date";
 import { REFINED } from "#lib/refined";
 import MetCard from "./MetCard";
+import type { MetOpening } from "#lib/met-opening";
 import MetPicture from "./MetPicture";
 import Lucide from "./Lucide";
 import ReachIcon from "./ReachIcon";
@@ -86,8 +87,10 @@ interface Props {
   onShare?: () => void;
   /** Own profile: the name is edited in place (About me); tapping it goes there. */
   onEditName?: () => void;
-  /** "You met at …": scroll to the We met here card; refined: change where you met. */
+  /** "You met at …": scroll to the We met here card; refined: the pencil, change where you met. */
   onMetAt?: () => void;
+  /** Refined design: what the "You met here" card itself opens. */
+  metOpening?: MetOpening;
   /** Refined design: your own note of where you met, when it differs from the person's data. */
   metPlace?: MeetingPlace;
   /** Refined design, your own profile: opens "Share my profile" with your code. */
@@ -530,7 +533,7 @@ export default function ProfileHeader(props: Props) {
           {t("profile.livesIn", { place: lives })}
         </p>
       ) : null}
-      {metAt && REFINED ? <MetCard place={metAt} picture={<MetPicture place={metAt} disc={30} />} onEdit={onMetAt} /> : metAt ? (
+      {metAt && REFINED ? <MetCard place={metAt} picture={<MetPicture place={metAt} disc={30} />} opening={props.metOpening} onEdit={onMetAt} /> : metAt ? (
         <p className="met-at-line" data-component="ProfileHeader">
           <button type="button" className="met-at" onClick={onMetAt} data-component="ProfileHeader">
             {meetingSummary(metAt)}

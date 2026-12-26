@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openLatestOwnPost } from '../latest-own-post';
+import { profileView } from '../post-views';
 
 // Regression (owner, 30 Nov 2026): the author's name and avatar always open the author's profile
 // (feed, open post, full-screen viewer, profile Posts tab, shared-link posts); only the audience
@@ -47,12 +48,11 @@ test('the audience and share-link icons open their own panels, never the profile
 test('in a profile’s Posts tab and its full-screen viewer the name opens that profile', async ({ page }) => {
   await page.goto('/?panel=profile:lena#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: 'Show list', exact: true }).click();
+  await profileView(profile.getByRole('group', { name: 'Profile post views' }), 'Show list');
   // From another profile (Marco's) the author of a post there is opened.
   await page.goto('/?panel=profile:marco#people');
   const marco = page.getByRole('region', { name: 'Profile details' });
-  const list = marco.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: 'Show list', exact: true });
-  await list.click();
+  await profileView(marco.getByRole('group', { name: 'Profile post views' }), 'Show list');
   const card = marco.locator('[data-post-id="craft-night"]');
   await card.locator('.author img.avatar').click();
   await profileOf(page, 'marco');
