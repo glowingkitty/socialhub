@@ -65,6 +65,7 @@ extension AppModel {
         case .people: Interests.filterCount(sectionFilterOn: peopleFilter != .all, interests: activePeopleInterests) + activePeopleFilters.count
         case .events, .spaces:
             Interests.filterCount(sectionFilterOn: onlyMine.contains(section), interests: sectionInterests[section] ?? [])
+                + (section == .events ? narrowing.events.count : narrowing.spaces.count)
         default: 0
         }
     }
@@ -74,5 +75,7 @@ extension AppModel {
         if section == .people { peopleFilterPreferences = PeopleFilterPreferences() }
         onlyMine.remove(section)
         sectionInterests[section] = nil
+        if section == .events { narrowing.events = EventNarrowing() }
+        if section == .spaces { narrowing.spaces = SpaceNarrowing() }
     }
 }

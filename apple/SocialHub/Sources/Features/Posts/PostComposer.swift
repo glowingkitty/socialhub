@@ -128,6 +128,8 @@ struct PostComposer: View {
     var shareReference: String?
     var sharedComposer: PostComposerModel?
     var inlineOnPosts = false
+    /// Refined design: the box is on a page of its own and stays open; its × closes that page.
+    var onClose: (() -> Void)?
     var onSent: () -> Void = {}
     var onPublished: (Bool) -> Void = { _ in }
 
@@ -188,7 +190,8 @@ struct PostComposer: View {
 
     private var secondaryPresented: Binding<Bool> {
         Binding(get: {
-            switch picker {
+            guard refinedPicker == nil else { return false }
+            return switch picker {
             case .location, .audience, .project, .poll, .publicAudio: true
             // Only the composer view that opened the schedule presents it: Posts holds two views
             // on one shared composer (inline and the Create post sheet).
@@ -213,7 +216,11 @@ struct PostComposer: View {
         }
     }
 
-    private var composerContent: some View {
+    @ViewBuilder private var box: some View {
+        if RefinedDesign.isOn { refinedBox } else { currentBox }
+    }
+
+    private var currentBox: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !composer.restriction.isEmpty { restrictionNotice }
             if composer.restored { restoredRow }
@@ -315,6 +322,10 @@ struct PostComposer: View {
         .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
         .preference(key: PostsComposerExpanded.self, value: inlineOnPosts && expanded && composerVisible)
         .frame(maxWidth: CollectionLayout.postsListMaxWidth)
+    }
+
+    private var composerContent: some View {
+        box
         .animation(reduced ? nil : Motion.resize, value: expanded)
         .animation(reduced ? nil : Motion.resize, value: composer.media.count)
         #if os(iOS)
@@ -389,6 +400,7 @@ struct PostComposer: View {
 
     var body: some View {
         composerContent
+        .refinedSheet(item: refinedSheetItem) { boxSheet($0.picker) }
         .photosPicker(isPresented: $choosePhotos, selection: $items, maxSelectionCount: PostMediaPreparation.imageLimit,
                       selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
         .onChange(of: items) { _, selection in
@@ -477,7 +489,7 @@ struct PostComposer: View {
     }
 
     private func leaveInput(_ why: String) {
-        guard !secondaryPresented.wrappedValue else { return }
+        guard !secondaryPresented.wrappedValue, refinedPicker == nil else { return }
         if picker != nil { composer.closeTrace.append(why) }
         textFocused = false
         composer.picker = nil
@@ -565,7 +577,8 @@ struct PostComposer: View {
     private func didPublish(_ hasMedia: Bool, _ scheduled: Bool) {
         textFocused = false
         onPublished(hasMedia)
-        if !scheduled { onSent() }
+        // Refined design: a time is set first and Post sends it, so the box closes then too.
+        if !scheduled || RefinedDesign.isOn { onSent() }
     }
 
     private var guidelinesLink: some View {
@@ -716,7 +729,7 @@ struct PostComposer: View {
         // post text never scrolls inside the field and is never cut. Only an empty, unfocused
         // field stays one line.
         let flagged = composer.textFlagged
-        return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
+        let field = TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
             .lineSpacing(4)
             .foregroundStyle(theme.ink)
@@ -744,6 +757,13 @@ struct PostComposer: View {
             // The drawn field (50pt collapsed, 88pt open, then as tall as its text) around the text field.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("post-text-field")
+        return keepsWriting(field)
+    }
+
+    /// What the field does around writing, in both designs: the page follows the text, and a picker
+    /// opened while writing gives the focus back.
+    private func keepsWriting(_ field: some View) -> some View {
+        field
             .onChange(of: composer.text) { old, new in
                 composer.held = false
                 // Writing on at the end: once the field has grown, the page follows, so the last line and
@@ -1379,6 +1399,10 @@ struct PostComposer: View {
 
     private func openSchedule(picker: Bool) {
         textFocused = false
+        if RefinedDesign.isOn {
+            composer.picker = .scheduled
+            return
+        }
         let create: (@MainActor (Date) async throws -> Void)?
         if canPost && !model.guest.active {
             create = { @MainActor (date: Date) async throws -> Void in
@@ -1400,8 +1424,370 @@ struct PostComposer: View {
 
     private func publish() {
         guard canPost else { return }
+        var time: Date?
+        if let chosen = composer.scheduleAt {
+            time = PostSchedule.usable(chosen, now: Date())
+            guard time != nil else {
+                composer.error = L10n.Schedule.dateRange
+                return
+            }
+        }
         Task { @MainActor in
-            await composer.publish(onPublished: didPublish)
+            await composer.publish(scheduleAt: time, onPublished: didPublish)
+        }
+    }
+}
+
+// MARK: Refined post box
+
+/// The refined design's box (PostBoxField, PostBoxParts, PostBoxSheets, PostLaterSheet). Notices,
+/// attachments and all actions are the same as today's.
+/// Web counterpart: PostComposer.tsx `postBox`.
+extension PostComposer {
+    private struct SheetItem: Identifiable {
+        let picker: Picker
+        var id: String { "\(picker)" }
+    }
+
+    /// The open picker when it is one of the refined sheets.
+    private var refinedPicker: Picker? {
+        guard RefinedDesign.isOn else { return nil }
+        switch picker {
+        case .add, .audience, .location, .event, .scheduled: return picker
+        default: return nil
+        }
+    }
+
+    private var refinedSheetItem: Binding<SheetItem?> {
+        Binding(get: { refinedPicker.map { SheetItem(picker: $0) } },
+                set: { if $0 == nil { composer.picker = nil } })
+    }
+
+    private var boxOpen: Bool { expanded || onClose != nil }
+
+    private var refinedBox: some View {
+        VStack(alignment: .leading, spacing: boxOpen ? 14 : 6) {
+            refinedWriting
+            refinedAbout
+            refinedTools
+                #if os(iOS)
+                .background(KeepAboveKeyboard(request: followWriting, keyboardTop: chrome.keyboardTop))
+                #endif
+            refinedNotices
+        }
+        .padding(.horizontal, boxOpen ? 12 : 8)
+        .padding(.top, boxOpen ? 16 : 6)
+        .padding(.bottom, boxOpen ? 12 : 8)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(theme.surface))
+        .preference(key: PostsComposerExpanded.self, value: inlineOnPosts && expanded && composerVisible)
+        .frame(maxWidth: 720)
+    }
+
+    private var closeBox: (() -> Void)? {
+        guard textFocused || onClose != nil else { return nil }
+        return {
+            textFocused = false
+            composer.picker = nil
+            onClose?()
+        }
+    }
+
+    // Text and what is attached to it.
+    @ViewBuilder private var refinedWriting: some View {
+        if !composer.restriction.isEmpty { restrictionNotice }
+        if composer.restored { restoredRow }
+        if let clip = composer.audio {
+            refinedPlayer(clip).transition(.identity)
+            if composer.audioTranscriptionFailed { ItemHint(text: L10n.Composer.audioTranscriptError) }
+        }
+        keepsWriting(PostBoxField(composer: composer, open: boxOpen, focused: $textFocused, close: closeBox))
+        postMentions
+        if composer.textFlagged, let flag = composer.flaggedText {
+            flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
+        }
+        if composer.poll != nil, picker != .poll {
+            ItemButton(title: L10n.Posts.pollPoll, identifier: "post-poll-edit") { toggle(.poll) }
+                .disabled(composer.locked)
+        }
+        if !composer.media.isEmpty || !composer.preparing.isEmpty { previews.transition(.opacity) }
+        if let first = composer.flaggedItems.first {
+            flagNote(ComposerCopy.mediaFlagNote(count: composer.flaggedItems.count, category: first.category, reason: first.reason),
+                     identifier: "post-media-flag")
+        }
+    }
+
+    private func refinedPlayer(_ clip: PreparedPostMedia) -> some View {
+        // The words are in the text already.
+        let sound = PostAudioClip(transcript: .init(text: ""), duration: clip.duration ?? 0)
+        return HStack(alignment: .top, spacing: 8) {
+            PostAudioPlayer(clip: sound, postID: clip.id, autoplay: false, draftURL: model.postDraft.files.url(clip, .full))
+                .id(clip.id)
+            RefinedRoundButton(icon: .x, label: L10n.Composer.removeAudio, size: 40, iconSize: 16, identifier: "post-remove-audio") {
+                Haptics.tap()
+                composer.removeAudio()
+            }
+            .disabled(composer.locked)
+        }
+    }
+
+    // Linked project, event or space, place, time, and where else the post goes.
+    @ViewBuilder private var refinedAbout: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let link = composer.projectReference { linkLine(link) }
+            if let location { placeLine(location) }
+            if let time = composer.scheduleAt { timeLine(time) }
+        }
+        .disabled(composer.locked)
+        if composer.pollBlocked && composer.audience != "public" { status(L10n.Posts.pollPublic) }
+        if composer.crossPublic && !composer.crossChannels.isEmpty && (boxOpen || composer.hasDraft) {
+            PostBoxNetworks(channels: composer.crossChannels, selected: composer.crossSelected,
+                            problems: composer.crossProblems, mode: composer.crossModeValue) { id, on in
+                // For this post only: the account's defaults stay as they are.
+                composer.cross = Crosspost.toggled(composer.crossSelected, id, on: on)
+            }
+            .disabled(composer.locked)
+        }
+    }
+
+    private func linkLine(_ link: ChatMention) -> some View {
+        let icon: LucideIcon = link.kind == .project ? .folderKanban : link.kind == .event ? .calendar : .building2
+        let remove = link.kind == .project ? L10n.Composer.removeProject(name: link.name) : L10n.Places.pickerRemove(name: link.name)
+        return PostBoxLine(icon: icon, text: link.name, label: link.name, removeLabel: remove, identifier: "post-link") {
+            composer.picker = link.kind == .project ? .project : link.kind == .event ? .event : .location
+        } remove: {
+            composer.projectReference = nil
+        }
+    }
+
+    private func placeLine(_ location: PostLocation) -> some View {
+        PostBoxLine(icon: .mapPin, text: location.label, label: L10n.Composer.a11yChangeLocation(place: location.label),
+                    removeLabel: L10n.Composer.a11yRemoveLocation(place: location.label), identifier: "post-location-chip") {
+            openBoxSheet(.location)
+        } remove: {
+            composer.removeLocation()
+        }
+    }
+
+    private func timeLine(_ time: Date) -> some View {
+        let when = PostBoxCopy.time(time)
+        let buffer = composer.crossPublic && !composer.crossTargets.isEmpty
+        return PostBoxLine(icon: .calendarClock, text: L10n.Schedule.scheduledFor(when: when),
+                           detail: buffer ? L10n.Schedule.scheduledBuffer : nil,
+                           label: L10n.Schedule.changeTime(when: when), removeLabel: L10n.Schedule.removeTime,
+                           identifier: "post-time") {
+            openBoxSheet(.scheduled)
+        } remove: {
+            composer.scheduleAt = nil
+        }
+    }
+
+    private func openBoxSheet(_ next: Picker) {
+        textFocused = false
+        composer.picker = next
+    }
+
+    /// From the smallest circle to the largest.
+    private var boxAudiences: [PostBoxAudience] {
+        var list = [PostBoxAudience(value: "close", label: L10n.Composer.audienceCloseFriends),
+                    PostBoxAudience(value: "met", label: L10n.Composer.audienceMetShort)]
+        if composer.offersPublic {
+            list.append(PostBoxAudience(value: "public", label: L10n.Composer.audienceEveryone, paused: composer.paused))
+        }
+        return list
+    }
+
+    private var compactChannels: [BufferChannel] {
+        guard composer.crossPublic, !boxOpen, !composer.hasDraft else { return [] }
+        let targets = composer.crossTargets
+        return composer.crossChannels.filter { targets.contains($0.id) }
+    }
+
+    private var placeImage: AnyView? {
+        guard location != nil, let picture = composer.placePicture else { return nil }
+        return AnyView(WebPhoto(path: picture.path, placeholderKey: picture.key, shape: .square))
+    }
+
+    private var refinedTools: some View {
+        PostBoxTools(open: boxOpen, audiences: boxAudiences, audience: composer.audience,
+                     chooseAudience: { composer.chooseAudience($0) },
+                     openAudience: { openBoxSheet(.audience) },
+                     add: { openBoxSheet(.add) },
+                     record: { textFocused = false; toggle(.audio) },
+                     recording: picker == .audio, recordDisabled: composer.working,
+                     placeLabel: location?.label, placeImage: placeImage,
+                     openPlace: { openBoxSheet(.location) },
+                     compact: compactChannels) {
+            if canPost { refinedSubmit }
+        }
+        .disabled(composer.locked)
+    }
+
+    private var refinedSubmit: some View {
+        Button {
+            if holdScheduled { holdScheduled = false } else { publish() }
+        } label: {
+            Text(composer.scheduleAt == nil ? ComposerCopy.post : L10n.Schedule.button)
+                .font(.lexend(16, .semibold))
+                .foregroundStyle(theme.inverse)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 16)
+                .frame(minWidth: 62, minHeight: 44)
+                .background(Capsule().fill(theme.accent))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.pressableFlat)
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in
+            guard !model.guest.active else { return }
+            holdScheduled = true
+            openSchedule(picker: true)
+        })
+        .accessibilityAction(named: Text(L10n.Schedule.newPost)) { openSchedule(picker: true) }
+        .onChange(of: picker) { _, value in if value != .scheduled { holdScheduled = false } }
+        .accessibilityIdentifier("share-post")
+    }
+
+    // Recorder, camera, progress and everything the box has to say.
+    @ViewBuilder private var refinedNotices: some View {
+        refinedCapture
+        if composer.pausedNote {
+            notice { Text(ComposerCopy.pausedFirst(composer.standing) + " " + ComposerCopy.pausedSecond) }
+                .accessibilityIdentifier("post-paused-note")
+        }
+        if composer.crossPublic && !composer.crossSelected.isEmpty && composer.audio != nil { status(L10n.Composer.bufferAudioNote) }
+        ForEach(composer.crossNotes, id: \.self) { note in
+            status(note).accessibilityIdentifier("post-crosspost-attachment")
+        }
+        if let blocked = composer.blocked { blockedNotice(blocked) }
+        if let counter = PostTextLimit.counter(composer.text) { textCounter(counter) }
+        refinedStatus
+    }
+
+    @ViewBuilder private var refinedCapture: some View {
+        if picker == .audio {
+            PostAudioRecorder(close: { composer.picker = nil }) { clip, failed in
+                composer.finishRecording(clip, transcriptionFailed: failed)
+            }
+        }
+        if let bar = composer.bar { postingBar(bar) }
+        if picker == .camera {
+            PostCamera(onPhoto: { data in
+                composer.picker = nil
+                composer.attach([.photo(data)], fromCamera: true)
+            }, onClose: { composer.picker = nil })
+        }
+    }
+
+    @ViewBuilder private var refinedStatus: some View {
+        if !quotaText.isEmpty && composer.overQuota == nil { quotaLine }
+        if let over = composer.overQuota, boxOpen || composer.hasDraft, !composer.publishing {
+            notice { Text(QuotaCopy.limitMessage(over, quota: composer.quota, hasVideo: composer.hasVideo)) }
+                .accessibilityIdentifier("post-quota-reached")
+        }
+        if composer.paidQuestion != nil { paidQuestion }
+        if composer.held { status(ComposerCopy.held).accessibilityIdentifier("post-held") }
+        if !composer.locating.isEmpty { status(composer.locating).accessibilityIdentifier("post-preparing") }
+        if !composer.error.isEmpty {
+            Text(composer.error).font(.lexend(14)).foregroundStyle(theme.error)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("post-compose-error")
+        }
+    }
+
+    // MARK: Refined sheets
+
+    private func closeBoxSheet() { composer.picker = nil }
+
+    @ViewBuilder private func boxSheet(_ picker: Picker) -> some View {
+        switch picker {
+        case .add:
+            PostBoxAddSheet(tiles: addTiles, more: draftTiles, pick: runTile, close: closeBoxSheet)
+        case .audience:
+            PostBoxAudienceSheet(audiences: boxAudiences, audience: composer.audience, note: pausedText,
+                                 choose: { composer.chooseAudience($0) }, close: closeBoxSheet)
+        case .event:
+            PlaceChooser(purpose: .post, allow: [.event], heading: L10n.Places.kindEvent,
+                         onPick: { composer.projectReference = $0.mention }, close: closeBoxSheet)
+        case .location:
+            placeSheet
+        case .scheduled:
+            laterSheet
+        default:
+            EmptyView()
+        }
+    }
+
+    private var pausedText: String? {
+        composer.paused ? ComposerCopy.pausedFirst(composer.standing) + " " + ComposerCopy.pausedSecond : nil
+    }
+
+    private var placeSheet: some View {
+        let known = composer.place?.city == nil ? composer.placeFallback : nil
+        let city = composer.cityName.map { MeetingPlace(name: $0, latitude: known?.latitude, longitude: known?.longitude) }
+        return PlaceChooser(purpose: .post, city: city, country: composer.country?.label, photoPosition: composer.photoPosition,
+                            onPick: { composer.pickPlace($0, picture: placePicture($0)) }, close: closeBoxSheet)
+    }
+
+    private func placePicture(_ choice: PlaceChoice) -> PostPlacePicture? {
+        guard let mention = choice.mention else { return nil }
+        let image: String? = mention.kind == .event ? model.catalogEvents.first { $0.id == mention.id }?.image
+            : model.catalogSpaces.first { $0.id == mention.id }?.image
+        guard let image, !image.isEmpty else { return nil }
+        return PostPlacePicture(path: image, key: "\(mention.kind.rawValue)/\(mention.id)")
+    }
+
+    private var laterSheet: some View {
+        let targets = composer.crossPublic ? composer.crossTargets : []
+        let names = composer.crossChannels.filter { targets.contains($0.id) && !Crosspost.isDirect($0.service) }.map(\.displayName)
+        let quota = composer.quota
+        let limit = quota?.enforced == true ? quota?.quotas[composer.audience == "public" ? .publicPosts : .privatePosts]?.day?.limit : nil
+        return PostLaterSheet(canSchedule: !model.guest.active && !composer.locked, at: composer.scheduleAt, bufferNames: names,
+                              audience: composer.audience, dayLimit: limit, openPost: openNearbyPost,
+                              onSetTime: { composer.scheduleAt = $0 }, close: closeBoxSheet)
+    }
+
+    /// A waiting post is in the list of the same sheet; a published one opens.
+    private func openNearbyPost(_ id: String) {
+        guard model.state.posts.contains(where: { $0.id == id }) else { return }
+        closeBoxSheet()
+        afterSheet { model.push(.post(id)) }
+    }
+
+    private var addTiles: [PostBoxTile] {
+        let busy = composer.working
+        let full = composer.media.count >= PostMediaLimits.maxImages || composer.hasVideo
+        return [
+            PostBoxTile(id: "post-camera", icon: .camera, label: L10n.Composer.a11yCamera, disabled: busy || composer.suspended, run: openCamera),
+            PostBoxTile(id: "post-add-photo", icon: .image, label: L10n.Composer.photo, disabled: busy, run: pickPhotos),
+            PostBoxTile(id: "post-add-media", icon: .fileText, label: L10n.Composer.file, disabled: busy, run: pickFile),
+            PostBoxTile(id: "post-projects", icon: .folderKanban, label: L10n.Shell.kindProject) {
+                model.loadProjects(of: "me")
+                composer.picker = .project
+            },
+            PostBoxTile(id: "post-add-event", icon: .calendar, label: L10n.Places.kindEvent) { composer.picker = .event },
+            PostBoxTile(id: "post-add-poll", icon: .chartColumn, label: L10n.Posts.pollPoll, disabled: busy) { composer.picker = .poll },
+            PostBoxTile(id: "post-add-sketch", icon: .penTool, label: L10n.Drawing.sketch, disabled: busy || full) { sketch = true },
+            PostBoxTile(id: "post-scheduled", icon: .clock, label: L10n.Shell.later) { composer.picker = .scheduled },
+        ]
+    }
+
+    private var draftTiles: [PostBoxTile] {
+        guard composer.draftsStore != nil else { return [] }
+        return [PostBoxTile(id: "post-drafts", icon: .pencil, label: L10n.Composer.drafts) { composer.draftsOpen = true }]
+    }
+
+    private func runTile(_ tile: PostBoxTile) {
+        // The next sheet follows; the cursor would open the keyboard under it.
+        refocusAfterPicker = false
+        closeBoxSheet()
+        afterSheet(tile.run)
+    }
+
+    /// iOS shows one sheet at a time: the next one waits until this one has slid away.
+    private func afterSheet(_ action: @escaping () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(RefinedSheetPhase.duration + 0.1))
+            action()
         }
     }
 }

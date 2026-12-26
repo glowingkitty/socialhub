@@ -245,7 +245,7 @@ struct ChatScreen: View {
                         .transition(.opacity)
                 } else if let chat = model.conversation(conversationId) {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle,
-                               blocked: model.chatBlocked(chat), back: back, viewProfile: viewProfile,
+                               blocked: model.chatBlocked(chat), wide: proxy.size.width >= 700, back: back, viewProfile: viewProfile,
                                showInfo: chat.request == nil ? openInfo : nil)
                         .blur(radius: focusedMessage == nil ? 0 : 7)
                         // The locked call button's hint hangs below the header, over the messages.
@@ -293,6 +293,7 @@ struct ChatScreen: View {
                             ChatControlButton(title: "×") { self.reply = nil }.accessibilityLabel(L10n.Chats.a11yDismissReply)
                             Spacer()
                         }.padding(.horizontal, 12).padding(.vertical, 4)
+                            .frame(maxWidth: RefinedDesign.isOn ? 664 : .infinity)
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
                     // A reply to their profile picture (docs/specs/profile-picture-history.md):
@@ -596,6 +597,8 @@ struct ChatScreen: View {
 
     @ViewBuilder private func pinBar(_ chat: Conversation) -> some View {
         let pins = chat.messages.filter { $0.details?.pinnedAt != nil }.sorted { ($0.details?.pinnedAt ?? 0) > ($1.details?.pinnedAt ?? 0) }
+        let refined = RefinedDesign.isOn
+        let corner: CGFloat = refined ? 18 : 12
         if !pins.isEmpty {
             let position = pinIndex % pins.count
             let message = pins[position]
@@ -617,14 +620,14 @@ struct ChatScreen: View {
                 }
                 .foregroundStyle(theme.ink).padding(.horizontal, 11).padding(.vertical, 7)
                 .background {
-                    RoundedRectangle(cornerRadius: 12).fill(theme.surface)
+                    RoundedRectangle(cornerRadius: corner).fill(theme.surface)
                         .overlay(alignment: .leading) { Rectangle().fill(theme.accent).frame(width: 3) }
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
+                        .clipShape(RoundedRectangle(cornerRadius: corner))
+                        .overlay(RoundedRectangle(cornerRadius: corner).strokeBorder(refined ? .clear : theme.line))
                 }
             }
             .buttonStyle(.pressable)
-            .padding(.horizontal, 5).padding(.top, 6).padding(.bottom, 3)
+            .padding(.horizontal, refined ? 16 : 5).padding(.top, 6).padding(.bottom, 3)
             .accessibilityLabel(L10n.Chats.a11yJumpToPinned)
             .accessibilityValue(message.text.isEmpty ? "Media" : message.text)
             .accessibilityIdentifier("chat-message-pin")
@@ -792,7 +795,7 @@ struct RequestComposer: View {
                 // Text only: no stickers, files, photos or voice (web `attachLockedReason`).
                 MessageComposer(onSend: { text, _ in send(text) },
                                 onSticker: { _ in model.notify(MessageRequestCopy.textOnly) },
-                                attachLockedReason: MessageRequestCopy.textOnly, draftChatID: chat.id)
+                                attachLockedReason: MessageRequestCopy.textOnly, draftChatID: chat.id, recipient: chat.title)
             }
         }
     }
@@ -832,6 +835,8 @@ struct ChatHeader: View {
     var backTitle = "Chats"
     /// A one-to-one chat with someone you blocked: no call button.
     var blocked = false
+    /// Refined: from an upright iPad on, Back is a pill with a name.
+    var wide = false
     let back: () -> Void
     let viewProfile: () -> Void
     /// "…": the chat info page (ChatInfoView.swift).
@@ -841,6 +846,15 @@ struct ChatHeader: View {
     private var lastSeen: String? { model.chatLastSeen(conversation) }
 
     var body: some View {
+        if RefinedDesign.isOn {
+            RefinedChatHeader(conversation: conversation, partner: partner, lastSeen: lastSeen, backTitle: backTitle, wide: wide,
+                              back: back, viewProfile: viewProfile, showInfo: showInfo) { callControls }
+        } else {
+            current
+        }
+    }
+
+    private var current: some View {
         // One line, vertically centred: back link, avatar and name, call button.
         HStack(alignment: .center, spacing: 16) {
             Button(action: back) {
@@ -905,22 +919,25 @@ struct ChatHeader: View {
                 .accessibilityLabel(L10n.Chats.a11yChatInfo)
                 .accessibilityIdentifier("chat-info-open")
             }
-            // Group chats call the whole group (mesh, up to 6; docs/specs/calls.md "Group calls"):
-            // while a group call runs that you're not in, the header offers Join (web ChatsPage).
-            if conversation.request == nil && (GroupChats.isGroup(conversation) ? conversation.group?.pending != true : !blocked) {
-                if GroupChats.isGroup(conversation), let calls = model.calls, calls.minimizedCall?.chatId != conversation.id,
-                   let running = calls.joinable(conversation.id) {
-                    JoinCallButton(call: running, title: conversation.title) { media in model.joinCall(conversation.id, media: media) }
-                } else {
-                    ChatCallButton(conversation: conversation)
-                }
-            }
+            callControls
         }
         .padding(20)
         .frame(minHeight: 74)
         .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
     }
 
+    /// Group chats call the whole group (mesh, up to 6; docs/specs/calls.md "Group calls"):
+    /// while a group call runs that you're not in, the header offers Join (web ChatsPage).
+    @ViewBuilder private var callControls: some View {
+        if conversation.request == nil && (GroupChats.isGroup(conversation) ? conversation.group?.pending != true : !blocked) {
+            if GroupChats.isGroup(conversation), let calls = model.calls, calls.minimizedCall?.chatId != conversation.id,
+               let running = calls.joinable(conversation.id) {
+                JoinCallButton(call: running, title: conversation.title) { media in model.joinCall(conversation.id, media: media) }
+            } else {
+                ChatCallButton(conversation: conversation)
+            }
+        }
+    }
 }
 
 // MARK: - Messages
@@ -1166,8 +1183,13 @@ struct ChatMessageLog: View {
         var underfilled: Bool
     }
 
-    private var sidePadding: CGFloat { (width * 0.08).rounded() }
-    private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2 - (selection == nil ? 0 : 40)) * 0.86)) }
+    /// The refined column is at most 640 wide.
+    private var sidePadding: CGFloat { RefinedDesign.isOn ? max(16, ((width - 640) / 2).rounded()) : (width * 0.08).rounded() }
+    private var bubbleWidth: CGFloat {
+        let row = width - sidePadding * 2 - (selection == nil ? 0 : 40)
+        return RefinedDesign.isOn ? min(448, max(120, row * 0.8)) : min(560, max(120, row * 0.86))
+    }
+    private var rowSpace: CGFloat { RefinedDesign.isOn ? 4 : 3.2 }
 
     private static let unreadDivider = "chat-unread-divider"
 
@@ -1182,7 +1204,7 @@ struct ChatMessageLog: View {
         HStack(spacing: 10) {
             Rectangle().fill(theme.line).frame(height: 1)
             Text(unreadCount > 0 ? L10n.Chats.unreadMessages(count: unreadCount) : L10n.Chats.actionUnread)
-                .font(.lexend(11.5)).foregroundStyle(theme.muted)
+                .font(RefinedDesign.isOn ? RefinedText.small : .lexend(11.5)).foregroundStyle(theme.muted)
             Rectangle().fill(theme.line).frame(height: 1)
         }
         .padding(.top, 7).padding(.bottom, 5)
@@ -1267,8 +1289,13 @@ struct ChatMessageLog: View {
                         visibleRows.first(where: { ($0.sentAt ?? .distantPast) >= date })?.id
                     }
                     // One card per connected call (Marco, 13 Dec 2026; SocialHubKit `CallCards`).
-                    ForEach(CallCards.entries(entries)) { entry in
+                    let shown = CallCards.entries(entries)
+                    let days: [String: String] = RefinedDesign.isOn ? ChatDays.headings(shown) : [:]
+                    ForEach(shown) { entry in
                       VStack(spacing: 0) {
+                      if let day = days[entry.id] {
+                          RefinedChatDay(day: day).blur(radius: focusedMessage == nil ? 0 : 7)
+                      }
                       if entry.id == unreadRow {
                           unreadDivider.id(Self.unreadDivider)
                           if let speakUnread {
@@ -1285,7 +1312,7 @@ struct ChatMessageLog: View {
                         let cardMenu = transcript != nil && OnDeviceSummary.model != nil && selection == nil && textSelection == nil && conversation.request == nil
                         CallCardView(card: card, chatId: conversation.id, otherName: GroupChats.isGroup(conversation) ? nil : conversation.title,
                                      name: { model.person($0)?.name ?? L10n.Chats.someone }, person: { model.person($0) })
-                            .padding(.vertical, 3.2)
+                            .padding(.vertical, rowSpace)
                             .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { anchor in
                                 transcript.map { [$0.id: anchor] } ?? [:]
                             }
@@ -1301,7 +1328,7 @@ struct ChatMessageLog: View {
                         if message.call != nil {
                             CallLineView(message: message, by: GroupChats.isGroup(conversation) ? model.person(message.authorId)?.name : nil)
                                 // The same spacing as message bubbles (Marco, 6 Dec 2026; web `.call-line` margin).
-                                .padding(.vertical, 3.2)
+                                .padding(.vertical, rowSpace)
                                 .blur(radius: focusedMessage == nil ? 0 : 7)
                         } else if let system = message.system {
                             // Group events and the clear line: a centred line (web `.system-line`).
@@ -1322,7 +1349,7 @@ struct ChatMessageLog: View {
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                         } else {
                             messageRow(message, authorColor: senderColors[message.authorId])
-                                .padding(.vertical, 3.2)
+                                .padding(.vertical, rowSpace)
                                 .blur(radius: focusedMessage == nil || focusedMessage == message.id ? 0 : 7)
                                 .accessibilityHidden(focusedMessage != nil && focusedMessage != message.id)
                                 .transition(message.authorId == "me" ? .identity : reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -1342,7 +1369,8 @@ struct ChatMessageLog: View {
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, sidePadding)
-                .padding(.vertical, 16)
+                .padding(.top, RefinedDesign.isOn ? 8 : 16)
+                .padding(.bottom, 16)
                 // AI summaries shared by anyone in the chat show on their message (MessageSummaries.swift).
                 .environment(\.sharedSummaries, OnDeviceSummary.visible ? MessageSummaries.shared(entries) : [:])
                 .environment(\.summaryChatId, conversation.id)
@@ -1350,7 +1378,8 @@ struct ChatMessageLog: View {
             // No scroll-hide in a chat (AppRoute.allowsScrollChrome); movement still restarts the
             // shell's idle timer like every scroller.
             .scrollPosition($scrollPosition)
-            .defaultScrollAnchor(.top, for: .alignment)
+            // Refined: a few messages stand at the bottom, beside the message field.
+            .defaultScrollAnchor(RefinedDesign.isOn ? .bottom : .top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             // The keyboard, the composer growing and rotation resize the log: keep the newest message
             // at the bottom edge instead of leaving the offset where the old height put it.
@@ -1541,12 +1570,19 @@ struct ChatMessageLog: View {
                         retainedAnchor = nil
                         requestScroll(Self.bottomId, .bottom)
                     } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(theme.ink)
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(theme.surface))
-                            .overlay(Circle().strokeBorder(theme.line))
+                        if RefinedDesign.isOn {
+                            RefinedIcon(.chevronDown, size: 22)
+                                .foregroundStyle(theme.ink)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(theme.surfaceStrong).refinedFloat())
+                        } else {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(theme.ink)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(theme.surface))
+                                .overlay(Circle().strokeBorder(theme.line))
+                        }
                     }
                     .buttonStyle(.pressable)
                     .padding(9.6)
@@ -1867,7 +1903,7 @@ struct MessageBubble: View {
         let player = ReadAloudPlayer.shared
         guard player.progressChat == chat?.id, let progress = player.spoken[message.id],
               progress.text == message.text.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
-        return progress.offset + (message.text.count - message.text.drop(while: { $0.isWhitespace }).count)
+        return progress.offset + (message.text.count - message.text.drop(while: { $0.isWhitespace }).count) - textRuns.skipped
     }
 
     private static let authorLight: [UInt32] = [0x9a4233, 0x126568, 0x855116, 0x6352a0, 0x346e42, 0x2f5d91, 0x9c3d66, 0x75501d]
@@ -1895,7 +1931,7 @@ struct MessageBubble: View {
         })
         // Keep links and media controls independently reachable.
         .accessibilityElement(children: message.sticker == nil && linkAddress == nil && sharedItem == nil && message.callTranscript == nil && message.callSummary == nil
-                              && onAuthor == nil && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
+                              && onAuthor == nil && projectsOnTop.isEmpty && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
@@ -1904,8 +1940,8 @@ struct MessageBubble: View {
             ChatSelectableText(text: message.text, identifier: "selected-message-text")
         } else {
             ChatSpokenText(messageText, through: spokenOffset)
-                .font(.lexend(DesignTokens.fontBody))
-                .lineSpacing(2.4)
+                .font(.lexend(Self.textSize))
+                .lineSpacing(refined ? 3 : 2.4)
                 .foregroundStyle(theme.ink)
                 .tint(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1928,14 +1964,30 @@ struct MessageBubble: View {
                 }
                 stickerView(sticker)
             }
-        } else {
+        } else if projectsOnTop.isEmpty {
             bubble
+                .background(bubbleShape.fill(own ? theme.accentSoft : theme.surface))
+                .shadow(color: refined ? .clear : theme.ink.opacity(0.08), radius: 0.5, x: 0, y: 1)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                if let authorName, !own {
+                    authorLabel(authorName).padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
+                }
+                ForEach(projectsOnTop) { project in RefinedBubbleProject(mention: project, onOpen: onMention) }
+                bubble
+            }
+            .frame(width: min(270, maxWidth), alignment: .leading)
+            .background(own ? theme.accentSoft : theme.surface)
+            .clipShape(bubbleShape)
         }
     }
 
+    private var refined: Bool { RefinedDesign.isOn }
+    private static var textSize: CGFloat { RefinedDesign.isOn ? 15 : DesignTokens.fontBody }
+
     private var bubble: some View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-            if let authorName, !own {
+            if let authorName, !own, projectsOnTop.isEmpty {
                 GridRow {
                     authorLabel(authorName)
                         .padding(.bottom, 4)
@@ -1994,14 +2046,14 @@ struct MessageBubble: View {
                         VStack(alignment: .leading) {
                             textBody()
                             Text(L10n.Chats.fileNamed(file: attachment))
-                                .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
+                                .font(.lexend(Self.textSize)).foregroundStyle(theme.ink)
                         }
                     } else {
                         Text([message.text, L10n.Chats.fileNamed(file: attachment)].filter { !$0.isEmpty }.joined(separator: "\n"))
-                            .font(.lexend(DesignTokens.fontBody)).foregroundStyle(theme.ink)
+                            .font(.lexend(Self.textSize)).foregroundStyle(theme.ink)
                     }
                 }
-            } else if message.callTranscript == nil, message.callSummary == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
+            } else if message.callTranscript == nil, message.callSummary == nil, !textRuns.runs.isEmpty, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
 
                 GridRow {
                     // A shared post: its card; a shared event, space or project: the mention card
@@ -2028,10 +2080,10 @@ struct MessageBubble: View {
                     }
                 }
                 // Mentioned spaces and events: a compact card each (web `.mention-cards`).
-                if !mentions.isEmpty {
+                if mentions.count > projectsOnTop.count {
                     GridRow {
                         VStack(spacing: 5.6) {
-                            ForEach(mentions) { mention in MentionCard(mention: mention, onOpen: onMention) }
+                            ForEach(mentions.filter { !projectsOnTop.contains($0) }) { mention in MentionCard(mention: mention, onOpen: onMention) }
                         }
                         .frame(maxWidth: min(300, maxWidth * 0.82))
                         .padding(.top, 6.4).padding(.bottom, 1.6)
@@ -2043,27 +2095,25 @@ struct MessageBubble: View {
                     // Disappearing messages (docs/specs/disappearing-messages.md): the timer glyph.
                     if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
                     TimelineView(.periodic(from: .now, by: 60)) { context in
-                        Text(ChatMessages.editLabel(message, now: context.date))
+                        Text(refined ? ChatDays.editClock(message) : ChatMessages.editLabel(message, now: context.date))
                             .accessibilityIdentifier("message-sent-time")
                             .help(ChatMessages.editDate(message)?.formatted(date: .abbreviated, time: .shortened) ?? "")
                     }
                 }
-                    .font(.lexend(11.2))
+                    .font(.lexend(refined ? 12 : 11.2))
                     .foregroundStyle(theme.muted)
-                    .padding(.top, 2.4)
+                    .padding(.top, refined ? 2 : 2.4)
                     .gridCellAnchor(.trailing)
             }
         }
-        .padding(.top, 10.4)
-        .padding(.horizontal, DesignTokens.bubblePaddingInline)
-        .padding(.bottom, 5.6)
-        .background(bubbleShape.fill(own ? theme.accentSoft : theme.surface))
-        .shadow(color: theme.ink.opacity(0.08), radius: 0.5, x: 0, y: 1)
+        .padding(.top, refined ? 10 : 10.4)
+        .padding(.horizontal, refined ? 14 : DesignTokens.bubblePaddingInline)
+        .padding(.bottom, refined ? 10 : 5.6)
     }
 
     /// The author's name; in a group a button to their profile (web `.message-author-name`).
     @ViewBuilder private func authorLabel(_ name: String) -> some View {
-        let label = Text(name).font(.lexend(11.2, .bold)).foregroundStyle(authorColor)
+        let label = Text(name).font(refined ? RefinedText.smallStrong : .lexend(11.2, .bold)).foregroundStyle(authorColor)
         if let onAuthor {
             Button(action: onAuthor) { label.contentShape(Rectangle()) }
                 .buttonStyle(.pressableFlat)
@@ -2087,11 +2137,11 @@ struct MessageBubble: View {
     }
 
     private var messageText: AttributedString {
-        ChatMentions.parts(message.text, mentions).reduce(into: AttributedString()) { text, run in
+        textRuns.runs.reduce(into: AttributedString()) { text, run in
             if let mention = run.mention {
                 // "@Name": highlighted and tappable (web `.mention-inline`).
                 var segment = AttributedString(run.text)
-                segment.font = .lexend(16, .semibold)
+                segment.font = .lexend(refined ? 15 : 16, .semibold)
                 segment.backgroundColor = theme.accent.opacity(0.14)
                 if onMention != nil { segment.link = Self.mentionURL(mention) }
                 text += segment
@@ -2112,6 +2162,17 @@ struct MessageBubble: View {
     private var mentions: [ChatMention] {
         guard message.details?.deleted != true, message.sticker == nil else { return [] }
         return ChatMentions.inText(message.text, message.details?.mentions ?? [])
+    }
+
+    /// Refined: mentioned projects stand with picture and name on top of the bubble.
+    private var projectsOnTop: [ChatMention] {
+        guard refined, message.media?.isEmpty != false else { return [] }
+        return mentions.filter { $0.kind == .project }
+    }
+
+    private var textRuns: (runs: [(text: String, mention: ChatMention?)], skipped: Int) {
+        let runs = ChatMentions.parts(message.text, mentions)
+        return projectsOnTop.isEmpty ? (runs, 0) : ChatMentions.withoutProjectsAtEnds(runs)
     }
 
     static let mentionScheme = "socialhub-mention"
@@ -2139,8 +2200,10 @@ struct MessageBubble: View {
     }
 
     private var bubbleShape: UnevenRoundedRectangle {
-        UnevenRoundedRectangle(topLeadingRadius: DesignTokens.radiusBubble, bottomLeadingRadius: own ? DesignTokens.radiusBubble : DesignTokens.radiusBubbleTail,
-                               bottomTrailingRadius: own ? DesignTokens.radiusBubbleTail : DesignTokens.radiusBubble, topTrailingRadius: DesignTokens.radiusBubble, style: .continuous)
+        let corner: CGFloat = refined ? 20 : DesignTokens.radiusBubble
+        let tail: CGFloat = refined ? 6 : DesignTokens.radiusBubbleTail
+        return UnevenRoundedRectangle(topLeadingRadius: corner, bottomLeadingRadius: own ? corner : tail,
+                                      bottomTrailingRadius: own ? tail : corner, topTrailingRadius: corner, style: .continuous)
     }
 
     private func stickerView(_ sticker: MessageSticker) -> some View {
@@ -2149,9 +2212,9 @@ struct MessageBubble: View {
                                coverImported: chat.map { CommunityReviewPolicy.protects($0, message) } ?? false)
             HStack(spacing: 4) {
                 if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
-                Text(ChatMessages.sentTime(message))
+                Text(refined ? ChatDays.clock(message) : ChatMessages.sentTime(message))
             }
-                .font(.lexend(11.2))
+                .font(.lexend(refined ? 12 : 11.2))
                 .foregroundStyle(theme.muted)
                 .padding(.vertical, 1.6).padding(.horizontal, 7.2)
                 .background(Capsule().fill(theme.surface.opacity(0.85)))

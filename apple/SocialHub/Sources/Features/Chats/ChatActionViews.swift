@@ -270,6 +270,7 @@ struct RemindChatDialog: View {
 
 /// The reminder chip on a row (bottom left): "🔔 Today 16:00"; tap to edit or cancel.
 struct ReminderChip: View {
+    @Environment(\.theme) private var theme
     let label: String
     let action: () -> Void
     var body: some View {
@@ -278,10 +279,10 @@ struct ReminderChip: View {
                 StrokeGlyph(path: ChatActionStyle.bell, size: 14, lineWidth: 2)
                 Text(label).font(.lexend(11.2, .bold))
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(RefinedDesign.isOn ? theme.accent : .white)
             .padding(.horizontal, 8).padding(.vertical, 2)
             .frame(minHeight: 24)
-            .background(Capsule().fill(Color.hex(0x7a4fd1)))
+            .background(Capsule().fill(RefinedDesign.isOn ? theme.accentSoft : Color.hex(0x7a4fd1)))
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(L10n.Chats.a11yReminderChip(when: label))

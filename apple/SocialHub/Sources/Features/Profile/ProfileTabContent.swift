@@ -131,7 +131,7 @@ struct ProfileTabContent: View {
                         }
                     } else {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
-                            PostsGroupContent(heading: entry.element.heading, posts: entry.element.items, first: entry.offset == 0,
+                            PostsGroupContent(key: entry.element.key, heading: entry.element.heading, posts: entry.element.items, first: entry.offset == 0,
                                               gridColumns: views.postsGrid ? gridColumns : nil, gallery: gallery,
                                               destination: hidden == nil ? destination : nil)
                         }
@@ -195,7 +195,24 @@ struct ProfileTabContent: View {
 
     // MARK: We both have met
 
-    private var familiar: some View {
+    @ViewBuilder private var familiar: some View {
+        if RefinedDesign.isOn { refinedFamiliar } else { faces }
+    }
+
+    /// The people with the place where you met them.
+    private var refinedFamiliar: some View {
+        RefinedTileGrid {
+            ForEach(model.mutualConnections(of: person)) { face in
+                RefinedPersonTile(person: face, note: model.metPlace(of: face)?.name) {
+                    animate(reduced, Motion.page(reduced:)) { model.push(.person(face.id)) }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Profile.familiarFaces)
+    }
+
+    private var faces: some View {
         let people = model.mutualConnections(of: person)
         let columns = Array(repeating: GridItem(.flexible(), spacing: 14), count: wide ? 3 : 2)
         return VStack(alignment: .leading, spacing: 0) {
@@ -219,13 +236,14 @@ struct ProfileTabContent: View {
 
     @ViewBuilder private var events: some View {
         let items = model.profileEvents(of: person, own: own)
-        let events = Gatherings.filterEvents(items, search: views.eventsSearch, goingOnly: views.eventsGoing, hostName: { model.person($0)?.name })
+        let events = model.profileEvents(items, passing: views)
         let groups = locationFilter?.eventGroups(events) ?? Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
                                             pointOf: { model.point(of: $0) })
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                                        emptyText: GatheringEmpty.text(.event, search: views.eventsSearch,
-                                                                      filter: views.eventsGoing ? .going : .all, interests: [],
+                                                                      filter: views.eventsGoing ? .going : views.eventsNarrowing.count > 0 ? .interested : .all,
+                                                                      interests: views.eventsInterests,
                                                                       nothingText: own ? L10n.Profile.eventsEmptyOwn : L10n.Profile.eventsEmpty),
                                        center: model.hereCenter, large: largeEvents, cardColumns: eventColumns,
                                        onSelect: { id in
@@ -266,8 +284,12 @@ struct ProfileTabContent: View {
             ? (model.liveItems != nil ? model.projects(of: personKey) : [])
             : (own ? model.projects(of: "me") : []) + ProfileInfo.projects(of: person.id, in: model.state.projects).filter { $0.own != true }
         VStack(spacing: 18) {
-            ForEach(items) { project in
-                ProfileProjectCard(project: project) { openProject(project.id) }
+            if RefinedDesign.isOn {
+                RefinedProjectList(projects: items) { openProject($0.id) }
+            } else {
+                ForEach(items) { project in
+                    ProfileProjectCard(project: project) { openProject(project.id) }
+                }
             }
             if items.isEmpty {
                 emptyLine(own ? L10n.Profile.projectsEmptyOwn : L10n.Profile.projectsEmpty)
@@ -315,13 +337,16 @@ struct ProfileAboutMe: View {
         let details = PeopleFilterProfile.allowed(shown, met: met)
         let first = ProfileInfo.firstName(person.name)
         let text = OwnAbout.text(shown, connected: met)
-        VStack(spacing: 18) {
+        VStack(spacing: RefinedDesign.isOn ? 26 : 18) {
             if met {
                 PrivateMessengersView(person: person, shared: model.guest.isLive ? [] : PrivateMessengers.fixtureSharedEntries(person))
             } else if let links = shown.publicLinks, !links.isEmpty {
                 // What everyone sees: the links they marked public (web PublicLinks).
                 PublicLinksView(links: links)
             }
+            if RefinedDesign.isOn {
+                RefinedAbout(person: shown, met: met, details: details, text: text)
+            } else {
             ProfilePanel {
                 Text(L10n.Profile.aboutOtherHeading(name: first))
                     .font(.lexend(20, .bold))
@@ -361,6 +386,7 @@ struct ProfileAboutMe: View {
                 }
             }
             .foregroundStyle(theme.ink)
+            }
             // Story (StoryViews.swift) after the about text: public items for everyone, private
             // ones for connections (web ProfilePage StoryView).
             StoryView(person: person, items: AboutStory.merge(public: shown.publicStory ?? [], private: met ? person.privateStory ?? [] : []))
@@ -374,13 +400,14 @@ struct ProfileAboutMe: View {
 /// The home address (when its owner shares it with you: close friends, or everyone they've met)
 /// and where you met, tappable to Maps.
 struct ProfileCardsView: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     static let metHereId = "profile-met-here"
     let person: Person
 
     var body: some View {
         let address = PeopleDirectory.sharedProfileAddress(person)
-        let place = CircleOrder.isMet(person) ? person.meetingPlace : nil
+        let place = CircleOrder.isMet(person) ? (RefinedDesign.isOn ? model.metPlace(of: person) : person.meetingPlace) : nil
         VStack(spacing: 16) {
             if address != nil || place != nil {
                 AboutRows {

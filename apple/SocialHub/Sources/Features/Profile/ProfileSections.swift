@@ -16,6 +16,8 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
     let barWidth: CGFloat
     let width: CGFloat
     var fitTabs = false
+    /// The refined design's icon above each title.
+    var icon: ((Tab) -> LucideIcon)? = nil
     let title: (Tab) -> String
     let identifier: (Tab) -> String
     let select: (Tab) -> Void
@@ -29,7 +31,9 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
     @State private var heldHeight: CGFloat?
     @State private var snapID = UUID()
 
-    private let gap: CGFloat = 32
+    /// Refined titles bring their own space with them, and the open one always stands in the middle.
+    private var gap: CGFloat { RefinedDesign.isOn ? 0 : 32 }
+    private var fits: Bool { fitTabs && !RefinedDesign.isOn }
     private var active: Int { tabs.firstIndex(of: selected) ?? 0 }
     private var page: CGFloat { position ?? CGFloat(active) }
     private var snap: Animation? { reduced ? nil : .timingCurve(1.0 / 3, 0, 2.0 / 3, 1, duration: 0.3) }
@@ -46,7 +50,7 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             bar
-                .padding(.bottom, 9)
+                .padding(.bottom, RefinedDesign.isOn ? 12 : 9)
             ProfilePageLayout(page: reduced ? CGFloat(active) : page, active: active) {
                 ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
                     if isRendered(index) {
@@ -80,7 +84,7 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
     private var totalLabelWidth: CGFloat {
         tabs.reduce(0) { $0 + (labelWidths[$1] ?? 0) } + gap * CGFloat(max(0, tabs.count - 1))
     }
-    private var barFits: Bool { fitTabs && labelWidths.count == tabs.count && totalLabelWidth <= barWidth }
+    private var barFits: Bool { fits && labelWidths.count == tabs.count && totalLabelWidth <= barWidth }
 
     private let tabEdgeInset: CGFloat = 16
     private var trailingOffset: CGFloat { min(tabEdgeInset, barWidth - totalLabelWidth - tabEdgeInset) }
@@ -88,7 +92,7 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
     private var barOffset: CGFloat {
         if barFits { return (barWidth - totalLabelWidth) / 2 }
         let centered = barWidth / 2 - ProfilePaging.centre(at: page, centres: centres)
-        return fitTabs ? max(trailingOffset, min(tabEdgeInset, centered)) : centered
+        return fits ? max(trailingOffset, min(tabEdgeInset, centered)) : centered
     }
 
     private var bar: some View {
@@ -100,18 +104,22 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
                         withAnimation(snap) { select(tab) }
                     }
                 } label: {
-                    Text(title(tab))
-                        .foregroundStyle(theme.ink)
-                        .overlay {
-                            Text(title(tab)).foregroundStyle(theme.accent)
-                                .opacity(Double(emphasis))
-                                .accessibilityHidden(true)
-                        }
-                        .font(.lexend(16, .bold))
-                        .lineLimit(1)
-                        .fixedSize()
-                        .padding(.vertical, 4)
-                        .frame(minHeight: 28)
+                    if RefinedDesign.isOn {
+                        RefinedTabLabel(title: title(tab), icon: icon?(tab), distance: page - CGFloat(index))
+                    } else {
+                        Text(title(tab))
+                            .foregroundStyle(theme.ink)
+                            .overlay {
+                                Text(title(tab)).foregroundStyle(theme.accent)
+                                    .opacity(Double(emphasis))
+                                    .accessibilityHidden(true)
+                            }
+                            .font(.lexend(16, .bold))
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.vertical, 4)
+                            .frame(minHeight: 28)
+                    }
                 }
                 .buttonStyle(.pressable)
                 .accessibilityAddTraits(index == active ? .isSelected : [])
@@ -120,6 +128,12 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+        .padding(.bottom, RefinedDesign.isOn ? 4 : 0)
+        .overlay(alignment: .bottomLeading) {
+            if RefinedDesign.isOn {
+                RefinedTabLine(page: page, widths: tabs.map { labelWidths[$0] ?? 0 }, centre: ProfilePaging.centre(at: page, centres: centres))
+            }
+        }
         .offset(x: barOffset)
         .frame(width: barWidth, alignment: .leading)
         .padding(.top, 6)
@@ -128,9 +142,9 @@ struct ProfileSections<Tab: Hashable, Content: View>: View {
             if barFits {
                 Rectangle()
             } else {
-                let edge = min(0.5, 20 / max(1, barWidth))
-                let atStart = fitTabs && barOffset >= tabEdgeInset - 1
-                let atEnd = fitTabs && barOffset <= trailingOffset + 1
+                let edge = min(0.5, (RefinedDesign.isOn ? 32 : 20) / max(1, barWidth))
+                let atStart = fits && barOffset >= tabEdgeInset - 1
+                let atEnd = fits && barOffset <= trailingOffset + 1
                 LinearGradient(stops: [.init(color: atStart ? .black : .clear, location: 0), .init(color: .black, location: edge),
                                        .init(color: .black, location: 1 - edge), .init(color: atEnd ? .black : .clear, location: 1)],
                                startPoint: .leading, endPoint: .trailing)

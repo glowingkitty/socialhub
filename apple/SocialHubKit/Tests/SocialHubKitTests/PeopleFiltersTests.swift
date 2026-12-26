@@ -30,4 +30,26 @@ final class PeopleFiltersTests: XCTestCase {
         XCTAssertEqual(privateProfile.languages, ["English", "German"])
         XCTAssertEqual(privateProfile.birthYear, 1996)
     }
+
+    func testAnyOfTheChosenLanguagesIsEnough() {
+        let grouper = ListGrouper(knownCities: [:])
+        var filter = PeopleFilters()
+        filter.languages = ["German", "French"]
+        func matches(_ languages: [String]?) -> Bool {
+            filter.matches(profile: PeopleFilterProfile(languages: languages), own: PeopleFilterProfile(), grouper: grouper,
+                           meeting: nil, sharedEvent: false, sharedCommunity: false)
+        }
+        XCTAssertTrue(matches(["french", "English"]))
+        XCTAssertFalse(matches(["English"]))
+        XCTAssertFalse(matches(nil))
+        XCTAssertEqual(filter.count, 1)
+    }
+
+    func testTheOneLanguageOfOlderVersionsIsKept() throws {
+        let older = try JSONDecoder().decode(PeopleFilters.self, from: Data(#"{"minAge":25,"language":"German"}"#.utf8))
+        XCTAssertEqual(older.languages, ["German"])
+        XCTAssertEqual(older.minAge, 25)
+        XCTAssertEqual(try JSONDecoder().decode(PeopleFilters.self, from: JSONEncoder().encode(older)), older)
+        XCTAssertEqual(try JSONDecoder().decode(PeopleFilters.self, from: Data("{}".utf8)), PeopleFilters())
+    }
 }

@@ -14,4 +14,16 @@ final class MeetingDateTests: XCTestCase {
         XCTAssertEqual(MeetingDate.summary(MeetingPlace(name: "Workshop", source: "search", date: "2024")),
                        "You met at Workshop · 2024")
     }
+
+    func testWhenSaysWhetherItIsRelative() throws {
+        let now = Date()
+        let calendar = Calendar.current
+        let recent = try XCTUnwrap(calendar.date(byAdding: .day, value: -3, to: now))
+        let old = try XCTUnwrap(calendar.date(byAdding: .day, value: -200, to: now))
+        let format = ISO8601DateFormatter()
+        XCTAssertEqual(MeetingDate.when(format.string(from: recent), now: now)?.relative, true)
+        XCTAssertEqual(MeetingDate.when(format.string(from: old), now: now)?.relative, false)
+        XCTAssertEqual(MeetingDate.when("2024", now: now)?.text, "2024")
+        XCTAssertNil(MeetingDate.when(nil, now: now))
+    }
 }

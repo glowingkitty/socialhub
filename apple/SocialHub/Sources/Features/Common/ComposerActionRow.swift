@@ -15,16 +15,46 @@ struct ComposerAction: Identifiable {
 struct ComposerCircle<Content: View>: View {
     @Environment(\.theme) private var theme
     var active = false
+    /// Refined: the microphone is filled.
+    var primary = false
     @ViewBuilder let content: () -> Content
+
+    private var filled: Bool { primary && RefinedDesign.isOn }
+    private var ink: Color {
+        guard RefinedDesign.isOn else { return theme.accent }
+        return filled ? theme.inverse : active ? theme.accent : theme.ink
+    }
+    private var size: CGFloat { RefinedDesign.isOn ? 48 : 44 }
 
     var body: some View {
         content()
             .font(.system(size: 18, weight: .medium))
             // Same accent as the sticker button in the field; an active circle gets the soft fill.
-            .foregroundStyle(theme.accent)
-            .frame(width: 44, height: 44)
-            .background(Circle().fill(active ? theme.accentSoft : theme.surfaceStrong))
+            .foregroundStyle(ink)
+            .frame(width: size, height: size)
+            .background(Circle().fill(filled ? theme.accent : active ? theme.accentSoft : theme.surfaceStrong))
             .contentShape(Circle())
+    }
+}
+
+/// The composer's icons: Lucide lines in the refined design, else the system's.
+struct ComposerGlyph: View {
+    let name: String
+
+    private static let lucide: [String: LucideIcon] = [
+        "plus": .plus, "photo.on.rectangle": .image, "paperclip": .fileText, "mappin.circle.fill": .mapPin,
+        "chart.bar": .chartColumn, "pencil": .pencil, "rocket": .folderKanban, "clock": .clock,
+        "camera.fill": .camera, "mic.fill": .mic
+    ]
+
+    var body: some View {
+        if RefinedDesign.isOn, let icon = Self.lucide[name] {
+            RefinedIcon(icon, size: 22)
+        } else if name == "rocket" {
+            ProjectRocketGlyph()
+        } else {
+            Image(systemName: name)
+        }
     }
 }
 
@@ -35,7 +65,19 @@ struct ComposerFieldSurface: ViewModifier {
     var flagged = false
     var invalid = false
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        if RefinedDesign.isOn {
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            content
+                .background(shape.fill(flagged ? theme.accentSoft : theme.surface))
+                .overlay(shape.strokeBorder(invalid ? theme.error : flagged ? theme.accent : .clear, lineWidth: 1))
+                .focusEffectDisabled()
+        } else {
+            current(content)
+        }
+    }
+
+    private func current(_ content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let elevation = DesignTokens.buttonShadow
         let surface = theme.isDark ? theme.surfaceStrong : theme.surface
@@ -58,6 +100,8 @@ struct ComposerActionRow: View {
     let identifier: String
     let actions: [ComposerAction]
     var disabled = false
+    /// Refined: a recording takes the whole row.
+    var hidesToggle = false
     let normal: AnyView
     @State private var closedHeight: CGFloat = ComposerActionRow.rowHeight
 
@@ -65,10 +109,11 @@ struct ComposerActionRow: View {
     /// composer (owner, 22 Dec 2026): 44 pt circles, the 48 pt Post capsule. The chat's text field
     /// may still grow the closed row.
     static let rowHeight: CGFloat = 48
+    static var gap: CGFloat { RefinedDesign.isOn ? 8 : 6 }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 6) {
-            toggle
+        HStack(alignment: .bottom, spacing: Self.gap) {
+            if !hidesToggle { toggle }
             // While the + is open the normal tools leave the view tree and an empty box of their
             // last height keeps the row still. Hidden but mounted, the chat's text field (a UIKit
             // view) still won the touches and the accessibility hit test under the actions, so Photo,
@@ -103,7 +148,7 @@ struct ComposerActionRow: View {
     private var toggle: some View {
         Button { open.toggle() } label: {
             ComposerCircle {
-                Image(systemName: "plus")
+                ComposerGlyph(name: "plus")
                     .rotationEffect(.degrees(open ? 45 : 0))
                     .transaction { if reduced { $0.animation = nil } }
             }
@@ -125,7 +170,7 @@ struct ComposerActionRow: View {
     }
 
     private var actionButtons: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Self.gap) {
             // Every action acts directly: no intermediate chooser (owner design rule). Photo and File
             // are separate actions that open the system picker straight away.
             ForEach(actions) { item in
@@ -134,11 +179,7 @@ struct ComposerActionRow: View {
                     item.perform()
                 } label: {
                     ComposerCircle {
-                        Group {
-                            if item.icon == "rocket" { ProjectRocketGlyph() }
-                            else { Image(systemName: item.icon) }
-                        }
-                        .opacity(item.unavailable ? 0.45 : 1)
+                        ComposerGlyph(name: item.icon).opacity(item.unavailable ? 0.45 : 1)
                     }
                 }
                 .buttonStyle(.pressable)
@@ -150,7 +191,7 @@ struct ComposerActionRow: View {
             }
         }
         .padding(.horizontal, 2)
-        .padding(.top, Self.rowHeight - 44)  // circles sit on the same baseline as the closed row's
+        .padding(.top, RefinedDesign.isOn ? 0 : Self.rowHeight - 44)  // circles sit on the same baseline as the closed row's
     }
     /// The attachment circle opens its choices in the shared bottom sheet.
 }

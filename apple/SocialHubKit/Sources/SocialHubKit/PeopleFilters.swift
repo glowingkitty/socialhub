@@ -139,11 +139,33 @@ public struct PeopleFilters: Codable, Equatable, Sendable {
     public var minAge: Int? = nil
     public var maxAge: Int? = nil
     public var gender: PeopleGender? = nil
-    public var language: String? = nil
+    /// Any of these.
+    public var languages: [String] = []
     public var shared: PeopleSharedGathering? = nil
     public var meeting: PeopleMeeting? = nil
 
     public init() {}
+
+    private enum Older: String, CodingKey { case language }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        distance = try values.decodeIfPresent(Int.self, forKey: .distance)
+        minAge = try values.decodeIfPresent(Int.self, forKey: .minAge)
+        maxAge = try values.decodeIfPresent(Int.self, forKey: .maxAge)
+        gender = try values.decodeIfPresent(PeopleGender.self, forKey: .gender)
+        shared = try values.decodeIfPresent(PeopleSharedGathering.self, forKey: .shared)
+        meeting = try values.decodeIfPresent(PeopleMeeting.self, forKey: .meeting)
+        // Older versions kept one language.
+        let older = try decoder.container(keyedBy: Older.self).decodeIfPresent(String.self, forKey: .language)
+        languages = try values.decodeIfPresent([String].self, forKey: .languages) ?? older.map { [$0] } ?? []
+    }
+
+    /// Today's panel chooses one.
+    public var language: String? {
+        get { languages.first }
+        set { languages = newValue.map { [$0] } ?? [] }
+    }
 
     public static let distances = [5, 25, 50, 100, 250, 500]
     public static var currentYear: Int {
@@ -153,7 +175,7 @@ public struct PeopleFilters: Codable, Equatable, Sendable {
     }
 
     public var count: Int {
-        [distance != nil, minAge != nil || maxAge != nil, gender != nil, language != nil, shared != nil, meeting != nil]
+        [distance != nil, minAge != nil || maxAge != nil, gender != nil, !languages.isEmpty, shared != nil, meeting != nil]
             .filter { $0 }.count
     }
 
@@ -162,7 +184,7 @@ public struct PeopleFilters: Codable, Equatable, Sendable {
         if !profile.ready(.city, grouper: grouper) { result.distance = nil }
         if !profile.ready(.birthYear, grouper: grouper) { result.minAge = nil; result.maxAge = nil }
         if !profile.ready(.gender, grouper: grouper) { result.gender = nil }
-        if !profile.ready(.languages, grouper: grouper) { result.language = nil }
+        if !profile.ready(.languages, grouper: grouper) { result.languages = [] }
         return result
     }
 
@@ -171,7 +193,10 @@ public struct PeopleFilters: Codable, Equatable, Sendable {
         if let expected = self.meeting, expected != meeting { return false }
         if shared == .events && !sharedEvent || shared == .communities && !sharedCommunity { return false }
         if let gender, profile.gender?.kind != gender { return false }
-        if let language, profile.languages?.contains(where: { Interests.fold($0) == Interests.fold(language) }) != true { return false }
+        if !languages.isEmpty {
+            let wanted = Set(languages.map { Interests.fold($0) })
+            guard profile.languages?.contains(where: { wanted.contains(Interests.fold($0)) }) == true else { return false }
+        }
         if minAge != nil || maxAge != nil {
             guard let birthYear = profile.birthYear else { return false }
             let age = year - birthYear
