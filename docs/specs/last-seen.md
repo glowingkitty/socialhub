@@ -8,7 +8,8 @@ Owner decision, 14 Dec 2026. The purpose: judge whether to wait patiently for a 
 Under the name in a **one-to-one chat's header** and on the person's **profile**:
 
 - **Active today**: the person used the app today (on your calendar).
-- **Active this week**: since Monday of your current week.
+- **Active this week**: on one of the last 7 days (today and the 6 days before it), whatever the
+  weekday.
 - **Active over a week ago**: older than that.
 - Nothing: not met in person, either of you has it off, nothing known yet, or an older app.
 
@@ -66,8 +67,8 @@ Receiver:
   keeps, per person, the newest announced day and when it learned it (device state,
   `last_seen.people`). Their newest record saying `0` removes it.
 - It **decays locally** at display time against the receiver's own calendar (`last_seen` op with
-  the time-zone offset): the same day (or a sender ahead in time zone) is today, since this
-  week's Monday is this week, older is "over a week ago". The most specific label wins: the day
+  the time-zone offset): the same day (or a sender ahead in time zone) is today, the
+  6 days before today are this week, older is "over a week ago". The most specific label wins: the day
   also counts from moments the receiver already has, converted to its own calendar (the signed
   time of the record that first showed the day, and the person's newest message in the chat). "Today" becomes "this week" after the receiver's midnight
   without any new data.
