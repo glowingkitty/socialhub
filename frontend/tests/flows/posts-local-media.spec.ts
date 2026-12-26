@@ -4,7 +4,7 @@ import { openSettings } from '../settings';
 import { openLatestOwnPost, ownPostOnProfile } from '../latest-own-post';
 
 import { svgFile } from '../fixtures/document-attachments.mjs';
-import { postSearch, step, viewControl, viewerText } from '../post-views';
+import { postSearch, profileView, step, viewControl, viewerText } from '../post-views';
 
 async function picture(page: Page, name: string, width: number, height: number, orientation?: number) {
   const mimeType = name.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
@@ -118,7 +118,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await expect((await ownPostOnProfile(page, id)).locator('.post-attachment-tile img').first()).toHaveAttribute('src', /^blob:/);
   await page.goto('/?panel=profile:me#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
+  await profileView(profile.getByRole('group', { name: 'Profile post views' }), 'Show grid');
   const tile = profile.locator(`.post-grid-tile[data-post-id="${id}"]`);
   await expect(tile.getByText('2 photos')).toBeVisible();
   await expect(tile.locator('img')).toHaveAttribute('src', /^blob:/);
@@ -166,7 +166,7 @@ test('generated video has a duration and poster and plays from the profile grid'
   const id = await pinOn(page).getAttribute('data-post-id');
   await page.goto('/?panel=profile:me#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
-  await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
+  await profileView(profile.getByRole('group', { name: 'Profile post views' }), 'Show grid');
   const tile = profile.locator(`.post-grid-tile[data-post-id="${id}"]`);
   await expect(tile.getByText(/^0:\d\d$/)).toBeVisible();
   await tile.click();

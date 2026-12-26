@@ -70,6 +70,7 @@ import { knownCity } from "#lib/places";
 import { savedFirst } from "#lib/joined";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
+import { shownAround } from "#lib/shown-around";
 import type { EventItem, SpaceItem } from "#lib/types";
 import { avatarSrc, catalogPhotosOff, picturePlaceholder, pictureSrc } from "#lib/media";
 import { gatheringEmptyText } from "#lib/empty-states";
@@ -152,7 +153,8 @@ export default function SpacesPage({
         .filter((host): host is string => !!host && matchesSearch(query, host))
     : [];
   const narrowed = spaceNarrowingCount(state.narrowing) > 0;
-  const cityHere = knownCity(circleContext(sample ? sampleMe : demo.me).city);
+  const around = sample ? { city: circleContext(sampleMe).city, point: knownCity(circleContext(sampleMe).city) } : shownAround();
+  const cityHere = around.point;
   let items = allItems.filter(
     (item) =>
       (!narrowed || (matchesSpaceTypes(item.category, state.narrowing.types) && (!state.narrowing.open || isOpenNow(item.hours, new Date())) &&
@@ -164,15 +166,15 @@ export default function SpacesPage({
   );
 
   // The list: nearby first (by city) or A–Z (flat).
-  const here = circleContext(sample ? sampleMe : demo.me).city;
+  const here = around.city;
   const group = (list: SpaceItem[], filler: boolean): ListGroup<SpaceItem>[] =>
     sortOf("spaces") === "name"
       ? flatList(list, (a, b) => a.title.localeCompare(b.title))
-      : groupByPlace("spaces", list, (item) => (REAL_BACKEND && !filler ? { city: item.city } : { point: gatheringPoint(item) }), here);
+      : groupByPlace("spaces", list, (item) => (REAL_BACKEND && !filler ? { city: item.city } : { point: gatheringPoint(item) }), here, undefined, undefined, around.point);
   const listItems = state.locationFilter ? items.filter(item => state.locationFilter!.ids.has(item.id)) : items;
   // By distance by default, with saved spaces pinned on top of their city.
   const nearest = (list: SpaceItem[]) => sortOf("spaces") === "name" ? list
-    : savedFirst(list, knownCity(here), gatheringPoint, distanceKm);
+    : savedFirst(list, around.point, gatheringPoint, distanceKm);
   // The refined list opens with the saved spaces, whatever city they are in.
   const pinned = REFINED && sortOf("spaces") !== "name" && state.filter === "all" && !narrowed && !state.interests.length && !state.locationFilter && !query.trim()
     ? listItems.filter(item => item.saved && !item.dummy) : [];

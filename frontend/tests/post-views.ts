@@ -12,6 +12,15 @@ export const viewControl = (scope: Page | Locator, control: Control) => "goto" i
   ? scope.locator(`.app-shell > .${control}-fab, .app-shell > .view-pill > .${control}-fab`)
   : scope.locator(`.${control}-fab`);
 
+/** Another view of a profile's posts or events: refined, it is chosen in that section's filters. */
+export async function profileView(controls: Locator, name: "Show grid" | "Show list" | "Show map") {
+  const page = controls.page();
+  if (await inNewLook(page) && await controls.getByRole("button", { name, exact: true }).count() === 0) {
+    await controls.getByRole("button", { name: "Search and filter" }).click();
+    await page.getByRole("dialog", { name: "Filter posts" }).getByRole("button", { name, exact: true }).click();
+  } else await controls.getByRole("button", { name, exact: true }).click();
+}
+
 /** The section's search field, however it was opened. */
 export const postSearch = (scope: Page | Locator) => scope.getByRole("textbox", { name: "Search posts" }).or(scope.getByRole("searchbox", { name: "Search posts" }));
 

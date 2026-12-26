@@ -28,6 +28,8 @@ const FOLLOW = 1.4;
 /** Pull distance (px) that opens the map when let go. */
 export const WHERE_OPEN_PX = 136;
 const SLIDE_MS = 420;
+/** Nowhere chosen yet and no home city: central Europe from far away, without a circle. */
+const NOWHERE = { latitude: 50.5, longitude: 10.5, zoom: 5 };
 
 type Draft = { by: "current" | "home" } | { by: "device"; found: ShownLocation | null } | { by: "manual"; option: ShownPlaceOption };
 
@@ -173,12 +175,13 @@ export default function PeopleWhere({ pull, onClose }: Props) {
         else close();
       }}>
       <div className="where-screen">
-        <div className="where-map"
+        <div className="where-map" data-nowhere={!point || undefined}
           onPointerDown={(event) => { swipe.current = { id: event.pointerId, y: event.clientY }; setSearching(false); event.currentTarget.setPointerCapture(event.pointerId); }}
           onPointerMove={(event) => { if (swipe.current?.id === event.pointerId && !closing.current) slide(window.innerHeight - Math.max(0, swipe.current.y - event.clientY), false); }}
           onPointerUp={release} onPointerCancel={release}>
           {point ? <MapPreview latitude={point.latitude} longitude={point.longitude} zoom={zoom} areaMetres={shownRadius(shown)}
-            description={t("people.locationArea", { place: name })} /> : null}
+            description={t("people.locationArea", { place: name })} />
+            : <MapPreview latitude={NOWHERE.latitude} longitude={NOWHERE.longitude} zoom={NOWHERE.zoom} areaMetres={1} description={t("people.locationTitle")} />}
           {point ? <span className="where-here" aria-hidden="true"><Lucide name="map-pin" size={wide ? 24 : 20} /><span>{name}</span></span> : null}
         </div>
         <div className="where-top">
@@ -224,7 +227,7 @@ export default function PeopleWhere({ pull, onClose }: Props) {
             data-testid="people-location-device" onClick={() => void detect()} />
         </div>
         <section className="where-card" aria-labelledby={`${ids}-title`}>
-          <h2 id={`${ids}-title`}><small>{t("people.locationSeenIn")}</small> <span>{name}</span></h2>
+          <h2 id={`${ids}-title`}>{name ? <><small>{t("people.locationSeenIn")}</small> <span>{name}</span></> : <span>{t("people.locationTitle")}</span>}</h2>
           {status === "failed" ? <p className="where-note" role="alert">{t("people.locationFailed")}</p>
             : status === "detecting" ? <p className="where-note" role="status">{t("people.locationDetecting")}</p> : null}
           {home || current ? <div className="where-cities">
@@ -240,7 +243,7 @@ export default function PeopleWhere({ pull, onClose }: Props) {
             <span className="where-auto-text">{t("people.locationAuto")}<span className="sr-only">. {t("people.locationAutoHint")}</span></span>
             <input type="checkbox" role="switch" data-testid="people-location-auto" checked={ownLocation.auto} onChange={(event) => setAuto(event.target.checked)} />
           </label>
-          <MainButton icon="check" label={t("people.locationShowHere")} disabled={status === "saving" || status === "detecting"} data-testid="people-location-confirm" onClick={() => void confirm()} />
+          <MainButton icon="check" label={t("people.locationShowHere")} disabled={!name || status === "saving" || status === "detecting"} data-testid="people-location-confirm" onClick={() => void confirm()} />
         </section>
       </div>
     </dialog>,

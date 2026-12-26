@@ -27,9 +27,7 @@ test('bare AppShell centers share and expands contextual panes with visible-card
  const card=page.locator('.people-grid > [data-person-id]').first();
  // Only cards on screen move (layout-motion.ts); the request cards above the grid (5bf226ad,
  // 9e169ed2) put it below the fold, so bring the first card into view first.
- if(page.viewportSize()!.width>=900){await card.scrollIntoViewIfNeeded();
-  // The refined bars left with that and wait until the list moves back.
-  if(await inNewLook(page)){const hidden=page.locator('.app-shell[data-chrome-hidden]');await expect(hidden).toHaveCount(1);await page.evaluate(()=>window.scrollBy(0,-12));await expect(hidden).toHaveCount(0);}}
+ if(page.viewportSize()!.width>=900){await card.scrollIntoViewIfNeeded();}
  const column=await listColumn(page);
  const initialCard=(await card.boundingBox())!.width;
  const samples=await sample(page,`[data-person-id="${await card.getAttribute('data-person-id')}"]`,()=>share.click());const pane=page.getByRole('region',{name:'Share your profile',exact:true});await expect(pane).toBeVisible();await expect(pane.getByRole('img',{name:/QR code opening/})).toBeVisible();

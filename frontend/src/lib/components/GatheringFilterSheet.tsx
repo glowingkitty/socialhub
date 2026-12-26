@@ -10,6 +10,7 @@ import ChoicePills, { type Choice } from "./ChoicePills";
 import FilterPanel from "./FilterPanel";
 import { FilterList, FilterListRow, FilterOptions, FilterRow, FilterSlider } from "./FilterParts";
 import { SheetToggle } from "./FormSheet";
+import { SectionViews } from "./SectionFilter";
 import InterestFilter, { InterestOptions } from "./InterestFilter";
 import type { ComponentProps } from "react";
 
@@ -25,7 +26,7 @@ interface Common {
   mine: Set<string>;
   onInterests: (interests: string[]) => void;
 }
-interface EventProps extends Common { value: EventNarrowing; onChange: (value: EventNarrowing) => void; local?: ComponentProps<typeof FilterPanel>["local"] }
+interface EventProps extends Common { value: EventNarrowing; onChange: (value: EventNarrowing) => void; local?: ComponentProps<typeof FilterPanel>["local"]; /** Opens the events' map, on an opened person. */ onMap?: () => void }
 interface SpaceProps extends Common { value: SpaceNarrowing; onChange: (value: SpaceNarrowing) => void }
 
 function DistanceRow({ distance, onChange }: { distance: number; onChange: (distance: number) => void }) {
@@ -50,7 +51,7 @@ function usePages(section: "events" | "spaces", { options, interests, mine, onIn
   };
 }
 
-export function EventFilterSheet({ value, onChange, local, ...common }: EventProps) {
+export function EventFilterSheet({ value, onChange, local, onMap, ...common }: EventProps) {
   const { filter, onFilter, interests, onInterests, count } = common;
   const pages = usePages("events", common);
   const active = eventNarrowingCount(value) + Number(filter !== "all") + interests.length;
@@ -60,6 +61,7 @@ export function EventFilterSheet({ value, onChange, local, ...common }: EventPro
   ];
   return <FilterPanel section="events" count={count} local={local} active={active > 0} activeCount={active} ownSort={!local} showLabel={t("events.showEvents", { count })} {...pages.panel}
     onReset={() => { onFilter("all"); onInterests([]); onChange(noEventNarrowing); }}>
+    {local && onMap ? <SectionViews filterId={local.id} onMap={onMap} /> : null}
     <FilterRow icon="calendar-days" title={t("events.when")}>
       {/* Pressing the chosen one again shows every day. */}
       <ChoicePills label={t("events.when")} choices={whens} selected={value.when ? [value.when] : []} onChange={(chosen) => onChange({ ...value, when: (chosen.find((id) => id !== value.when) ?? "") as EventWhen })} />

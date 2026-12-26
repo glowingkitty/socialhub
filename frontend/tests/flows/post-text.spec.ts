@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { revealPost } from '../helpers';
+import { inNewLook } from '../refined';
+import { profileView } from '../post-views';
 
 /**
  * Post text is always shown in full (owner, 24 Dec 2026): a long text with links and hashtags above a
@@ -67,7 +69,8 @@ test('the same text shows in full on the profile', async ({ page }) => {
   const profile = page.locator('.profile-page');
   await profile.getByRole('tab', { name: 'Posts' }).click();
   const list = profile.getByRole('button', { name: 'Show list' });
-  if (await list.count()) await list.click();
+  if (await inNewLook(page)) await profileView(profile.getByRole('group', { name: 'Profile post views' }), 'Show list');
+  else if (await list.count()) await list.click();
   const card = profile.locator(`[data-post-id="${ID}"] .post-card`);
   await card.scrollIntoViewIfNeeded();
   used();

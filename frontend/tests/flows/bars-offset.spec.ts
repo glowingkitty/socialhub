@@ -64,10 +64,13 @@ for (const [name, url] of SCREENS) {
     for (const control of shown) expect(control.bottom, `${control.name} clears the tab bar`).toBeLessThanOrEqual(bar - 4);
     await hideBars(page);
     const hidden = await settledControls(page);
-    expect(hidden.length, 'a floating control stays reachable').toBeGreaterThan(0);
     const height = page.viewportSize()!.height;
+    // Only one's own profile has a floating button (add) on an opened refined page.
+    const none = await isRefined(page) && url.includes('panel=') && !url.includes('profile:me');
+    if (none) expect(hidden).toEqual([]);
+    else expect(hidden.length, 'a floating control stays reachable').toBeGreaterThan(0);
     const lowest = Math.max(...hidden.map((control) => control.bottom));
-    expect(Math.abs(lowest - (height - await edge(page))), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
+    if (!none) expect(Math.abs(lowest - (height - await edge(page))), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
     for (const control of hidden) expect(control.bottom, `${control.name} stays on screen`).toBeLessThanOrEqual(height);
     if (url.includes('panel=')) {
       const back = page.locator('#context-pane').getByRole('button', { name: /^Back to /i }).first();
@@ -75,8 +78,6 @@ for (const [name, url] of SCREENS) {
     }
     await expect.poll(scrolled(page)).toBeGreaterThan(1);
     await page.evaluate(() => document.dispatchEvent(new TouchEvent("touchend", { touches: [] })));
-    // In the refined lists the bars wait until the list moves back (R2Scroll); an opened page brings them back at rest.
-    if (await isRefined(page) && !url.includes('panel=')) await page.evaluate(() => window.scrollBy(0, -60));
     await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
     const again = await settledControls(page);
     const barAgain = await navTop(page);
@@ -89,6 +90,7 @@ test('the floating buttons move with the same timing as the tab bar', async ({ p
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/#posts');
   await expect(viewButton(page, 'filter')).toBeVisible();
+  const refined = await isRefined(page);
   const timing = await page.evaluate(() => {
     const of = (selector: string) => {
       const style = getComputedStyle(document.querySelector(selector)!);
@@ -100,7 +102,17 @@ test('the floating buttons move with the same timing as the tab bar', async ({ p
   });
   expect(timing.bar).not.toBeNull();
   expect(timing.add).toEqual(timing.bar);
-  expect(timing.filter).toEqual(timing.bar);
+  if (!refined) { expect(timing.filter).toEqual(timing.bar); return; }
+  // The refined buttons are one pill that slides to the edge and narrows there, in one movement of its own.
+  await page.evaluate(() => {
+    const pill = document.querySelector<HTMLElement>('.app-shell > .view-pill')!;
+    pill.addEventListener('transitionend', (event) => {
+      if (event.target === pill) pill.dataset.moved = `${pill.dataset.moved ?? ''} ${event.propertyName.replace('inset-inline-start', 'left')}:${event.elapsedTime.toFixed(2)}`;
+    });
+  });
+  await hideBars(page);
+  const moved = () => page.locator('.app-shell > .view-pill').evaluate((pill) => (pill as HTMLElement).dataset.moved ?? '');
+  for (const property of ['bottom', 'width', 'left']) await expect.poll(moved).toContain(`${property}:0.38`);
 });
 
 test('reduced motion: no slide, the buttons still end up at the edge', async ({ page }) => {

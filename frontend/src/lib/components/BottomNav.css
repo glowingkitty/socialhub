@@ -34,7 +34,10 @@ a[data-component="BottomNav"] span[data-component="BottomNav"] {
   font-weight: var(--weight-semibold);
   line-height: 1.1;
 }
-a[data-component="BottomNav"]:hover,
+/* Only with a real pointer: a phone keeps the hover on the tab under the last tap. */
+@media (hover: hover) {
+  a[data-component="BottomNav"]:hover { background: var(--accent-soft); color: var(--accent); }
+}
 a[aria-current="page"][data-component="BottomNav"] {
   background: var(--accent-soft);
   color: var(--accent);
@@ -47,8 +50,9 @@ a[aria-current="page"][data-component="BottomNav"] {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
-[data-design="refined"] .bottom-nav[data-component="BottomNav"] { width: min(420px, 100%); padding: 4px; border: 0; border-radius: 32px; box-shadow: var(--nav-shadow); backdrop-filter: none; }
+/* Five labels side by side: with large text they grow as far as their fifth of the bar allows. */
+[data-design="refined"] .bottom-nav[data-component="BottomNav"] { container-type: inline-size; width: min(420px, 100%); padding: 4px; border: 0; border-radius: 32px; box-shadow: var(--nav-shadow); backdrop-filter: none; }
 [data-design="refined"] a[data-component="BottomNav"] { gap: 4px; border-radius: 28px; }
-[data-design="refined"] a[data-component="BottomNav"] span[data-component="BottomNav"] { font-weight: var(--weight-medium); line-height: 1.4; }
+[data-design="refined"] a[data-component="BottomNav"] span[data-component="BottomNav"] { font-size: min(var(--font-nav-label), max(12px, 4.2cqw)); font-weight: var(--weight-medium); line-height: 1.4; white-space: nowrap; }
 [data-design="refined"] a[aria-current="page"][data-component="BottomNav"] { box-shadow: none; }
 [data-design="refined"] a[aria-current="page"][data-component="BottomNav"] span[data-component="BottomNav"] { font-weight: var(--weight-semibold); }

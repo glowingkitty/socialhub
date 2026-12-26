@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import { metPlace, nearTiles, placeSheet } from '../met-place';
+import { inNewLook } from '../refined';
 import { HERE, geoCalls, mockPlaces, trackGeolocation } from '../contact-helpers';
 
 // The add-contact form: opens at the top, the bottom sheet's text sits in its visible
@@ -47,8 +49,10 @@ test('"Where did you meet?" starts as a compact button and asks for nothing yet'
   const form = await openForm(page);
   const add = form.getByRole('button', { name: /Add where you met/ });
   await expect(add).toBeVisible();
-  await expect(add).toContainText('Recommended');
-  await expect(add.locator('.place-pin svg')).toBeVisible();
+  if (!await inNewLook(page)) {
+    await expect(add).toContainText('Recommended');
+    await expect(add.locator('.place-pin svg')).toBeVisible();
+  }
   await page.waitForTimeout(500);
   expect(await geoCalls(page)).toBe(0);
   // Never a drawn placeholder map, anywhere in the flow.
@@ -68,6 +72,16 @@ test.describe('location granted', () => {
     const before = await geoCalls(page);
     await form.getByRole('button', { name: /Add where you met/ }).click();
     expect(await geoCalls(page)).toBe(before + 1);
+    if (await inNewLook(page)) {
+      // The refined sheet: the same order as tiles, the nearest chosen; saved only with the button.
+      await expect(nearTiles(page).first()).toHaveAccessibleName(/Crafting Night|xHain Hack & Makespace/);
+      await expect(nearTiles(page).first()).toHaveAttribute('aria-pressed', 'true');
+      await expect(nearTiles(page)).toHaveCount(3);
+      await expect(form.locator('.met-card')).toHaveCount(0);
+      await placeSheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(form.locator('.met-card')).toContainText(/Crafting Night|xHain Hack & Makespace/);
+      return;
+    }
     // SocialHub's own event or space right here comes first and is preselected; the map's places follow below.
     const social = form.getByTestId('place-picker-socialhub');
     await expect(social.getByRole('heading', { name: 'On SocialHub' })).toBeVisible();
@@ -105,11 +119,20 @@ test.describe('location denied', () => {
     await form.getByRole('textbox', { name: 'Home address' }).fill('lis');
     await form.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: 'Lisbon, Portugal' }).click();
     await form.getByRole('button', { name: /Add where you met/ }).click();
+    const refined = await inNewLook(page);
     const search = form.getByRole('textbox', { name: 'Where did you meet?' });
+    if (refined) {
+      // No dead end: the search and the map are there, and nothing is chosen.
+      await expect(placeSheet(page).getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+      await expect(placeSheet(page).getByRole('button', { name: 'Search a place or event' })).toBeVisible();
+      await placeSheet(page).locator('.met-sheet-map').click();
+    } else {
     await expect(search).toBeFocused();
     await expect(search).toHaveAttribute('placeholder', 'Search for the place you met');
+    }
     await expect(form.getByText(/Location is off/)).toHaveCount(0);
-    const canvas = form.locator('.place-picker .place-map-canvas');
+    const surface = refined ? page.getByRole('dialog', { name: 'Add a place' }) : form;
+    const canvas = surface.locator('.place-map-canvas');
     await expect(canvas).toBeVisible();
     const centre = await canvas.evaluate((element) => {
       const map = (element as HTMLElement & { __placeMap: { getCenter: () => { lat: number; lng: number } } }).__placeMap;
@@ -118,11 +141,15 @@ test.describe('location denied', () => {
     });
     expect(centre.lat).toBeCloseTo(38.72, 1);
     expect(centre.lng).toBeCloseTo(-9.14, 1);
-    await expect(form.locator('.leaflet-marker-icon.place-pin')).toHaveCount(0);
+    await expect(surface.locator('.leaflet-marker-icon.place-pin')).toHaveCount(0);
     // A tap sets the pin there.
     const box = (await canvas.boundingBox())!;
     await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.5);
-    await expect(form.locator('.leaflet-marker-icon.place-pin')).toBeVisible();
-    await expect(form.locator('.place-picker-chosen')).toContainText('Pinned place');
+    await expect(surface.locator('.leaflet-marker-icon.place-pin')).toBeVisible();
+    if (refined) {
+      await surface.getByRole('button', { name: /this (point|place|spot)/i }).click();
+      await placeSheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(await metPlace(page, form)).toBeVisible();
+    } else await expect(form.locator('.place-picker-chosen')).toContainText('Pinned place');
   });
 });
