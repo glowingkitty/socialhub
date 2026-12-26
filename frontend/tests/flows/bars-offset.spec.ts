@@ -64,10 +64,13 @@ for (const [name, url] of SCREENS) {
     for (const control of shown) expect(control.bottom, `${control.name} clears the tab bar`).toBeLessThanOrEqual(bar - 4);
     await hideBars(page);
     const hidden = await settledControls(page);
-    expect(hidden.length, 'a floating control stays reachable').toBeGreaterThan(0);
     const height = page.viewportSize()!.height;
+    // Only one's own profile has a floating button (add) on an opened refined page.
+    const none = await isRefined(page) && url.includes('panel=') && !url.includes('profile:me');
+    if (none) expect(hidden).toEqual([]);
+    else expect(hidden.length, 'a floating control stays reachable').toBeGreaterThan(0);
     const lowest = Math.max(...hidden.map((control) => control.bottom));
-    expect(Math.abs(lowest - (height - await edge(page))), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
+    if (!none) expect(Math.abs(lowest - (height - await edge(page))), 'the lowest control sits at the bottom edge').toBeLessThanOrEqual(2);
     for (const control of hidden) expect(control.bottom, `${control.name} stays on screen`).toBeLessThanOrEqual(height);
     if (url.includes('panel=')) {
       const back = page.locator('#context-pane').getByRole('button', { name: /^Back to /i }).first();

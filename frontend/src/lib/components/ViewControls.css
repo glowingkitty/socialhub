@@ -48,11 +48,6 @@
     transition-delay: 0s, 120ms;
   }
 }
-/* A profile's own row, beside its posts. */
-.profile-view-controls .view-pill { --pill-edge: var(--profile-controls-left); bottom: var(--filter-control-bottom); }
-@media (min-width: 900px) {
-  .context-pane .profile-view-controls .view-pill[data-collapsed] { inset-inline-start: var(--list-column); width: 44px; }
-}
 /* A list beside an open item: the bar fills the list column, the view buttons sit above it. */
 @media (min-width: 900px) {
   .app-shell.context-open > .view-pill { --pill-edge: calc(16px + env(safe-area-inset-left)); bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 16px); }
@@ -127,11 +122,6 @@
 }
 @media (min-width: 700px) {
   .view-pill { --pill-edge: max(24px, env(safe-area-inset-left)); bottom: calc(var(--bottom-nav-bottom) + 8px); }
-}
-/* A profile's own row, beside its posts. */
-.profile-view-controls .view-pill { --pill-edge: var(--profile-controls-left); bottom: var(--filter-control-bottom); }
-@media (min-width: 900px) {
-  .context-pane .profile-view-controls .view-pill[data-collapsed] { inset-inline-start: var(--list-column); width: 44px; }
 }
 /* A list beside an open item: the bar fills the list column, the view buttons sit above it. */
 @media (min-width: 900px) {

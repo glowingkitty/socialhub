@@ -66,6 +66,8 @@ export default function ViewControls({
     }, restoreSection ?? (() => setCollapsedFor("")));
   }, [collapseSection, restoreSection, filterId, hideChrome, tracking]);
 
+  // An opened page has no handle to bring its bars back: they come by themselves once it stands still.
+  if (REFINED && restoreOnly) return null;
   const controls = <>
       {!restoreOnly && <>
       {REFINED && onSearch ? (

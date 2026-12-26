@@ -1,0 +1,4 @@
+.section-filter { display: flex; justify-content: flex-end; gap: 8px; margin: 0 0 12px; }
+.section-filter .round-button[data-component="RoundButton"][data-active] { background: var(--accent-soft); color: var(--accent); }
+.section-views { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 10px; }
+.section-views > .button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; }

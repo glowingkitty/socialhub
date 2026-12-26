@@ -51,6 +51,7 @@ import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import ViewControls from "#lib/components/ViewControls";
+import SectionFilter, { FILTER_FROM } from "#lib/components/SectionFilter";
 import { DEMO_TODAY, distanceKm, eventDate, flatList, groupByPlace, groupByUpcoming, type ListGroup } from "#lib/list-groups";
 import { knownCity } from "#lib/places";
 import { gatheringPoint } from "#lib/gathering-geo";
@@ -584,7 +585,9 @@ export default function EventsPage({
           </>
         ) : (
           <>
-            {profileView && allItems.length > 0 ? (
+            {REFINED && profileView ? allItems.length >= FILTER_FROM || mapExpanded ?
+              <SectionFilter filterId={filterId} query={query} label={t("events.profileViews")} map={{ on: mapExpanded, close: () => expandMap(false) }} /> : null
+            : profileView && allItems.length > 0 ? (
               <div className="profile-view-controls" role="group" aria-label={t("events.profileViews")}>
                 <ViewControls filterId={filterId} search={query} mapOn={mapExpanded}
                   onMap={() => expandMap(!mapExpanded)} />

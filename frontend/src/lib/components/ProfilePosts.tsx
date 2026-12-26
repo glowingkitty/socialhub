@@ -20,6 +20,9 @@ import AiMediaToggle from "./AiMediaToggle";
 import { aiFilter, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
 import { isBlocked } from "#lib/blocks";
 import ViewControls from "./ViewControls";
+import SectionFilter, { FILTER_FROM, SectionViews } from "./SectionFilter";
+import { hasPostMedia } from "./PostGrid";
+import { REFINED } from "#lib/refined";
 import PostComposer, { focusPostComposer } from "./PostComposer";
 import { clearOwnPostTarget, type ownPostTarget } from "#lib/own-post-route";
 import { backend } from "#lib/backend";
@@ -43,7 +46,9 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
   const id = useId();
   const view = profileViewsOf(personId).posts;
   const { sort, audience } = view;
-  const grid = !target && view.grid;
+  // Too few posts for a filter button, and so for its other views: then nothing may be missing from the one shown.
+  const few = REFINED && posts.length < FILTER_FROM;
+  const grid = !target && view.grid && !(few && !posts.every(hasPostMedia));
   const map = !target && view.map;
   const query = target ? "" : view.query;
   const composer = useRef<HTMLDivElement>(null);
@@ -98,8 +103,9 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
             aria-label={t("posts.a11yCreatePost")} onClick={() => { view.map = false; focusPostComposer(composer.current); }}><AddGlyph /></button>
         </>
       ) : null}
-      {posts.length > 0 && <>
-      <div className="profile-view-controls" role="group" aria-label={t("posts.a11yProfileViews")}>
+      {REFINED && (map || !few) ? <SectionFilter filterId={id} query={query} label={t("posts.a11yProfileViews")} map={{ on: map, close: () => { view.map = false; } }} /> : null}
+      {posts.length > 0 && !(few && !map) && <>
+      {REFINED ? null : <div className="profile-view-controls" role="group" aria-label={t("posts.a11yProfileViews")}>
         <ViewControls
           filterId={id}
           search={query}
@@ -108,7 +114,7 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
           onMap={() => { if (target) clearOwnPostTarget(); view.map = !map; }}
           onGrid={() => { if (target) clearOwnPostTarget(); view.grid = !grid; view.map = false; }}
         />
-      </div>
+      </div>}
       <FilterPanel
         section="posts"
         count={filtered.length}
@@ -119,6 +125,8 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         active={audience !== "all" || aiFilter.hide}
         onReset={() => { view.audience = "all"; setHideAiMedia(false); }}
       >
+        {REFINED ? <SectionViews filterId={id} grid={grid} onGrid={() => { if (target) clearOwnPostTarget(); view.grid = !grid; view.map = false; }}
+          onMap={() => { if (target) clearOwnPostTarget(); view.map = true; }} /> : null}
         <label>
           {t("posts.visibilityLabel")}
           <select value={audience} onChange={(event) => { view.audience = event.target.value as PostAudienceFilter; }}>
