@@ -235,6 +235,28 @@ test('a question that fails removes nobody; removed while the app was closed sho
   }
 });
 
+const WRITTEN = 'I can write here';
+/**
+ * The viewer's browser is in the chat, proven by a message it sends. A command line device made the
+ * chat, and only another open device can add this browser; once the connection has ended nobody may,
+ * and the share window leaves out a chat this browser can't send in. The friend's page looks for
+ * missing devices when it opens.
+ */
+async function canWrite(viewer: Page, friend: Page, name: RegExp) {
+  await expect(async () => {
+    await friend.goto('about:blank');
+    await friend.goto('/#people');
+    await opened(friend);
+    await viewer.goto('about:blank');
+    await viewer.goto('/#chats');
+    await opened(viewer);
+    await viewer.locator('.chat-item').filter({ hasText: name }).first().click({ timeout: 20_000 });
+    await viewer.getByRole('textbox', { name: 'Message', exact: true }).fill(WRITTEN, { timeout: 10_000 });
+    await viewer.getByRole('button', { name: 'Send', exact: true }).click({ timeout: 5_000 });
+    await expect(viewer.getByRole('log', { name: 'Messages' }).getByText(/^(Sent|Delivered)$/).first()).toBeVisible({ timeout: 15_000 });
+  }).toPass({ timeout: 180_000 });
+}
+
 test('removed while the app was closed: no list drawn before the first answer shows the private photo @phone', async ({ page, browser }) => {
   test.setTimeout(480_000);
   const { friend, context, privateIn, words, me, other } = await twoWhoMet(page, browser, true);
@@ -242,6 +264,7 @@ test('removed while the app was closed: no list drawn before the first answer sh
   const held = new Promise<void>((resolve) => { answer = resolve; });
   try {
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 }).toBe(true);
+    await canWrite(page, friend, new RegExp(`${words['private name']}|${other.username}`));
     await page.goto('about:blank');
     await friendRemoves(friend, me.username);
     await page.route((url) => url.href.startsWith(`${API_URL}/connections`), async (route) => { await held; await route.continue().catch(() => {}); });
@@ -257,7 +280,7 @@ test('removed while the app was closed: no list drawn before the first answer sh
     const search = page.getByRole('searchbox', { name: 'Search chats', exact: true }).first();
     await expect(async () => {
       if (!(await search.isVisible())) await page.getByRole('button', { name: 'Search and filter', exact: true }).first().press('Control+f', { timeout: 2_000 });
-      await search.fill('Hello from before', { timeout: 2_000 });
+      await search.fill(WRITTEN, { timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
     await expect(row).toBeVisible();
     await pictures('search');
