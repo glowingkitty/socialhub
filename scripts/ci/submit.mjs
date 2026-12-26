@@ -13,6 +13,7 @@ import { runPart } from './flaky.mjs';
 import { failingTests, verdict } from './web-red.mjs';
 import { fixesIn } from './web-release.mjs';
 import { realGroups } from './release-tests.mjs';
+import { realRun as realRunOf, runsIn, verdict as redVerdict, webPassed } from './finished-parts.mjs';
 import { rerun } from './ui-rerun.mjs';
 import { baseAnswers, baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
 import { budget } from './apple-select.mjs';
@@ -22,10 +23,15 @@ const checkOnly = args.includes('--check-only');
 const bootstrap = args.includes('--bootstrap');
 const testflightFlag = args.includes('--testflight');
 const nativeRun = args.find((arg) => arg.startsWith('--native-run='))?.split('=')[1];
+// A finished round of this very commit whose only open question is a red real-server test: its log, and the logs of that test's
+// repeats here and on the live version (finished-parts.mjs).
+const option = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+const [finishedLog, repeatsHere, repeatsLive] = [option('finished'), option('repeats-here'), option('repeats-live')];
+if ([finishedLog, repeatsHere, repeatsLive].some(Boolean) && ![finishedLog, repeatsHere, repeatsLive].every(Boolean)) throw new Error('--finished, --repeats-here and --repeats-live go together');
 const workflowTagOption = /^--workflow-tag=(ci-candidate\/[0-9a-f]{40}-[a-z0-9-]+)$/;
 const workflowTag = args.map((arg) => arg.match(workflowTagOption)).find(Boolean)?.[1];
 if (workflowTag && !bootstrap) throw new Error('A retained workflow tag is only used during cutover');
-if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !workflowTagOption.test(arg))) {
+if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !/^--(finished|repeats-here|repeats-live|live)=./.test(arg) && !workflowTagOption.test(arg))) {
   throw new Error('Usage: scripts/ci-submit.sh [--check-only] [--testflight] [REV]');
 }
 const revision = sha(args.find((arg) => !arg.startsWith('--')) ?? 'HEAD');
@@ -72,6 +78,7 @@ writeFileSync(current, token, { mode: 0o600 });
 const changes = git('diff', '--name-only', base, revision).split('\n');
 const testflight = testflightFlag || changes.some((file) => /^apple\//.test(file)
   && !/Tests?\/|\.md$|^apple\/scripts\//.test(file));
+const previous = existsSync(recordPath) ? JSON.parse(readFileSync(recordPath, 'utf8')) : null;
 const record = { revision, base, chat, token, started, testflight, state: 'pending' };
 const completion = join(home, 'projects/openmates-dev-mcp/chat_completion.py');
 const waitKey = chat ? `socialhub-release-${chat}-tier-1-${revision}` : null;
@@ -343,7 +350,8 @@ try {
   // (24 Dec: every web landing threw away finished Mac runs of the candidates behind it).
   const earlierCandidates = () => readdirSync(join(state, 'candidates')).filter((name) => /^[0-9a-f]{40}\.json$/.test(name))
       .map((name) => { try { return JSON.parse(readFileSync(join(state, 'candidates', name), 'utf8')); } catch { return null; } })
-      .filter((item) => item?.apple_attempts?.length && item.apple_selection && item.revision !== revision
+      .filter((item) => item && item.revision !== revision).concat(previous?.base === base ? previous : [])
+      .filter((item) => item.apple_attempts?.length && item.apple_selection
         && Date.now() - item.started < 20 * 3600_000).sort((a, b) => b.started - a.started);
   const sameInputs = (item, changed, anyTests = false) => {
     const tests = (selection) => (anyTests ? [] : Object.entries(selection).map(([platform, entry]) => [platform, entry.tests]).sort());
@@ -574,7 +582,26 @@ try {
     }
     return code;
   };
-  const web = Promise.all(chunks.map((chunk, n) => part(`Tier 1 web ${n + 1}/${shards}`, () => webRun(revision, chunk))))
+  const finished = finishedLog && (() => {
+    const log1 = readFileSync(finishedLog, 'utf8');
+    if (!webPassed(log1, { revision, specs: webSpecs.length, shards })) throw new Error(`${finishedLog}: not every web part of ${revision.slice(0, 12)} passed there`);
+    const first = realRunOf(log1, revision, finishedLog);
+    const missing = selected('real').filter((spec) => !first.found.some(({ file }) => file === spec));
+    if (missing.length) throw new Error(`${finishedLog}: these real-server tests did not run there: ${missing.join(', ')}`);
+    // The live version the repeats ran on: main, or an earlier one that main contains when a web fix went live meanwhile.
+    const liveCommit = option('live') ? sha(option('live')) : main;
+    if (!ancestor(liveCommit, main) || first.red.some((title) => git('diff', '--name-only', liveCommit, main, '--', `frontend/${title.split(' › ')[0]}`))) {
+      throw new Error(`${liveCommit.slice(0, 12)} is not the live version, or the red test changed on main since`);
+    }
+    const [here, live] = [[first, ...runsIn(repeatsHere, revision)], runsIn(repeatsLive, liveCommit)];
+    const explained = JSON.parse(readFileSync(new URL('../../tests/web-release-explained.json', import.meta.url), 'utf8')).tests;
+    const judged = first.red.map((title) => ({ title, ...redVerdict({ title, here, live, entry: explained.find(({ id }) => id.replace(/ \[[\w-]+\]$/, '') === title) }) }));
+    for (const { title, blocks, why } of judged) log(`Tier 1 real backend: ${blocks ? 'BLOCKS' : 'does not block'}: ${title}: ${why}`);
+    log(`Tier 1: web and real-server results of the finished round are kept (${finishedLog}); live was ${liveCommit.slice(0, 12)}`);
+    record.finished_round = { log: finishedLog, here: repeatsHere, live: repeatsLive, live_commit: liveCommit, judged };
+    return judged.some(({ blocks }) => blocks) ? 1 : 0;
+  })();
+  const web = finishedLog ? Promise.resolve(0) : Promise.all(chunks.map((chunk, n) => part(`Tier 1 web ${n + 1}/${shards}`, () => webRun(revision, chunk))))
     .then((runs) => judge('web', 'web_red_on_dev', runs, webSpecs, (specs) => webRun(base, specs)));
   const real = selected('real');
   record.real_specs = real; // a release of this exact revision does not repeat what is green here
@@ -583,12 +610,12 @@ try {
   // database (25 Dec: 63 files one after another took 40 minutes). A lost machine still blocks.
   const realParts = realGroups(real, JSON.parse(readFileSync('tests/release-selection.json', 'utf8')));
   if (realParts.length > 1) log(`Tier 1 real backend runs ${real.length} specs in ${realParts.length} parallel sandboxes`);
-  const backend = !real.length ? Promise.resolve(0) : Promise.all(realParts.map((group, n) => part(`Tier 1 real backend ${n + 1}/${realParts.length}`, () => realRun(revision, group))))
+  const backend = finishedLog ? Promise.resolve(finished) : !real.length ? Promise.resolve(0) : Promise.all(realParts.map((group, n) => part(`Tier 1 real backend ${n + 1}/${realParts.length}`, () => realRun(revision, group))))
     .then((runs) => judge('real backend', 'real_red_on_dev', runs, real, (specs) => realRun(base, specs)));
   const existsAt = (commit, spec) => {
     try { git('cat-file', '-e', `${commit}:frontend/${spec.replace(/^frontend\//, '')}`); return true; } catch { return false; }
   };
-  const early = !prefix ? Promise.resolve() : (async () => {
+  const early = !prefix || finishedLog ? Promise.resolve() : (async () => {
     log(`Tier 1: the server and web part ${prefix.slice(0, 12)} is tested on its own and lands without the Mac`);
     const real = selected('real', prefix);
     const codes = await Promise.all([

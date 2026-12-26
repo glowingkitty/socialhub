@@ -12,6 +12,20 @@
    "fix": "d6fbad359",
    "owner": "5d11144d",
    "due": "2026-12-29"
+  },
+  {
+   "id": "tests/real/connection-removed.spec.ts › removed while the app was closed: no list drawn before the first answer shows the private photo @phone [phone]",
+   "error": [
+    "expect(locator).toBeVisible() failed",
+    "getByRole('dialog', { name: 'Share to SocialHub' })",
+    ", Chat$/",
+    "element(s) not found",
+    "names.source}), Chat$`) })).toBeVisible({ timeout: 60_000 });"
+   ],
+   "cause": "the test ends the connection before anyone has added this browser to the chat; nobody can add it afterwards, and the share window rightly leaves the chat out",
+   "fix": "fcb20710f",
+   "owner": "5d11144d",
+   "due": "2026-12-29"
   }
  ]
 }
