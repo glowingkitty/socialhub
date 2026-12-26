@@ -347,6 +347,18 @@ public enum PublicDirectory {
         var savedAt: Date
         var state: PublicDirectoryState
     }
+    /// Every saved list: it belongs to the identity on this device (`DeviceWipe`).
+    static let cacheFiles = [accountCacheFile, visitorCacheFile, legacyCacheFile]
+    public static func clearCache(in caches: URL) {
+        for name in cacheFiles { try? FileManager.default.removeItem(at: caches.appendingPathComponent(name)) }
+    }
+
+    /// Whose list for which city a request is for. With the account, so an answer still under way
+    /// when this device is wiped is never shown to, or saved for, the next one.
+    public static func requestKey(viewer: String, account: String?, near: String?) -> String {
+        "\(viewer):\(account ?? ""):\(near ?? "")" // i18n-ignore: cache key
+    }
+
     static let cacheVersion = 1
     /// Older caches are not shown (web: 24 hours).
     public static let cacheMaxAge: TimeInterval = 24 * 3600

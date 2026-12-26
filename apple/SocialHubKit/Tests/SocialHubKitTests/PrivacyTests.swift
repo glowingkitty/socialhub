@@ -106,6 +106,48 @@ final class DeviceWipeTests: XCTestCase {
         XCTAssertTrue(PrivatePrefs.for(defaults).keys().isEmpty)
         XCTAssertEqual(defaults.string(forKey: "unrelated"), "keep")
     }
+
+    func testWipeRemovesTheSavedPeopleListsAndTheRememberedCity() throws {
+        let caches = FileManager.default.temporaryDirectory.appendingPathComponent("caches-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: caches) }
+        let lists = ["public-directory.json", "public-directory-account.json", "public-directory-visitor.json"]
+        for name in lists + ["other.json"] { try Data("x".utf8).write(to: caches.appendingPathComponent(name)) }
+        let defaults = UserDefaults(suiteName: "wipe-\(UUID().uuidString)")!
+        DirectoryMemory.remember(account: "me1", near: "48.1,11.6", defaults: defaults)
+        DeviceWipe.wipe(applicationSupport: caches.appendingPathComponent("none"), caches: caches, defaults: defaults)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: caches.path), ["other.json"])
+        XCTAssertNil(DirectoryMemory.recall(defaults: defaults))
+        XCTAssertNotEqual(PublicDirectory.requestKey(viewer: "account", account: "me1", near: "48.1,11.6"),
+                          PublicDirectory.requestKey(viewer: "account", account: "me2", near: "48.1,11.6"),
+                          "an answer for the previous account never counts for the next one")
+    }
+
+    /// The app target has no unit tests: every way out must go through `wipeDevice()`, and that must
+    /// forget the People list.
+    func testEveryWayOutWipesThePeopleList() throws {
+        var apple = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { apple.deleteLastPathComponent() }
+        func body(_ start: String, in file: String) throws -> String {
+            let text = try String(contentsOf: apple.appendingPathComponent("SocialHub/Sources/" + file), encoding: .utf8)
+            let from = try XCTUnwrap(text.range(of: start), "\(file): \(start)")
+            let rest = text[from.lowerBound...]
+            return String(rest[..<(try XCTUnwrap(rest.range(of: "\n    }\n"))).lowerBound])
+        }
+        let privacy = "Features/Privacy/AppModel+Privacy.swift"
+        let wipe = try body("func wipeDevice()", in: privacy)
+        XCTAssertTrue(wipe.contains("resetDirectory()"))
+        XCTAssertEqual(wipe.components(separatedBy: "DeviceWipe.wipe(").count, wipe.components(separatedBy: "caches: caches").count)
+        for (start, file) in [("func deleteAccount(_ reauth", privacy), ("func deleteAccount(passkey", privacy),
+                              ("func wipeDeletedElsewhere()", privacy), ("func wipeSignedOutElsewhere()", privacy),
+                              ("func signOutLive()", "App/AppModel.swift"), ("private func logOut()", "Features/Security/AppLock.swift")] {
+            XCTAssertTrue(try body(start, in: file).contains("wipeDevice()"), start)
+        }
+        XCTAssertTrue(try body("private func logOut()", in: "Features/Security/AppLock.swift").contains("signOutLive()"))
+        let app = try String(contentsOf: apple.appendingPathComponent("SocialHub/Sources/App/AppModel.swift"), encoding: .utf8)
+        XCTAssertTrue(app.contains("onAccountDeleted = { [weak self] in Task { await self?.wipeDeletedElsewhere() } }"))
+        XCTAssertTrue(app.contains("onDeviceSignedOut = { [weak self] in Task { await self?.wipeSignedOutElsewhere() } }"))
+    }
 }
 
 @MainActor

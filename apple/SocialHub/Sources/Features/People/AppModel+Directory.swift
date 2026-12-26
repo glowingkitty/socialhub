@@ -89,15 +89,18 @@ extension AppModel {
             rememberDirectoryCity()
             if ownPublicProfile == nil, let live = guest.live {
                 // In the background: the list starts from the remembered city meanwhile.
+                let account = live.status?.accountId
                 Task { @MainActor in
-                    guard self.ownPublicProfile == nil, let fetched = try? await live.publicProfile() else { return }
+                    guard self.ownPublicProfile == nil, let fetched = try? await live.publicProfile(),
+                          live.status?.accountId == account else { return }
                     self.ownPublicProfile = fetched
                     self.rememberDirectoryCity()
                 }
             }
         }
         let near = directoryNear
-        let key = "\(mode.rawValue):\(near ?? "")" // i18n-ignore: cache key
+        let account = mode == .account ? guest.live?.status?.accountId ?? DirectoryMemory.recall()?.account : nil
+        let key = PublicDirectory.requestKey(viewer: mode.rawValue, account: account, near: near)
         var refresh = !more
         if key != directoryKey {
             let previous = directory
@@ -198,14 +201,6 @@ extension AppModel {
         guard !ProcessInfo.processInfo.arguments.contains("-SHUITest"),
               let url = directoryCacheURL(signedIn: signedIn), let data = try? Data(contentsOf: url) else { return nil }
         return PublicDirectory.decodeCache(data, near: near, signedIn: signedIn)
-    }
-
-    static func clearDirectoryCache() {
-        DirectoryMemory.forget()
-        let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-        for name in [PublicDirectory.accountCacheFile, PublicDirectory.visitorCacheFile, PublicDirectory.legacyCacheFile] {
-            if let url = base?.appendingPathComponent(name) { try? FileManager.default.removeItem(at: url) }
-        }
     }
 
     static func storeDirectory(_ state: PublicDirectoryState, signedIn: Bool) {
