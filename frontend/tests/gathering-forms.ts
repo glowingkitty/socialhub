@@ -19,6 +19,10 @@ export async function eventForm(page: Page, name: 'Create event' | 'Edit event' 
     if (!refined) {
       const steps = form.getByRole('progressbar');
       if (!(await steps.count())) return; // Editing and sharing show everything at once.
+      for (let now = Number(await steps.getAttribute('value')) - 1; now > STEP[part]; now--) {
+        await form.getByRole('button', { name: 'Back', exact: true }).click();
+        await expect(steps).toHaveAttribute('value', String(now));
+      }
       for (let now = Number(await steps.getAttribute('value')) - 1; now < STEP[part]; now++) {
         await form.getByRole('button', { name: 'Continue', exact: true }).click();
         await expect(steps).toHaveAttribute('value', String(now + 2));
@@ -84,12 +88,19 @@ export async function eventForm(page: Page, name: 'Create event' | 'Edit event' 
     if (!(await invited.isChecked())) await invited.check();
     await people.getByRole('checkbox').nth(nth).click();
   }
-  /** Press the form's main button. */
-  async function submit() {
+  const similar = root.getByRole('region', { name: 'Is it one of these?' });
+  /**
+   * Press the form's main button. An event for everyone is compared with existing ones first; other
+   * tests' events can match on the same server, so by default it is published anyway.
+   */
+  async function submit({ anyway = true } = {}) {
     await to(refined ? 'main' : 'audience');
     await root.getByRole('button', { name: name === 'Create event' ? 'Create event' : 'Save changes', exact: true }).click();
+    if (!anyway || name === 'Edit event') return;
+    await expect(similar.or(root.getByRole('alert')).or(page.locator('html:not(:has([data-component="EventComposer"]))')).first()).toBeAttached({ timeout: 15_000 });
+    if (await similar.count()) await similar.getByRole('button', { name: 'None of these, create mine' }).click();
   }
-  return { form, root, refined, to, setWhen, chooseSpace, expectSpace, goOnline, linkTo, invite, submit };
+  return { form, root, refined, to, setWhen, chooseSpace, expectSpace, goOnline, linkTo, invite, submit, similar };
 }
 
 async function pickDay(root: Locator, date: string) {

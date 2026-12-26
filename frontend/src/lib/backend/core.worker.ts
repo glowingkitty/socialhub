@@ -22,6 +22,7 @@ import { requestFields } from "#lib/diagnostics/log";
  */
 // `socialhub-web-core` is the wasm-bindgen output of scripts/build-web-core.sh (git-ignored); type checks
 // without a WASM build fall back to the checked-in declarations in web-core.d.ts.
+import { SIMILAR_WAIT_MS } from "../similar-events";
 import init, { mediaProvenance, WebCore } from "socialhub-web-core";
 import wasmUrl from "socialhub-web-core-wasm?url";
 import { openDeviceDatabase as db, loadWriterJournal, splitJournal, PAGE_REVISION, sealPage, type PageQuery, type Projection } from "./chat-page-store";
@@ -195,7 +196,8 @@ function request(method: string, url: string, headers: string, body?: Uint8Array
   const xhr = new XMLHttpRequest();
   xhr.open(method, url, false);
   xhr.responseType = "arraybuffer";
-  xhr.timeout = 30000;
+  // Every call waits its turn here: a slow "Is it one of these?" would hold up publishing the event.
+  xhr.timeout = /\/events\/similar(\?|$)/.test(url) ? SIMILAR_WAIT_MS : 30000;
   for (const [k, v] of Object.entries(JSON.parse(headers) as Record<string, string>)) xhr.setRequestHeader(k, v);
   if (testAccount) xhr.setRequestHeader("X-SocialHub-Test-Account", testAccount);
   const started = performance.now();

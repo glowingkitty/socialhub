@@ -25,7 +25,7 @@ const VERSION = 2;
 const RECORD = "current";
 
 /** One cached chat partner (only what a chat row draws). */
-export type CachedPerson = Pick<Person, "id" | "name" | "handle"> & { picture?: Uint8Array; pictureAi?: boolean };
+export type CachedPerson = Pick<Person, "id" | "name" | "handle"> & { picture?: Uint8Array; pictureAi?: boolean; /** Their public photo: any other waits for the connections (real.ts `heldAvatars`). */ picturePublic?: boolean };
 /** One cached chat: the conversation with only its last message, and the group photo as bytes. */
 export type CachedChat = Omit<Conversation, "messages" | "group"> & {
   messages: Message[];

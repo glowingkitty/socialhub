@@ -6,7 +6,7 @@
  */
 import { demo } from "../demo";
 import { cropFromWire, cropToWire, type BackgroundKind, type ProfileBackground, type WireCrop } from "../profile-backgrounds";
-import { core, session } from "./real";
+import { core, notConnectedPerson, session } from "./real";
 import { loadingBackground, pendingRetryMs } from "../private-media-loading";
 import type { ProfileBackgroundsBackend } from "./types";
 
@@ -110,11 +110,25 @@ export async function refreshOwnBackgrounds() {
   else ownRetryAttempt = 0;
 }
 
+/** Whoever is no longer connected: their private background leaves the screen; the public one follows. */
+export function dropFormerBackgrounds() {
+  for (const [id, { kind, bg }] of peers) {
+    const personId = AUTHOR_PREFIX + id;
+    if (kind !== "private" || !notConnectedPerson(personId)) continue;
+    const person = demo.people.find((entry) => entry.id === personId);
+    if (person) person.background = null;
+    revoke(bg);
+    // Asked for again until an answer comes.
+    peers.set(id, { key: "", kind: null, bg: loadingBackground(), header: false });
+  }
+}
+
 /** One real person (`acct:<id>`): their status, and the card size when the picture changed. */
 async function refreshOne(personId: string) {
   const id = personId.slice(AUTHOR_PREFIX.length);
   try {
     const status = await core<Status>("profile_background_status", { person: id });
+    if (notConnectedPerson(personId)) Object.assign(status, { private: null, pending: false });
     // Their newer private background is on its way: loading, never their public one.
     const pending = !status.private && !!status.pending;
     const kind: BackgroundKind | null = status.private ? "private" : pending ? null : status.public ? "public" : null;
@@ -126,6 +140,12 @@ async function refreshOne(personId: string) {
     // private reposition only moves the crops.
     if (!entry || entry.key !== key || entry.bg?.loading) {
       const card = kind ? await bytesUrl(id, kind, "card").catch(() => null) : null;
+      if (kind === "private" && notConnectedPerson(personId)) {
+        // Removed while it loaded.
+        if (card) URL.revokeObjectURL(card);
+        anyPeerPending = true;
+        return;
+      }
       revoke(entry?.bg);
       // A private background that didn't download is loading too (asked again soon).
       const bg = card ? { card, header: card, crop: shownCrop, ai } : pending || kind === "private" ? loadingBackground() : null;
@@ -141,6 +161,7 @@ async function refreshOne(personId: string) {
     if (JSON.stringify(current.background ?? null) !== JSON.stringify(entry.bg)) current.background = entry.bg ? { ...entry.bg } : null;
   } catch {
     // Not reachable now: keep what is shown and try again on a later refresh.
+    if (peers.get(id)?.bg?.loading) anyPeerPending = true;
   }
 }
 
