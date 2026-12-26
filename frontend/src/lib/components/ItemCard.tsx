@@ -36,7 +36,7 @@ export default function ItemCard({ title, openLabel, onOpen, picture, badges, ti
           {tile.label ? <span className="sr-only">{tile.label}</span> : null}
         </span> : null}
         <div className="item-card-titles">
-          <h3 className="item-card-title"><button type="button" data-pinch-open aria-label={openLabel} onClick={onOpen}>{title}</button></h3>
+          <h3 className="item-card-title"><button type="button" data-pinch-open aria-label={openLabel} onClick={onOpen}><span className="item-card-title-text">{title}</span></button></h3>
           {meta ? <p className="item-card-meta">{meta}</p> : null}
         </div>
       </div>
