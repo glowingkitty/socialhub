@@ -103,6 +103,12 @@ test('drafts are encrypted, synced to a second device with their photo, kept apa
     } else await createSheet.getByRole('button', { name: 'Close new item' }).click();
     await expect(createSheet).toHaveCount(0);
     await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('Picnic by the canal');
+    if (refined) {
+      // The closed box keeps the photo behind a small sign; a tap on it opens the box with the photo again.
+      await expect(composer).not.toHaveAttribute('data-expanded', 'true');
+      await composer.getByRole('button', { name: 'Attachments', exact: true }).click();
+      await expect(composer).toHaveAttribute('data-expanded', 'true');
+    }
     await expect(composer.getByRole('img', { name: 'photo uploaded' })).toBeVisible();
 
     // The laptop lists the draft and opens it with its photo, decrypted there.
