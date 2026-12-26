@@ -383,6 +383,8 @@ export const PRIVATE_PREF_KEYS = [
   "socialhub-demo-checkins",
   // "You're meeting here" on the code screen: the place chosen for this evening (lib/met-context.ts).
   "socialhub-own-meeting",
+  // Lockdown mode on this device (lib/lockdown.ts): its presence alone would be a trace.
+  "socialhub-lockdown-v1",
   // Settings → Appearance → Default maps app (lib/maps-app.ts).
   "socialhub-maps-app",
   // The public demo build (fixtures, but people type their own contacts, notes and places into it).

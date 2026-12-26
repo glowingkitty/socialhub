@@ -204,11 +204,14 @@ impl<T: Transport> Client<T> {
         if like {
             // The author's devices get "Anna liked your post" (docs/specs/push-notifications.md).
             // With the post's excerpt when this device can read it (best effort).
-            let excerpt = self
-                .get(&format!("/posts/{post_id}"))
-                .ok()
-                .and_then(|record| self.post_excerpt(&record));
-            let previews = self.sealed_previews("post", post_id, None, None, excerpt.as_deref());
+            let record = self.get(&format!("/posts/{post_id}")).ok();
+            // Lockdown (docs/specs/lockdown.md LD-19): likes on public posts aren't anonymous.
+            ensure!(
+                !self.lockdown_cached() || record.as_ref().is_some_and(crate::lockdown::encrypted),
+                "lockdown_public_like"
+            );
+            let excerpt = record.and_then(|record| self.post_excerpt(&record));
+            let previews = self.like_previews(post_id, excerpt.as_deref())?;
             self.post_json(&path, json!({"previews": previews}))
         } else {
             self.call("DELETE", &path, None, BTreeMap::new())

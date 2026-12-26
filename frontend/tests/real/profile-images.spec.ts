@@ -53,9 +53,12 @@ async function picture(page: Page, kind: Kind, scale = 1) {
   return { name: `${kind}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
 }
 
+/** Choose a picture through the file input named `label` ("Choose a private photo" in Edit profile,
+ * the signup steps' own "Add a photo of your face" / "Add a public picture"). */
 async function choose(page: Page, scope: ReturnType<Page['getByRole']>, label: string, kind: Kind, scale = 1) {
-  await scope.getByLabel(label).setInputFiles(await picture(page, kind, scale));
-  await expect(scope.getByRole('img', { name: label.replace('Choose a ', 'Your ') })).toBeVisible();
+  await scope.getByLabel(label, { exact: true }).setInputFiles(await picture(page, kind, scale));
+  const shown = /private|face/.test(label) ? 'Your private photo' : 'Your public photo';
+  await expect(scope.getByRole('img', { name: shown })).toBeVisible();
   await scope.getByRole('button', { name: 'Use this photo' }).click();
 }
 
@@ -92,35 +95,39 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
     }
   });
 
-  // Step 1: the private name with the private photo, checked once before it is saved.
-  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  // Step 1: the optional public photo (a landscape: no face needed), shown in the profile header.
+  const first = page.getByRole('dialog', { name: 'Add a public photo' });
   await expect(first).toBeVisible();
-  await expect(first.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  await expect(first.getByText('Step 1 of 5 · optional')).toBeVisible();
+  await choose(page, first, 'Add a public picture', 'landscape');
+  await expect(first.getByRole('button', { name: 'Change photo', exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: info.outputPath('signup-public-photo.png') });
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await expect(first).toHaveCount(0);
+
+  // Step 2: the private name with the private photo, checked once before it is saved.
+  const second = page.getByRole('dialog', { name: 'Add a photo of your face' });
+  await expect(second).toBeVisible();
+  await expect(second.getByText('Step 2 of 5 · photo required')).toBeVisible();
+  await expect(second.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await page.keyboard.press('Escape');
-  await expect(first).toBeVisible();
-  await expect(first.getByText('Checked on this device, then end-to-end encrypted. Only people you’ve met can see it.')).toBeVisible();
-  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
+  await expect(second).toBeVisible();
+  await expect(second.getByText('Only people you\'ve met see it, encrypted.')).toBeVisible();
+  await second.getByRole('textbox', { name: 'Private name' }).fill(a.username);
 
-  await choose(page, first, 'Choose a private photo', 'plain');
-  await expect(first.getByRole('alert')).toHaveText(NO_FACE_TEXT, { timeout: 30_000 });
+  await choose(page, second, 'Add a photo of your face', 'plain');
+  await expect(second.getByRole('alert')).toHaveText(NO_FACE_TEXT, { timeout: 30_000 });
 
-  await choose(page, first, 'Choose a private photo', 'face');
-  await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
-  await expect(first.getByRole('alert')).toHaveCount(0);
-  expect(imageChecks).toEqual([{
+  await choose(page, second, 'Add a photo of your face', 'face');
+  await expect(second.getByRole('button', { name: 'Change photo', exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(second.getByRole('alert')).toHaveCount(0);
+  expect(imageChecks.filter((check) => check.url.endsWith('/images/private-check'))).toEqual([{
     url: API_URL + '/images/private-check',
     body: { evidence: null, sha256s: Array.from({ length: 3 }, () => expect.stringMatching(/^[a-f0-9]{64}$/)) },
   }]);
   await page.screenshot({ path: info.outputPath('signup-private-photo.png') });
-  await first.getByRole('button', { name: 'Continue' }).click();
-
-  // Step 2: the public photo (a landscape: no face needed).
-  const second = page.getByRole('dialog', { name: 'Add a public photo' });
-  await choose(page, second, 'Choose a public photo', 'landscape');
-  await expect(second.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
-  await page.screenshot({ path: info.outputPath('signup-public-photo.png') });
   await second.getByRole('button', { name: 'Continue' }).click();
-  await expect(second).toHaveCount(0);
+  await expect(second).toHaveCount(0, { timeout: 30_000 });
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();

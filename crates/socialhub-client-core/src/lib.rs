@@ -41,6 +41,7 @@ pub mod invite_links;
 pub mod items;
 pub mod link_preview;
 pub mod links;
+pub mod lockdown;
 pub mod login;
 pub mod media;
 pub mod media_sync;

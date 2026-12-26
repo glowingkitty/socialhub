@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { account, startSignUp } from './backend';
+import { account, skipPublicPhoto, startSignUp } from './backend';
 import { API_URL } from '../../playwright.real.config';
 
 // The private profile picture with the REAL on-device models (owner decisions of 6, 11 and 12 Dec
@@ -53,12 +53,13 @@ test('a private picture is checked by the real models on the device; only digest
 
   const a = account('realmodels');
   await startSignUp(page, a);
-  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await skipPublicPhoto(page);
+  const first = page.getByRole('dialog', { name: 'Add a photo of your face' });
   await expect(first).toBeVisible();
   await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
 
   // No face: the real face model refuses it on the device; nothing is registered.
-  await first.getByLabel('Choose a private photo').setInputFiles(await plain(page));
+  await first.getByLabel('Add a photo of your face', { exact: true }).setInputFiles(await plain(page));
   await expect(first.getByRole('img', { name: 'Your private photo' })).toBeVisible();
   await first.getByRole('button', { name: 'Use this photo' }).click();
   await expect(first.getByRole('alert')).toHaveText(NO_FACE_TEXT, { timeout: 180_000 });
@@ -66,10 +67,10 @@ test('a private picture is checked by the real models on the device; only digest
   await page.screenshot({ path: info.outputPath('real-models-no-face.png') });
 
   // A portrait: passes face and nudity on the device, then digests and encrypted sizes only.
-  await first.getByLabel('Choose a private photo').setInputFiles({ name: 'portrait.jpg', mimeType: 'image/jpeg', buffer: portrait() });
+  await first.getByLabel('Add a photo of your face', { exact: true }).setInputFiles({ name: 'portrait.jpg', mimeType: 'image/jpeg', buffer: portrait() });
   await expect(first.getByRole('img', { name: 'Your private photo' })).toBeVisible();
   await first.getByRole('button', { name: 'Use this photo' }).click();
-  await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 180_000 });
+  await expect(first.getByRole('button', { name: 'Change photo', exact: true })).toBeVisible({ timeout: 180_000 });
   await expect(first.getByRole('alert')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('real-models-saved.png') });
 
