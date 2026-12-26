@@ -41,13 +41,12 @@ pub fn local_day(now_ms: u64, offset_min: i64) -> i64 {
 }
 
 /// What a receiver shows for a day, against its own `today`: `today` (the same day, or a
-/// sender ahead in time zone), `week` (since this week's Monday) or `older`.
+/// sender ahead in time zone), `week` (the last 7 days: today and the 6 days before it, whatever
+/// the weekday) or `older`.
 pub fn bucket(day: i64, today: i64) -> &'static str {
-    // 1970-01-01 was a Thursday.
-    let monday = today - (today + 3).rem_euclid(7);
     if day >= today {
         "today"
-    } else if day >= monday {
+    } else if day > today - 7 {
         "week"
     } else {
         "older"
@@ -364,17 +363,27 @@ mod tests {
     const HOUR: u64 = 3_600_000;
 
     #[test]
-    fn the_most_specific_label_wins_at_day_and_week_boundaries() {
-        let wednesday = MONDAY + 2;
-        assert_eq!(bucket(wednesday, wednesday), "today");
-        assert_eq!(bucket(wednesday + 1, wednesday), "today"); // a sender ahead in time zone
-        assert_eq!(bucket(wednesday - 1, wednesday), "week");
-        assert_eq!(bucket(MONDAY, wednesday), "week");
-        assert_eq!(bucket(MONDAY - 1, wednesday), "older");
-        assert_eq!(bucket(MONDAY, MONDAY), "today");
-        assert_eq!(bucket(MONDAY - 1, MONDAY), "older");
-        assert_eq!(bucket(MONDAY, MONDAY + 6), "week"); // Sunday
-        assert_eq!(bucket(MONDAY, MONDAY + 7), "older"); // next Monday
+    fn the_week_is_the_last_seven_days_on_every_weekday() {
+        for (weekday, today) in (MONDAY..MONDAY + 7).enumerate() {
+            assert_eq!(bucket(today + 1, today), "today"); // a sender ahead in time zone
+            assert_eq!(bucket(today, today), "today");
+            for ago in 1..=6 {
+                assert_eq!(
+                    bucket(today - ago, today),
+                    "week",
+                    "weekday {weekday}, {ago} days ago"
+                );
+            }
+            for ago in [7, 8, 30] {
+                assert_eq!(
+                    bucket(today - ago, today),
+                    "older",
+                    "weekday {weekday}, {ago} days ago"
+                );
+            }
+        }
+        // On a Friday, someone active last Saturday was not away for over a week.
+        assert_eq!(bucket(MONDAY - 2, MONDAY + 4), "week");
     }
 
     #[test]
