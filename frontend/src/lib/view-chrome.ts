@@ -4,6 +4,8 @@ interface ViewChrome {
   canHide: boolean;
   blocked: boolean;
   hidden: boolean;
+  /** Someone is moving the page (refined design): every bar and round button follows this one state. */
+  moving: boolean;
   hide: () => void;
   restore: () => void;
 }

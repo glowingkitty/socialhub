@@ -54,16 +54,16 @@ test('own About me edited in place from far down the Posts page is in view; Back
 
 test('an event opened from a far-scrolled Events list starts at its top; Back restores the list', async ({ page }) => {
   await page.goto('/#events');
-  const before = await scrollPage(page, 1500);
+  const card = page.locator(GATHERING).filter({ visible: true }).last(); await scrollPage(page, 1500);
   // An event card in the scrolled list (a tap on the mini map expands the map instead).
-  await page.locator(GATHERING).filter({ visible: true }).last().click();
+  const before = await restInView(card); expect(before).toBeGreaterThan(750); await card.click();
   const pane = page.locator('#context-pane');
-  await expect(pane).toBeVisible();
-  expect(await pane.evaluate((element) => element.scrollTop)).toBe(0);
+  await expect(pane).toBeVisible(); expect(await pane.evaluate((element) => element.scrollTop)).toBe(0);
   await inView(page, pane.getByRole('heading', { level: 1 }).first());
+  await collapseUntilBack(page);
   await pane.getByRole('button', { name: /^Back to /i }).first().click();
   await expect(pane).toHaveCount(0);
-  await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThanOrEqual(10);
+  await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThanOrEqual(1);
 });
 
 test('a panel opened from a scrolled profile starts at its top; Back restores the profile scroll', async ({ page }) => {
@@ -72,10 +72,10 @@ test('a panel opened from a scrolled profile starts at its top; Back restores th
   await expect(pane).toBeVisible();
   await pane.getByRole('tab', { name: 'Events', exact: true }).click();
   await pane.evaluate((element) => element.scrollTo(0, 700));
-  const profileScroll = await pane.evaluate((element) => element.scrollTop);
-  expect(profileScroll).toBeGreaterThan(100);
-  // An event card's View button (not "View profile picture/background" in the header).
-  await pane.getByRole('button', { name: /^View (?!profile )/ }).filter({ visible: true }).first().click();
+  const card = pane.getByRole('button', { name: /^View (?!profile )(?!.* on events map$)/ }).filter({ visible: true }).first();
+  const profileScroll = await restInView(card); expect(profileScroll).toBeGreaterThan(100);
+  // An event card's View button (not the profile picture's in the header, nor a pin of the map, which the bar above may cover).
+  await card.click();
   await expect(page.getByRole('region', { name: 'Event details' })).toBeVisible();
   expect(await page.locator('#context-pane').evaluate((element) => element.scrollTop)).toBe(0);
   await page.goBack();
@@ -100,3 +100,27 @@ test('Settings opened from far down a list sits in the viewport', async ({ page 
   await expect(menu).toBeVisible();
   await inView(page, menu.getByRole('heading', { name: 'Settings' }));
 });
+
+/** Brings a card into view, waits until its page or panel stands still, and says where. Left to the
+ * click, Playwright scrolls and taps within one frame, and the app may or may not have noticed that scroll. */
+async function restInView(card: Locator) {
+  return card.evaluate(async (element) => {
+    const pane = element.closest('#context-pane');
+    const at = () => pane ? pane.scrollTop : scrollY;
+    element.scrollIntoView({ block: 'center', behavior: 'instant' });
+    for (let last = NaN, still = 0; ; last = at()) {
+      await new Promise(requestAnimationFrame);
+      still = at() === last ? still + 1 : 0;
+      if (still >= 5) return last;
+    }
+  });
+}
+
+/** The covered list's layout is collapsed and only stands again a moment after Back, so the browser alone cannot put it back. */
+async function collapseUntilBack(page: Page) {
+  await page.evaluate(() => {
+    const short = document.head.appendChild(document.createElement('style'));
+    short.textContent = '#root { height: 1200px !important; min-height: 0 !important; overflow: hidden !important; }';
+    addEventListener('popstate', () => setTimeout(() => short.remove(), 100), { once: true });
+  });
+}

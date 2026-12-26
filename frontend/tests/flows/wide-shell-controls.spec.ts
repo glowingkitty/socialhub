@@ -7,13 +7,8 @@ const box = async (locator: Locator) => (await locator.boundingBox())!;
 const hidden = (page: Page) => page.locator('.app-shell[data-chrome-hidden]');
 // The refined view buttons sit together in one pill.
 const shellControl = (page: Page, selector: string) => page.locator(`.app-shell > ${selector}, .app-shell > .view-pill > ${selector}`);
-/** Bring the hidden bars back: at the end of the gesture, or (refined, `R2Scroll`) by moving the list back. */
-async function bringBarsBack(page: Page) {
-  await endScrollGesture(page);
-  if (!(await inNewLook(page))) return;
-  await expect(hidden(page)).toHaveCount(1);
-  await page.evaluate(() => window.scrollBy({ top: -20, behavior: 'instant' }));
-}
+/** The bars come back once the page stands still. */
+const bringBarsBack = endScrollGesture;
 
 test.describe('wide shell controls', () => {
   test.skip(({ viewport }) => viewport!.width < 900, 'Covered by the narrow layout test.');

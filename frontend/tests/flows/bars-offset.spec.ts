@@ -75,8 +75,6 @@ for (const [name, url] of SCREENS) {
     }
     await expect.poll(scrolled(page)).toBeGreaterThan(1);
     await page.evaluate(() => document.dispatchEvent(new TouchEvent("touchend", { touches: [] })));
-    // In the refined lists the bars wait until the list moves back (R2Scroll); an opened page brings them back at rest.
-    if (await isRefined(page) && !url.includes('panel=')) await page.evaluate(() => window.scrollBy(0, -60));
     await expect(page.locator('.app-shell')).not.toHaveAttribute('data-chrome-hidden', /.*/);
     const again = await settledControls(page);
     const barAgain = await navTop(page);
