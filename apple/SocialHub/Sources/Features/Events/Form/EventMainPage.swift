@@ -15,7 +15,7 @@ struct EventMainPage: View {
         VStack(spacing: 18) {
             if !form.lookupStatus.isEmpty { RefinedFormHint(form.lookupStatus, identifier: "event-share-lookup") }
             RefinedFormField(label: L10n.Events.fieldName, text: $form.title, kind: .title, identifier: "event-title")
-            if !form.editing, !form.dismissed, !form.similar.isEmpty { similar }
+            if !form.similar.isEmpty { similar.id(EventComposer.similarId) }
             RefinedFormField(label: L10n.Events.fieldDescription, placeholder: L10n.Events.whatHappens, text: $form.text, limit: 4000,
                              kind: .text, identifier: "event-description")
             when
@@ -40,10 +40,10 @@ struct EventMainPage: View {
                     GatheringPicture(pictures: model.gatheringPictures(item))
                 }
             }
-            RefinedFormAdd(icon: .x, title: SimilarEvents.dismiss, identifier: "event-similar-dismiss") {
-                form.dismissed = true
-                form.similar = []
+            RefinedFormAdd(icon: .check, title: SimilarEvents.dismiss, identifier: "event-similar-dismiss") {
+                form.submit(model, close: leave)
             }
+            .disabled(form.saving || form.busy)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(SimilarEvents.heading)
