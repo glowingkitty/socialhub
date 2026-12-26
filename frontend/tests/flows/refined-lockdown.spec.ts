@@ -5,7 +5,7 @@ import { closeSettings, openSettings } from '../refined-settings';
 
 // Lockdown mode (docs/specs/lockdown.md LD-1, LD-3, LD-12, LD-18 to LD-20), the screens Marco
 // approved on 25 Dec 2026.
-const TILES = ['Not in search', 'Likes without your name', 'No places saved', 'Hidden at events', 'Not in projects', 'Own code'];
+const TILES = ['Not in search', 'Likes without your name', 'No places saved', 'Hidden from other guests', 'Not in projects', 'Own code'];
 const sheet = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true });
 
 async function turnOn(page: Page) {
@@ -25,9 +25,10 @@ test('the sheet: shield, six tiles, one main button, the limits behind the info 
   await expect(intro.locator('[data-art="shield"]')).toBeVisible();
   await expect(intro.getByText('For anyone whose safety depends on it')).toBeVisible();
   await expect(intro.getByRole('listitem')).toHaveText(TILES);
+  await expect(intro.getByText('Update the app on all your devices')).toBeVisible();
   await intro.getByRole('button', { name: 'What it can’t do' }).click();
   const limits = sheet(page, 'What it can’t do');
-  await expect(limits.getByRole('listitem')).toHaveText(['Remove what others already saved', 'Protect your phone while it’s unlocked', 'Hide your IP address from our server']);
+  await expect(limits.getByRole('listitem')).toHaveText(['Remove what others already saved', 'Protect your phone while it’s unlocked', 'Hide your IP address and settings from our server']);
   await limits.getByRole('button', { name: 'Got it' }).click();
   await intro.getByRole('button', { name: 'Turn on' }).click();
   await expect.poll(() => events(page)).toEqual(['confirm:keep']);
@@ -126,7 +127,7 @@ test('public posts: no like and no comment, with the reason; encrypted posts wor
   if (id) await expect(page.locator(`#main-content [data-post-id="${id}"] [data-post-action="like"]`).first()).toHaveAttribute('aria-pressed', 'true');
 });
 
-for (const [variant, why] of [['', 'Joining a project shows it on your profile'], ['picture', 'The person would see who liked it']] as const)
+for (const [variant, why] of [['', 'Joining a project shows it on your profile'], ['picture', 'The person would see who liked it'], ['post', 'Public posts show your username']] as const)
   test(`"Not in lockdown mode" says why: ${why} (LD-20)`, async ({ page }) => {
     await openRefined(page, 'LockdownNotice', variant);
     await listen(page);

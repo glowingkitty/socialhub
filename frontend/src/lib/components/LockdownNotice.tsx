@@ -15,6 +15,7 @@ const REASONS: Record<LockdownReason, [LucideName, () => string]> = {
   comment: ["message-circle", () => t("privacy.lockdownNoComment")],
   like: ["heart", () => t("privacy.lockdownNoLike")],
   picture: ["heart", () => t("privacy.lockdownNoPictureLike")],
+  post: ["globe", () => t("privacy.lockdownNoPost")],
   project: ["folder-x", () => t("privacy.lockdownNoProject")],
 };
 

@@ -29,7 +29,7 @@ function saveLocal(on: boolean) {
 }
 
 /** What someone in lockdown can't do (LD-18 to LD-20). */
-export type LockdownReason = "comment" | "like" | "picture" | "project";
+export type LockdownReason = "comment" | "like" | "picture" | "post" | "project";
 /** The reason shown right now by LockdownNotice. */
 export const lockdownNotice = observable<{ reason: LockdownReason | null }>({ reason: null });
 /**

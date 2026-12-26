@@ -39,7 +39,7 @@ Lockdown sheets (screens approved by Marco on 25 Dec 2026, built on the refined 
 replace those of 23 Dec):
 
 - "Lockdown mode" / "For anyone whose safety depends on it": six tiles (Not in search · Likes without
-  your name · No places saved · Hidden at events · Not in projects · Own code), the info button
+  your name · No places saved · Hidden from other guests · Not in projects · Own code), the info button
   "What it can't do" and "Turn on".
 - "Places you saved" / "Where and when you met people": Keep · City only · Delete. Keep is chosen at
   first, so nothing is lost by tapping on. Only shown in Settings, since signup has no places yet.
@@ -77,12 +77,13 @@ Format: `LD-n` · status (`done` only with a passing test) · part · requiremen
 | LD-18 | web and core done, Apple pending | 1 | In lockdown, comments are possible on end-to-end encrypted posts only, never on public posts (projects have no comments yet). | `crates/socialhub-client-core/tests/lockdown.rs::no_comment_on_a_public_post`, `frontend/tests/flows/refined-lockdown.spec.ts` "public posts" |
 | LD-19 | web and core done, Apple pending | 1 | In lockdown, a like on an encrypted post counts and the author isn't told whose it is: the sealed notice has no name and the same size. Public posts and profile pictures can't be liked, since a name would be visible to the server or the owner. Taking an earlier like back always works. | `crates/socialhub-client-core/tests/lockdown.rs::likes_only_on_encrypted_posts_and_without_a_name`, `::a_like_without_a_name_is_as_long_as_one_with_it`, `frontend/tests/flows/refined-lockdown.spec.ts` "public posts" |
 | LD-20 | sheet done; projects have no contributor requests yet | 1 | Whatever lockdown rules out opens "Not in lockdown mode" with one line why. The refusal happens on the device and sends nothing. Someone who asks for a contributor sees only an unanswered request, never the reason. | `frontend/tests/flows/refined-lockdown.spec.ts` "says why" |
+| LD-21 | web and core done, Apple pending | 1 | No public posts in lockdown (Marco, 26 Dec 2026): not a new one, no poll, and no change of an own post to "Everyone". The core reads the encrypted setting again first, so a device that hasn't heard of it yet refuses too. A remembered "Everyone" becomes "People I've met" while lockdown is on. | `crates/socialhub-client-core/tests/lockdown.rs::no_public_post`, `frontend/tests/flows/refined-lockdown.spec.ts` "public post" |
 
 ## Honest limits (shown in the app and on the Learn more page once live)
 
 - It can't remove what others already saved (screenshots, notes, photos).
 - It can't protect an unlocked or hacked phone.
-- It can't hide your IP address from our server (calls are relayed in Part 2, so the other side
+- It can't hide your IP address and settings from our server (calls are relayed in Part 2, so the other side
   doesn't see it).
 - A contact may guess it from a missing face photo; the placeholder is the same as for anyone
   without a photo.
@@ -100,5 +101,5 @@ The server is never told, but it sees what an account does and doesn't do:
   name, but the server knows it. A like without an account is not built.
 - A contributor request has to travel as an encrypted chat message. As a server record, a request
   that stays unanswered would be one more hint.
-- A public post always shows its username. Whether lockdown should stop new ones is Marco's open
-  decision; today it doesn't.
+- Public posts made before lockdown stay public, with their username. The person can delete them.
+- Public events, spaces and projects someone creates still show their username.
