@@ -32,3 +32,20 @@ test("spaces: a type and Saved narrow the list, the main button closes the sheet
   await expect(titles.filter({ hasText: "Neighbourhood Garden" })).toHaveCount(1);
   await expect(titles.filter({ hasText: "xHain" })).toHaveCount(0);
 });
+
+test("events: Most friends orders the whole list, and the cards say who goes", async ({ page }, info) => {
+  const sheet = await open(page, "events");
+  await sheet.getByRole("button", { name: /^Sort/ }).click();
+  await sheet.getByRole("radio", { name: "Most friends" }).check({ force: true });
+  await page.screenshot({ path: info.outputPath("sort-choice.png") });
+  await sheet.getByRole("button", { name: "Back" }).click();
+  await sheet.getByRole("button", { name: /^Show \d+ events$/ }).click();
+  await expect(sheet).toBeHidden();
+  // Faces on a card: the people met who are going, three at most.
+  const counts = () => page.locator(".gathering-slot").evaluateAll((cards) => cards.map((card) => card.querySelectorAll(".item-card-faces img").length));
+  await expect.poll(async () => (await counts())[0]).toBe(3);
+  const shown = await counts();
+  expect(shown).toEqual([...shown].sort((a, b) => b - a));
+  expect(shown.length).toBeGreaterThan(4);
+  await page.screenshot({ path: info.outputPath("most-friends.png") });
+});

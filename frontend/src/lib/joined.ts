@@ -13,6 +13,9 @@ const startsAt: StartOf = (event) => (event.startsAt ? new Date(event.startsAt).
 const endOf = (event: EventItem, start: StartOf) =>
   event.endsAt ? new Date(event.endsAt).getTime() : start(event) + 3 * 3600_000;
 
+/** Past its end (three hours after the start when no end is given). */
+export const isOver = (event: EventItem, now: number, start: StartOf = startsAt) => endOf(event, start) <= now;
+
 /** Going first, then interested, then the rest. */
 const rank = (event: EventItem) => (event.going ? 0 : event.interested ? 1 : 2);
 

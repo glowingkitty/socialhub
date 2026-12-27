@@ -6194,6 +6194,7 @@ export interface MessageParams {
   "shell.sectionAddContact": undefined;
   "shell.showResults": undefined;
   "shell.sort": undefined;
+  "shell.sortFriends": undefined;
   "shell.sortName": undefined;
   "shell.sortNearby": undefined;
   "shell.sortNewest": undefined;

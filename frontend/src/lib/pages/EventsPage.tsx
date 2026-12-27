@@ -44,14 +44,14 @@ import { demo, ui, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
 import JoinButton from "#lib/components/JoinButton";
 import { goingPeople, interestedPeople } from "#lib/event-people";
-import { joinedFirst, upcomingJoined, UPCOMING_SHOWN } from "#lib/joined";
+import { isOver, joinedFirst, upcomingJoined, UPCOMING_SHOWN } from "#lib/joined";
 import { applyJoined } from "#lib/join-state";
 import CommunityMap from "#lib/components/CommunityMap";
 import { floating, profileViewsOf, setMapView, sortOf } from "#lib/floating";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
 import ViewControls from "#lib/components/ViewControls";
-import { DEMO_TODAY, distanceKm, eventDate, flatList, groupByPlace, groupByUpcoming, type ListGroup } from "#lib/list-groups";
+import { DEMO_TODAY, distanceKm, eventDate, flatList, groupByPlace, groupByUpcoming, mostFriends, type ListGroup } from "#lib/list-groups";
 import { knownCity } from "#lib/places";
 import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
@@ -197,7 +197,7 @@ export default function EventsPage({
   const items = filters.filter === "all" && !state.interests.length && !narrowed
     ? [...listed, ...sessionResults.filter((session) => !listed.some((item) => item.id === session.id))] : listed;
 
-  // The list: nearby first (by city), upcoming (by week) or A–Z (flat).
+  // The list: nearby first (by city), upcoming (by week), most friends or A–Z (flat).
   // Created and real events are on the map only with a found place (never a made-up spot).
   // Sessions of a conference are never pins: the conference is one.
   const mapItems = items.filter((item) => !item.parentEventId && (!item.body || item.latitude !== undefined));
@@ -223,7 +223,12 @@ export default function EventsPage({
   ] : [{ key: "mine", heading: { title: t("events.myUpcoming") }, items: shownMine }]).filter((entry) => entry.items.length);
   const mineIds = new Set(shownMine.map((item) => item.id));
   const nearbyItems = items.filter((item) => !mineIds.has(item.id));
-  const groups = state.locationFilter
+  // "Most friends" orders the whole list: your own events have no group on top then.
+  const byFriends = (list: EventItem[]) => mostFriends(list, (item) => [goingPeople(item).length], startOf, (item) => isOver(item, now, startOf));
+  const groups = sort === "friends"
+    ? [...byFriends(state.locationFilter ? listItems : [...items, ...upcoming.filter((item) => !items.some((other) => other.id === item.id))].filter((item) => !item.dummy)),
+      ...state.locationFilter ? [] : fillerGroups(byFriends(items.filter((item) => item.dummy)))]
+    : state.locationFilter
     ? flatList(listItems, (a, b) => byDate(a) - byDate(b) || a.title.localeCompare(b.title))
     : [...mineGroup, ...group(joinedFirst(nearbyItems.filter(item => !item.dummy), startOf), false), ...fillerGroups(group(nearbyItems.filter(item => item.dummy), true))];
   // The event open in the side panel stays highlighted on the overview map.

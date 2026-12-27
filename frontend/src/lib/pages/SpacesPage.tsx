@@ -65,7 +65,9 @@ import CommunityMap from "#lib/components/CommunityMap";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import SectionOverview, { mapLocationFilter, type MapLocationFilter } from "#lib/components/SectionOverview";
 import SectionList from "#lib/components/SectionList";
-import { distanceKm, flatList, groupByPlace, type ListGroup } from "#lib/list-groups";
+import { distanceKm, flatList, groupByPlace, mostFriends, type ListGroup } from "#lib/list-groups";
+import { shownSpaceCheckins } from "#lib/checkin-state";
+import { bySpace } from "#lib/checkins";
 import { knownCity } from "#lib/places";
 import { savedFirst } from "#lib/joined";
 import { gatheringPoint } from "#lib/gathering-geo";
@@ -163,18 +165,27 @@ export default function SpacesPage({
       matchesGathering(query, item, item.hostId ? personById(item.hostId).name : undefined),
   );
 
-  // The list: nearby first (by city) or A–Z (flat).
+  // The list: nearby first (by city), most friends or A–Z (flat).
+  const sort = sortOf("spaces");
+  // Friends checked in right now, only where the app shows them too (saved, not muted).
+  const hereNow = sort === "friends" ? bySpace(shownSpaceCheckins(allItems)) : undefined;
+  const away = (item: SpaceItem) => {
+    const point = REAL_BACKEND && !item.dummy && item.latitude === undefined ? undefined : gatheringPoint(item);
+    return cityHere && point ? distanceKm(cityHere, point) : Infinity;
+  };
   const here = circleContext(sample ? sampleMe : demo.me).city;
   const group = (list: SpaceItem[], filler: boolean): ListGroup<SpaceItem>[] =>
-    sortOf("spaces") === "name"
+    sort === "name"
       ? flatList(list, (a, b) => a.title.localeCompare(b.title))
+      : sort === "friends"
+      ? mostFriends(list, (item) => [hereNow?.get(item.id)?.length ?? 0, item.visitors.length], away)
       : groupByPlace("spaces", list, (item) => (REAL_BACKEND && !filler ? { city: item.city } : { point: gatheringPoint(item) }), here);
   const listItems = state.locationFilter ? items.filter(item => state.locationFilter!.ids.has(item.id)) : items;
   // By distance by default, with saved spaces pinned on top of their city.
-  const nearest = (list: SpaceItem[]) => sortOf("spaces") === "name" ? list
+  const nearest = (list: SpaceItem[]) => sort !== "nearby" ? list
     : savedFirst(list, knownCity(here), gatheringPoint, distanceKm);
   // The refined list opens with the saved spaces, whatever city they are in.
-  const pinned = REFINED && sortOf("spaces") !== "name" && state.filter === "all" && !narrowed && !state.interests.length && !state.locationFilter && !query.trim()
+  const pinned = REFINED && sort === "nearby" && state.filter === "all" && !narrowed && !state.interests.length && !state.locationFilter && !query.trim()
     ? listItems.filter(item => item.saved && !item.dummy) : [];
   const savedGroup: ListGroup<SpaceItem>[] = pinned.length ? [{ key: "saved", heading: { title: t("spaces.saved") }, items: nearest(pinned) }] : [];
   const groups = [...savedGroup, ...group(nearest(listItems.filter(item => !item.dummy && !pinned.includes(item))), false), ...fillerGroups(group(listItems.filter(item => item.dummy), true))];

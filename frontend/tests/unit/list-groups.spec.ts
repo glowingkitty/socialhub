@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { DEMO_TODAY, cityNear, eventDate, flatList, groupByNewest, groupByPlace, groupByUpcoming, groupIcon, postDate, sortsFor, validSort } from '../../src/lib/list-groups';
+import { DEMO_TODAY, cityNear, eventDate, flatList, groupByNewest, groupByPlace, groupByUpcoming, groupIcon, mostFriends, postDate, sortsFor, validSort } from '../../src/lib/list-groups';
 
 // One grouping logic for People, Posts, Events and Spaces.
 
@@ -89,7 +89,7 @@ test('other sorts: a flat list without headings; sort options per section', () =
   expect(groups).toEqual([{ key: 'all', heading: null, items: [{ n: 'a' }, { n: 'b' }] }]);
   expect(flatList([])).toEqual([]);
   expect(sortsFor('posts').map((sort) => sort.label)).toEqual(['Nearby first', 'Newest']);
-  expect(sortsFor('events').map((sort) => sort.label)).toEqual(['Nearby first', 'Upcoming', 'Name (A–Z)']);
+  expect(sortsFor('events').map((sort) => sort.label)).toEqual(['Nearby first', 'Upcoming', 'Most friends', 'Name (A–Z)']);
   expect(sortsFor('people')[0].label).toBe('Nearby first');
   expect(validSort('posts', 'upcoming')).toBe('nearby');
   expect(validSort('events', 'upcoming')).toBe('upcoming');
@@ -100,4 +100,19 @@ test('refined headings: a pin for a city, a globe without a place, the other lis
   expect([berlin, elsewhere].map(({ key }) => groupIcon(key))).toEqual(['map-pin', 'globe']);
   expect(['circle-b:city:berlin', 'circle-b:unplaced'].map(groupIcon)).toEqual(['map-pin', 'globe']);
   expect(['in-town', 'mine', 'saved', 'time:2026-10-24'].map(groupIcon)).toEqual(['plane-landing', 'calendar-check', 'bookmark', 'calendar']);
+});
+
+test('most friends: most first over the whole list, ties by the smaller number, none and past ones last', () => {
+  const order = (items: { id: string; counts: number[]; tie: number; over?: boolean }[]) =>
+    mostFriends(items, (item) => item.counts, (item) => item.tie, (item) => !!item.over).map((group) => [group.heading, group.items.map((item) => item.id)]);
+  expect(order([
+    { id: 'none-late', counts: [0], tie: 9 }, { id: 'past', counts: [7], tie: 0, over: true }, { id: 'two-late', counts: [2], tie: 5 },
+    { id: 'none-soon', counts: [0], tie: 1 }, { id: 'three', counts: [3], tie: 8 }, { id: 'two-soon', counts: [2], tie: 2 },
+  ])).toEqual([[null, ['three', 'two-soon', 'two-late', 'none-soon', 'none-late', 'past']]]);
+  // Spaces: friends there right now decide before those who have been there; an unknown distance comes last.
+  expect(order([
+    { id: 'been', counts: [0, 5], tie: 1 }, { id: 'unknown', counts: [0, 0], tie: Infinity }, { id: 'unknown-2', counts: [0, 0], tie: Infinity },
+    { id: 'near', counts: [0, 0], tie: 3 }, { id: 'now', counts: [1, 0], tie: 9 },
+  ])).toEqual([[null, ['now', 'been', 'near', 'unknown', 'unknown-2']]]);
+  expect(order([])).toEqual([]);
 });

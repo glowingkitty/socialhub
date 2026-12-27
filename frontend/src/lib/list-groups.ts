@@ -4,6 +4,7 @@
  *   then the next nearby city that has items, then further out (Berlin → Potsdam → Leipzig).
  * - "Newest" (posts): Today, This week, Earlier.
  * - "Upcoming" (events): Today, This week, This weekend, Next week, Later.
+ * - "Most friends" (events, spaces): one flat list, counted on this device only.
  * - Any other sort (e.g. A–Z): one flat list without headings.
  * Pure functions over browser-local fixtures; no lookups.
  */
@@ -15,7 +16,7 @@ import { t, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i1
 type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
 
 export type ListSection = "people" | "posts" | "events" | "spaces";
-export type ListSort = "nearby" | "newest" | "upcoming" | "name";
+export type ListSort = "nearby" | "newest" | "upcoming" | "friends" | "name";
 
 /** Sort options per section; the first is the default. Labels are message keys (`t(labelKey)`). */
 export const SORTS: Record<ListSection, { id: ListSort; labelKey: MessageKey }[]> = {
@@ -30,10 +31,12 @@ export const SORTS: Record<ListSection, { id: ListSort; labelKey: MessageKey }[]
   events: [
     { id: "nearby", labelKey: "shell.sortNearby" },
     { id: "upcoming", labelKey: "shell.sortUpcoming" },
+    { id: "friends", labelKey: "shell.sortFriends" },
     { id: "name", labelKey: "shell.sortName" },
   ],
   spaces: [
     { id: "nearby", labelKey: "shell.sortNearby" },
+    { id: "friends", labelKey: "shell.sortFriends" },
     { id: "name", labelKey: "shell.sortName" },
   ],
 };
@@ -247,6 +250,18 @@ function bucketed<T>(dated: { item: T; time: number }[], buckets: Bucket[]) {
 export function flatList<T>(items: T[], compare?: (a: T, b: T) => number): ListGroup<T>[] {
   const sorted = compare ? [...items].sort(compare) : items;
   return sorted.length ? [{ key: "all", heading: null, items: sorted }] : [];
+}
+
+/**
+ * "Most friends": one flat list by how many people met are there, most first. `countsOf` gives one or
+ * more numbers, the first that differs decides; equal ones go by `tie` (smallest first), then stay as
+ * given. What is `over` always comes last. Only sorts what this device already has.
+ */
+export function mostFriends<T>(items: T[], countsOf: (item: T) => number[], tie: (item: T) => number, over: (item: T) => boolean = () => false): ListGroup<T>[] {
+  const rows = items.map((item) => ({ item, over: Number(over(item)), counts: countsOf(item), tie: tie(item) }));
+  // Two unknown ties (`Infinity - Infinity` is NaN) stay as given.
+  rows.sort((a, b) => a.over - b.over || a.counts.reduce((found, count, at) => found || b.counts[at] - count, 0) || a.tie - b.tie || 0);
+  return flatList(rows.map((row) => row.item));
 }
 
 /**

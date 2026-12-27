@@ -12252,6 +12252,8 @@ extension L10n {
         public static var showResults: String { L10n.string("shell.showResults", "Show results") }
         /// Sort
         public static var sort: String { L10n.string("shell.sort", "Sort") }
+        /// Most friends
+        public static var sortFriends: String { L10n.string("shell.sortFriends", "Most friends") }
         /// Name (A–Z)
         public static var sortName: String { L10n.string("shell.sortName", "Name (A–Z)") }
         /// Nearby first

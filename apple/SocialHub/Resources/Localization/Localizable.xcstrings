@@ -107819,6 +107819,24 @@
       },
       "comment": "Heading of the sort options"
     },
+    "shell.sortFriends": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most friends"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die meisten Freunde"
+          }
+        }
+      },
+      "comment": "Sort option for events and spaces: most people you’ve met are going or there first"
+    },
     "shell.sortName": {
       "extractionState": "manual",
       "localizations": {

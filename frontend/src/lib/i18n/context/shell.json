@@ -20,6 +20,7 @@
   "today": "List heading for items dated today",
   "filterAddContact": "Rarely shown: the filter panel's name on the Add contact screen",
   "sort": "Heading of the sort options",
+  "sortFriends": "Sort option for events and spaces: most people you’ve met are going or there first",
   "navContact": "Compact menu item: add a contact (after a + sign)",
   "dummy": "Small tag on demo filler content that isn’t real",
   "offlineFeed": "Offline banner above posts, events and spaces",
