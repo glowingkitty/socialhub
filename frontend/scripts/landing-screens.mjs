@@ -2,12 +2,13 @@
 // Makes the app pictures of the start page (LandingHeader) and "How it works" (HowItWorks) from the
 // app's own demo screens. People, places and the map are invented and drawn here; nothing
 // comes from real accounts, photos or map tiles. Run in E2B, from frontend/:
-//   e2b-run -- bash -c "npx playwright install chromium && node scripts/landing-screens.mjs"
+//   e2b-run -- bash -c "npx playwright install chromium && node scripts/landing-screens.mjs [name …]"
+// LANDING_OUT=<folder> writes them elsewhere; the README keeps its own "posts" that way.
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
-const base = "http://127.0.0.1:5187", OUT = "src/lib/components/landing";
+const base = "http://127.0.0.1:5187", OUT = process.env.LANDING_OUT || "src/lib/components/landing", ONLY = process.argv.slice(2);
 /** Drawn portraits (docs/ui/refined, board PhVisit), by the first letter of the demo person's name. */
 const FACES = {
   L: "<rect width='100' height='100' fill='#4f7a48'/><path d='M24 56C20 22 38 14 50 14s30 8 26 42c-1 12-4 18-8 20H32c-4-2-7-8-8-20z' fill='#6b3a22'/><path d='M42 58h16v18H42z' fill='#f0c3a0'/><path d='M42 66c5 4 11 4 16 0v4c-5 4-11 4-16 0z' fill='#000' opacity='.12'/><path d='M12 100c2-19 16-27 30-28 4 6 12 6 16 0 14 1 28 9 30 28z' fill='#f6b18e'/><ellipse cx='50' cy='45' rx='18' ry='21' fill='#f0c3a0'/><path d='M33 40c8 0 20-3 25-11 3 7 7 10 10 12-1-14-8-20-18-20s-17 6-17 19z' fill='#6b3a22'/><circle cx='43' cy='46' r='2.1' fill='#2a1b14'/><circle cx='57' cy='46' r='2.1' fill='#2a1b14'/><path d='M43 55c4 4 10 4 14 0' fill='none' stroke='#2a1b14' stroke-width='2' stroke-linecap='round'/>",
@@ -35,6 +36,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce", locale: "en-US" });
   await context.route(/tile\.openstreetmap\.org/, (route) => route.fulfill({ contentType: "image/svg+xml", body: TILE }));
   for (const [name, path] of Object.entries(SCREENS)) {
+    if (ONLY.length && !ONLY.includes(name)) continue;
     const page = await context.newPage();
     const url = new URL(path, base);
     url.searchParams.set("design", "refined"); url.searchParams.set("theme", "dark");
@@ -51,7 +53,7 @@ try {
       }
       for (const video of document.querySelectorAll("video")) { video.removeAttribute("src"); video.replaceChildren(); video.load(); video.poster = `data:image/svg+xml,${encodeURIComponent(scene)}`; }
       const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      for (let node; (node = texts.nextNode());) if (node.data.startsWith("Demo conversation")) node.parentElement.style.visibility = "hidden"; else node.data = node.data.replace(/\bMarco\b/g, "Noah").replace("Neurodivergent Crafting Night", "Crafting Night").replace(/xHain[^·|]*/g, "The Workshop").replace("Hamburg", "By the river");
+      for (let node; (node = texts.nextNode());) if (node.data.startsWith("Demo conversation")) node.parentElement.style.visibility = "hidden"; else node.data = node.data.replace(/\bMarco\b/g, "Noah").replace("Neurodivergent Crafting Night", "Crafting Night").replace(/xHain[^·|]*/g, "The Workshop").replace("Hamburg", "By the river").replace(/\bBerlin\b/g, "Riverside");
       if (name === "chat") {
         const rows = [...document.querySelectorAll(".chat-message-row")];
         const own = rows.find((row) => row.dataset.own === "true") ?? rows.at(-1), other = rows.find((row) => row !== own);
@@ -68,7 +70,7 @@ try {
     await page.waitForTimeout(800);
     const shown = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => !e.children.length && e.getBoundingClientRect().top < innerHeight).map((e) => e.textContent.trim()).filter(Boolean).join(" | "));
     console.log(name, shown);
-    if (/xhain/i.test(shown)) throw new Error(`${name} shows a real place`);
+    if (/xhain|berlin/i.test(shown)) throw new Error(`${name} shows a real place`);
     const shot = (await page.screenshot()).toString("base64");
     const webp = await page.evaluate(async (png) => {
       const image = new Image(); image.src = `data:image/png;base64,${png}`; await image.decode();
