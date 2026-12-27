@@ -52,6 +52,25 @@ function idleShutdown(): Plugin {
     },
   };
 }
+/** The scanned code's claim (src/lib/connect-claim.ts) is its own small file and the first the page loads. */
+function connectClaimFirst(): Plugin {
+  const file = fileURLToPath(new URL("./src/lib/connect-claim.ts", import.meta.url));
+  return {
+    name: "socialhub-connect-claim-first",
+    apply: "build",
+    buildStart() {
+      this.emitFile({ type: "chunk", id: file, name: "connect-claim" });
+    },
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, { bundle }) {
+        const chunk = Object.values(bundle ?? {}).find((entry) => entry.type === "chunk" && entry.facadeModuleId === file);
+        if (!chunk) throw new Error("connect-claim is missing from the build");
+        return [{ tag: "script", attrs: { type: "module", async: true, crossorigin: true, fetchpriority: "high", src: `/${chunk.fileName}` }, injectTo: "head-prepend" }];
+      },
+    },
+  };
+}
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 export default defineConfig(({ mode }) => {
@@ -76,7 +95,7 @@ export default defineConfig(({ mode }) => {
   const vad = existsSync(`${vadDir}socialhub_vad.js`);
   const vadStub = fileURLToPath(new URL("./src/lib/voice-pauses-wasm/stub.ts", import.meta.url));
   return {
-  plugins: [optionalMediabunny(), idleShutdown(), react(), ...(real ? [pwaBuild()] : [])],
+  plugins: [optionalMediabunny(), idleShutdown(), react(), ...(real ? [connectClaimFirst(), pwaBuild()] : [])],
   resolve: {
     alias: [
       { find: "#lib", replacement: fileURLToPath(new URL("./src/lib", import.meta.url)) },

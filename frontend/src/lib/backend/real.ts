@@ -30,6 +30,7 @@ import { savedVoiceTranscript } from "../voice-transcripts";
 import { chatListOrder, isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { takeEarlyCore } from "./core-early";
+import { claimCode, holdsClaim } from "../connect-claim";
 import { installBackend } from "./index";
 import { hasOwnDetails } from "./own-details";
 import { isLastSeen, lastSeenState, timezoneOffset } from "../last-seen";
@@ -2222,6 +2223,17 @@ export async function syncProfileName() {
   setLocalName(name);
   await core("profile_private_name_set", { name });
 }
+/** While this tab holds the scanned code's ticket, a lost connection means waiting, not failing. */
+async function patiently<T>(token: string, run: () => Promise<T>): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try { return await run(); }
+    catch (error) {
+      if (!/transport_failed|^50[234]\b/.test((error as Error).message) || !holdsClaim(token)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(8_000, 500 * 2 ** Math.min(tries, 4))));
+      if (!holdsClaim(token)) throw error;
+    }
+  }
+}
 export async function connectDevice(reason: ProfileReason = "connect") {
   await ensureGuestIdentity(reason);
   if (session.phase === "signed_in") return;
@@ -3338,8 +3350,11 @@ const realBackend: Backend = {
       }
     },
     async preview({ token, key, username }) {
+      // Asked by the page itself, for `/connect` before anything else loaded (connect-claim.ts); the
+      // core checks the answer against the code and opens it.
+      const claimed = await claimCode(token);
       await startRealBackend();
-      const { ticket, peer, shared } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null }>("connection_preview", { token, key });
+      const { ticket, peer, shared } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null }>("connection_preview", { token, key, claimed });
       if (session.status?.account?.id === peer.id) throw new Error("own_connection_code");
       const draft = shared ? sharedToDraft(shared) : {};
       return {
@@ -3363,10 +3378,11 @@ const realBackend: Backend = {
       return demo.contacts.find(({ id }) => id === saved.id) ?? toSavedContact(saved);
     },
     async redeem(ticket, token, peer) {
-      await connectDevice("connect");
-      await core("connection_redeem", { ticket, token, peer });
+      await patiently(token, () => connectDevice("connect"));
+      // Asking twice is safe: a ticket connects one person, who gets the same answer again.
+      await patiently(token, () => core("connection_redeem", { ticket, token, peer }));
       rememberPerson(peer);
-      await refreshConnections();
+      await patiently(token, () => refreshConnections());
       void pollSocial();
     },
     async sharePlace(peer, place) {

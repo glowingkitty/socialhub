@@ -25,6 +25,7 @@ import { requestFields } from "#lib/diagnostics/log";
 import { SIMILAR_WAIT_MS } from "../similar-events";
 import init, { mediaProvenance, WebCore } from "socialhub-web-core";
 import wasmUrl from "socialhub-web-core-wasm?url";
+import { loadCoreModule } from "./core-module";
 import { openDeviceDatabase as db, loadWriterJournal, splitJournal, PAGE_REVISION, sealPage, type PageQuery, type Projection } from "./chat-page-store";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -341,11 +342,7 @@ function loadWasm() {
       self.postMessage({ event: "reader_wasm", module: early });
       return init({ module_or_path: early });
     }
-    const response = await fetch(wasmUrl);
-    if (!response.ok) throw new Error("core_wasm_unavailable");
-    const module = response.headers.get("Content-Type")?.split(";")[0] === "application/wasm"
-      ? await WebAssembly.compileStreaming(response)
-      : await WebAssembly.compile(await response.arrayBuffer());
+    const module = await loadCoreModule(wasmUrl);
     // Both workers can instantiate the same compiled code. The chat reader owns its own
     // memory and session, and never needs a second download or compilation during opening.
     self.postMessage({ event: "reader_wasm", module });
