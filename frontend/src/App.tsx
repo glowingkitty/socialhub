@@ -14,6 +14,7 @@ import AppShell from "#lib/components/AppShell";
 import PeoplePage from "#lib/pages/PeoplePage";
 import GuestBrowse from "#lib/pages/GuestBrowse";
 import { useGuestAccount } from "#lib/backend/guest";
+import { connectionScan } from "#lib/connection-scan";
 import PostsPage from "#lib/pages/PostsPage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
@@ -54,6 +55,8 @@ const AccountGate = REAL_BACKEND ? RealAccountGate : null;
 function Screen({ section }: { section: Section }) {
   const page = usePage();
   const guestAccount = useGuestAccount();
+  // A scanned code opens over an empty page: no start page, and none of its pictures and requests, behind it.
+  if (guestAccount && section === "people" && connectionScan.link && connectionScan.code) return null;
   if (guestAccount && section !== "add_contact" && section !== "chats") return <GuestBrowse section={section} onSignup={() => guestAccount("signup")} />;
   switch (section) {
     case "people":

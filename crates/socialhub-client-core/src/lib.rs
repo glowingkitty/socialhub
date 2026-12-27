@@ -2097,8 +2097,9 @@ impl<T: Transport> Client<T> {
             self.state["outbox"].is_null(),
             "pending_outbox_requires_retry"
         );
-        self.sync_chat(chat_id)?;
+        // First the position the commit goes on top of, then everything up to it (see `group_commit`).
         let info = self.get(&format!("/chats/{chat_id}"))?;
+        self.sync_chat(chat_id)?;
         // Groups keep their sealed name/photo record through every change (groups.rs).
         if info["kind"] == "group" {
             return if remove {
