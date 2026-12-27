@@ -67,6 +67,11 @@ struct MessageComposer: View {
     @State private var cameraRequest: ChatCameraRequest?
 
     @State private var localDraft = ""
+    /// What the field shows: its own state, bound directly. Bound through closures to the model's store, a
+    /// busy phone set the field back to an older text while typing and a character was lost ("Se you",
+    /// 27 Dec 2026). `handedOver` is the text both sides agreed on last.
+    @State private var typed = ""
+    @State private var handedOver = ""
     private var draft: String {
         get { draftChatID.flatMap { model.chatDrafts[$0] } ?? localDraft }
         nonmutating set {
@@ -593,10 +598,17 @@ struct MessageComposer: View {
         secondaryPanel = nil
     }
 
+    /// The typed text goes to the draft (kept per chat, link preview, mentions, sending).
+    private func handOver() {
+        guard typed != handedOver else { return }
+        handedOver = typed
+        draft = typed
+    }
+
     private var inputWrap: some View {
         HStack(alignment: .bottom, spacing: 0) {
             if holding, let live, let hold { holdStrip(live, hold) } else {
-            TextField("", text: Binding(get: { draft }, set: { draft = $0 }), prompt: Text(hint).foregroundStyle(theme.muted), axis: .vertical)
+            TextField("", text: $typed, prompt: Text(hint).foregroundStyle(theme.muted), axis: .vertical)
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
                 .lineLimit(1...5)
@@ -628,7 +640,12 @@ struct MessageComposer: View {
                     mentionActive = (mentionActive + (press.key == .downArrow ? 1 : -1) + mentionRows.count) % mentionRows.count
                     return .handled
                 }
-                .onChange(of: draft) { _, _ in mentionActive = 0 }
+                .onChange(of: typed) { _, _ in handOver() }
+                .onChange(of: draft, initial: true) { _, _ in
+                    mentionActive = 0
+                    // Changed elsewhere: another chat, sent, an emoji, a mention, a kept draft.
+                    if draft != handedOver { handedOver = draft; typed = draft }
+                }
                 .accessibilityLabel(L10n.Chats.a11yMessage)
                 .accessibilityIdentifier("message-field")
             emojiToggle
@@ -1088,6 +1105,7 @@ struct MessageComposer: View {
     // MARK: Actions
 
     private func submit() {
+        handOver()
         if let voice, let onSendVoice {
             onSendVoice(voice)
             discardVoice()
