@@ -75,11 +75,10 @@ curl --fail -H "Host: ${staging_host}" http://127.0.0.1:18017/api/health
 curl --fail "https://${staging_host}/api/health"
 ```
 
-Open beta (owner decision, 29 Nov 2026): anyone can sign up with any email address
-until `SOCIALHUB_SIGNUP_CAP` email accounts exist (default 100 in `compose.staging.yaml`);
-after that new addresses get `403 signup_full` and the apps say the beta is full, while
-existing accounts keep logging in. The cap counts accounts that already exist, so no extra
-personal data is kept for it. The first `limits.promo.slots` (100) email-verified signups
+Open beta (owner decision, 27 Dec 2026): anyone can sign up with any email address, without a
+cap; after the launch promo new accounts are on the Free plan. `SOCIALHUB_SIGNUP_CAP` is empty by
+default. Set to a number, new addresses get `403 signup_full` once that many email accounts exist
+and the apps say the beta is full, while existing accounts keep logging in. The first `limits.promo.slots` (100) email-verified signups
 get the Plus plan free for 30 days (subscriptions.md); rate limits and post quotas stay on.
 
 The allow-list is optional now: set `SOCIALHUB_SIGNUP_EMAIL_ALLOWLIST=true` (and
