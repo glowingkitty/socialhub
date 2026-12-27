@@ -1659,12 +1659,39 @@ STATES.push(
 // `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.
 const privateNameMeasure = [".private-name-field", ".pnf-label", ".pnf-input", ".pnf-help", ".pnf-error"];
 STATES.push(...["default", "privateNamed", "privateFromGuest", "privateNameMissing", "privateSaving", "privateCropping", "privateChecking",
-  "privateNoFace", "privateDone", "public", "publicChecking", "publicDone"].map((variant) => ({
+  "privateNoFace", "privateDone", "privateLockdown", "public", "publicChecking", "publicDone"].map((variant) => ({
   id: `profile-photos-step-${variant}`, path: "/dev/preview/ProfilePhotosStep", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true,
   measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button",
     ...privateNameMeasure, ...profileImageMeasure],
 })));
+// Lockdown mode (screens approved on 25 Dec 2026; docs/specs/lockdown.md), refined design: the
+// states of LockdownSheet.preview.ts and LockdownNotice.preview.ts, and the Settings > Privacy row.
+// Apple: `-SHLockdownSheetPreview <variant>` and LockdownUITests, same names.
+const lockdownMeasure = [".lockdown-sheet", ".lockdown-tile", ".lockdown-limits li", ".lockdown-bar .main-button", ".lockdown-side"];
+const refinedQuery = (variant) => ({ ...variantQuery(variant), design: "refined" });
+const lockdownPlaces = { click: '[data-testid="lockdown-turn-on"]', waitFor: '[role="radiogroup"]' };
+STATES.push(
+  ...["default", "off", "busy"].map((variant) => ({
+    id: `lockdown-sheet-${variant}`, path: "/dev/preview/LockdownSheet", query: refinedQuery(variant),
+    devices: guestSocialDevices, explicit: true, measure: lockdownMeasure,
+  })),
+  ...["default", "comment", "like", "picture"].map((variant) => ({
+    id: `lockdown-notice-${variant}`, path: "/dev/preview/LockdownNotice", query: refinedQuery(variant),
+    devices: guestSocialDevices, explicit: true, measure: lockdownMeasure,
+  })),
+  { id: "lockdown-sheet-limits", path: "/dev/preview/LockdownSheet", query: refinedQuery("default"), devices: guestSocialDevices, explicit: true,
+    steps: [{ click: '[data-testid="lockdown-limits"]', waitFor: ".lockdown-limits" }], measure: lockdownMeasure },
+  { id: "lockdown-sheet-places", path: "/dev/preview/LockdownSheet", query: refinedQuery("settings"), devices: guestSocialDevices, explicit: true,
+    steps: [lockdownPlaces], measure: lockdownMeasure },
+  { id: "lockdown-sheet-confirmDelete", path: "/dev/preview/LockdownSheet", query: refinedQuery("settings"), devices: guestSocialDevices, explicit: true,
+    steps: [lockdownPlaces, { click: 'role=radio[name="Delete"]' }, { click: '[data-testid="lockdown-confirm"]', waitFor: '[data-testid="lockdown-delete"]' }],
+    measure: lockdownMeasure },
+  { id: "lockdown-sheet-confirmOff", path: "/dev/preview/LockdownSheet", query: refinedQuery("off"), devices: guestSocialDevices, explicit: true,
+    steps: [{ click: '[data-testid="lockdown-turn-off"]', waitFor: '[data-testid="lockdown-confirm"]' }], measure: lockdownMeasure },
+  { id: "settings-privacy-lockdown", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("privacy")],
+    measure: ['[data-testid="lockdown-setting"]'] },
+);
 // Backgrounds (29 Nov 2026; crop before upload 5 Dec 2026): ProfileBackgroundPicker.preview.ts
 // variants; Apple `-SHProfileBackgroundPreview <variant>` in ProfileBackgroundsUITests, same names.
 STATES.push(...["default", "publicEmpty", "preparing", "cropping", "repositioning", "checking", "explicit", "guidelines",

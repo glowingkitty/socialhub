@@ -104,8 +104,8 @@ test('saved public photo: no AI label (no outside check), with change and remove
 test('signup requires the private photo and allows skipping the public photo', async ({ page }) => {
   await preview(page, 'ProfilePhotosStep', 'privateNamed');
   await listen(page);
-  await expect(page.getByRole('heading', { name: 'Introduce yourself' })).toBeVisible();
-  await expect(page.getByText('Step 1 of 5 · photo required')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add a photo of your face' })).toBeVisible();
+  await expect(page.getByText('Step 2 of 5 · photo required')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await preview(page, 'ProfilePhotosStep', 'privateDone');
   await listen(page);
@@ -117,7 +117,7 @@ test('signup requires the private photo and allows skipping the public photo', a
 
   await preview(page, 'ProfilePhotosStep', 'public');
   await listen(page);
-  await expect(page.getByText('Step 2 of 5 · optional')).toBeVisible();
+  await expect(page.getByText('Step 1 of 5 · optional')).toBeVisible();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect.poll(() => events(page)).toEqual(['skip']);
 

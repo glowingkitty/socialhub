@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { skipProfilePhotos, PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
+import { dismissPlanWelcomeWhenShown, fillPrivateName, skipPublicPhoto, skipRemainingSignupSteps, PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
 
 // Guest onboarding against the real server (owner, 30 Nov 2026): a guest enters only their
 // private name (no username), connects with another guest by QR, and the other sees that name;
@@ -91,14 +91,17 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await form.getByLabel('Confirm password', { exact: true }).fill(PASSWORD);
     await form.getByRole('button', { name: 'Create account' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-signed-in', a.username, { timeout: 30_000 });
-    // Step 1 keeps the name from the guest phase (editable).
-    const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+    // Step 1 is the optional public photo; step 2 keeps the name from the guest phase (editable).
+    await dismissPlanWelcomeWhenShown(page);
+    await skipPublicPhoto(page);
+    const first = page.getByRole('dialog', { name: 'Add a photo of your face' });
     // Five steps since the contact-import step (f2b92855).
-    await expect(first.getByText('Step 1 of 5 · photo required')).toBeVisible();
+    await expect(first.getByText('Step 2 of 5 · photo required')).toBeVisible();
     await expect(first.getByRole('textbox', { name: 'Private name' })).toHaveValue(marco);
     await page.screenshot({ path: info.outputPath('signup-keeps-guest-name-phone.png') });
     await expect(first.getByRole('button', { name: 'Continue' })).toBeDisabled();
-    await skipProfilePhotos(page, marco);
+    await fillPrivateName(page, marco);
+    await skipRemainingSignupSteps(page);
 
     // The already-open profile and People card refresh without reloading the other browser.
     await expect(profile.getByText('Guest', { exact: true })).toHaveCount(0, { timeout: 30_000 });
