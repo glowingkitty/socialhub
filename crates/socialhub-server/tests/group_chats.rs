@@ -859,3 +859,56 @@ fn community_channels_keep_the_community_id_and_private_membership() {
         "community_message_limit",
     );
 }
+
+/// Two people who just met: the new chat holds one of Alice's two devices, and both Alice's first
+/// device and Bob's add the other one at the same moment (every new chat does this when it opens).
+/// Bob's commit lands while Alice's device is still claiming the package. Until 27 Dec 2026 Alice
+/// then committed on top of Bob's epoch with her older state: the server took it, and nobody in
+/// the chat could read the other again (`mls_rejected`, for good).
+fn two_devices_add_the_same_one(adapter: &str) {
+    let s = system();
+    let mut alice = s.user_adapter("alice", false, adapter);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", adapter, &mut alice);
+    let chat = bob.create_chat(&[id(&alice.account)]).unwrap();
+    alice.sync_chat(&chat).unwrap();
+
+    let mut alice2 = s.client();
+    alice2.adapter = adapter.into();
+    sign_in(&mut alice2, alice.email.as_str().unwrap(), PASSWORD).unwrap();
+    // Two free packages, so both can claim one.
+    alice2.enrol_pending(&[chat.clone(), chat.clone()]).unwrap();
+
+    let bob = std::rc::Rc::new(std::cell::RefCell::new(bob));
+    let (other, at) = (bob.clone(), chat.clone());
+    alice.transport.after_path = Some((
+        "/key-packages/".into(),
+        Box::new(move |_| {
+            let mut bob = other.borrow_mut();
+            assert_eq!(bob.maintain_group(&at)?["changed"], true);
+            Ok(())
+        }),
+    ));
+    // Refused, never a second commit on the same epoch.
+    let _ = alice.maintain_group(&chat);
+    assert!(alice.transport.after_path.is_none(), "the race did not run");
+    let mut bob = bob.borrow_mut();
+
+    bob.send_chat(&chat, "hello").unwrap();
+    assert_eq!(texts(&mut alice, &chat), ["hello"]);
+    alice.send_chat(&chat, "welcome").unwrap();
+    assert_eq!(texts(&mut bob, &chat), ["hello", "welcome"]);
+    // The second device is in, and everyone still agrees on the next commit.
+    assert_eq!(alice2.sync_chat(&chat).unwrap()["live_state"], "ready");
+    alice2.send_chat(&chat, "from my laptop").unwrap();
+    for c in [&mut alice, &mut *bob] {
+        assert!(texts(c, &chat).contains(&"from my laptop".to_string()));
+        c.maintain_group(&chat).unwrap();
+    }
+}
+
+#[test]
+fn two_devices_adding_the_same_one_never_split_the_chat() {
+    two_devices_add_the_same_one("openmls-pq");
+    two_devices_add_the_same_one("mls-rs");
+}

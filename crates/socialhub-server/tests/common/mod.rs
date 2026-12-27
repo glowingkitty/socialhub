@@ -16,6 +16,8 @@ pub struct Http {
     inner: reqwest::blocking::Client,
     pub before: Option<Hook>,
     pub after: Option<Hook>,
+    /// Once, after the answer to the next request whose path contains the text.
+    pub after_path: Option<(String, Hook)>,
     pub seen: Vec<String>,
     /// Everything each request sent (path, query, headers, JSON and body bytes as text), for
     /// tests that prove a secret never reaches the server.
@@ -43,6 +45,7 @@ impl Http {
                 .unwrap(),
             before: None,
             after: None,
+            after_path: None,
             seen: vec![],
             sent: vec![],
             lose_response: None,
@@ -106,6 +109,14 @@ impl Transport for Http {
         self.http_time += started.elapsed();
         self.bytes_down += body.len() as u64;
         if let Some(mut hook) = self.after.take() {
+            hook(&request)?;
+        }
+        if self
+            .after_path
+            .as_ref()
+            .is_some_and(|(path, _)| request.path.contains(path.as_str()))
+        {
+            let (_, mut hook) = self.after_path.take().unwrap();
             hook(&request)?;
         }
         if self
