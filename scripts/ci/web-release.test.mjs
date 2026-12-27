@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { earlierLooks, embedded, fixFiles, fixesIn, generated, guardedBy, oneChange, problems, privacyStageA, requireServer, reusable, screenCheck, serverRevision, shownDesign, timeLine, untouched } from './web-release.mjs';
+import { documentationOnly, earlierLooks, embedded, fixFiles, fixesIn, generated, guardedBy, oneChange, problems, privacyStageA, requireServer, reusable, screenCheck, serverRevision, shownDesign, timeLine, untouched } from './web-release.mjs';
 
 const i18n = 'frontend/src/lib/i18n';
 const buildRs = `const NAMESPACES: [&str; 2] = ["server", "email"];
@@ -54,8 +54,18 @@ test('a web release is dev’s whole web app with main’s embedded files, and n
 test('production must run main’s server, seen through earlier web-only releases', () => {
   const [server, web, old] = ['a', 'b', 'c'].map((letter) => letter.repeat(40));
   const messages = { [server]: 'Server', [web]: `Web release\n\nWeb-From: ${old}` };
-  assert.equal(serverRevision(web, (commit) => messages[commit], () => server), server);
-  assert.equal(serverRevision(server, (commit) => messages[commit]), server);
+  const docs = 'd'.repeat(40);
+  messages[docs] = 'README: new start page';
+  const parents = { [docs]: web, [web]: server };
+  const isDocs = (commit) => commit === docs;
+  assert.equal(serverRevision(web, (commit) => messages[commit], () => server, isDocs), server);
+  assert.equal(serverRevision(docs, (commit) => messages[commit], (commit) => parents[commit], isDocs), server);
+  assert.equal(serverRevision(server, (commit) => messages[commit], undefined, isDocs), server);
+  assert.ok(documentationOnly(['README.md', 'docs/pictures/header.webp', 'frontend/scripts/readme-pictures.mjs'], new Set()));
+  assert.ok(!documentationOnly(['README.md', 'docs/legal/terms.md'], new Set(['docs/legal/terms.md'])));
+  for (const file of ['crates/socialhub-server/src/api.rs', 'compose.yaml', 'frontend/scripts/i18n.mjs', 'frontend/src/App.tsx', 'infra/README.md'])
+    assert.ok(!documentationOnly(['README.md', file], new Set()), file);
+  assert.ok(!documentationOnly([], new Set()));
   assert.match(requireServer(server, { [old]: '2026-12-24T16:49:22Z', [server]: '2026-12-25T13:13:01Z' }), /runs main's code/);
   assert.throws(() => requireServer(server, { [server]: '2026-12-24T16:49:22Z', [old]: '2026-12-25T13:13:01Z' }), /not main's/);
   assert.throws(() => requireServer(server, {}), /unknown/);

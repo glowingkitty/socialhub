@@ -139,10 +139,19 @@ export function webRelease(revision, main, rehearsal = false) {
   return from;
 }
 
-/** The revision production's server must run: main's newest that is not itself a web-only release. */
-export function serverRevision(main, messageOf = (commit) => git('log', '-1', '--format=%B', commit), parentOf = (commit) => sha(`${commit}^`)) {
+/** Documentation and the scripts that draw its pictures, none of it built into the server (`kept`: what the server embeds). */
+export const documentationOnly = (files, kept) => files.length > 0
+  && files.every((file) => /^(README\.md$|docs\/|frontend\/scripts\/(readme-[\w-]+|landing-screens)\.mjs$)/.test(file) && !kept.has(file));
+function isDocumentation(commit) {
+  if (git('rev-parse', `${commit}^@`).trim().split('\n').length !== 1) return false;
+  const files = git('diff', '--name-only', '--no-renames', `${commit}^`, commit).split('\n').filter(Boolean);
+  return documentationOnly(files, new Set([...embeddedAt(`${commit}^`), ...embeddedAt(commit)]));
+}
+
+/** The revision production's server must run: main's newest that is neither a web-only release nor documentation alone. */
+export function serverRevision(main, messageOf = (commit) => git('log', '-1', '--format=%B', commit), parentOf = (commit) => sha(`${commit}^`), documentation = isDocumentation) {
   let commit = main;
-  while (trailer.test(messageOf(commit))) commit = parentOf(commit);
+  while (trailer.test(messageOf(commit)) || documentation(commit)) commit = parentOf(commit);
   return commit;
 }
 
