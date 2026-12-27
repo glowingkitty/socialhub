@@ -244,8 +244,23 @@ impl<T: Transport> Client<T> {
             self.state["outbox"].is_null(),
             "pending_outbox_requires_retry"
         );
+        // `info` names the epoch and position this commit goes on top of, and the server accepts
+        // it when they are current. The callers ask other things in between (claiming packages takes
+        // several round trips), so someone else's commit may be in `info` and not yet in this
+        // device's state: the commit would then be built on an older epoch and split the chat for
+        // good. Reading up to here first closes that; a commit made after `info` is refused by
+        // the server (`stale_chat_sequence`) and dropped below.
+        self.sync_chat(chat)?;
         let state = self.state["groups"][chat].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
+        // Another device was quicker with the same person's device.
+        let present = self.roster(chat)?;
+        ensure!(
+            !adds
+                .iter()
+                .any(|(account, device, _)| present.contains(&format!("{account}:{device}"))),
+            "409: stale_chat_sequence"
+        );
         let group = if let Some(account) = remove {
             let prefix = format!("{account}:");
             let roster = self.mls("members", Some(&state), json!({}))?;

@@ -29,6 +29,7 @@ import { STICKER_PACKS } from "../stickers";
 import { savedVoiceTranscript } from "../voice-transcripts";
 import { chatListOrder, isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
+import { takeEarlyCore } from "./core-early";
 import { installBackend } from "./index";
 import { hasOwnDetails } from "./own-details";
 import { isLastSeen, lastSeenState, timezoneOffset } from "../last-seen";
@@ -1744,26 +1745,32 @@ function readLocalChat(id: string): Promise<boolean> {
   return read;
 }
 
+/** Enrolls new devices and reconciles group membership from time to time while the chat is open. */
+async function maintainOpenChat(chat: Conversation) {
+  const { id } = chat;
+  const now = Date.now();
+  if (now - (lastChatMaintenance.get(id) ?? 0) < 30_000) return;
+  lastChatMaintenance.set(id, now);
+  await core("group_maintain", { id, limit: 40 }).catch(() => {});
+  // A newly signed-in device can read a direct chat but only send once it has been added
+  // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
+  if (!chat.group) {
+    const state = await core<{ live_state?: string }>("chat_live_state", { id, limit: 40 }).catch(() => null);
+    const enrolling = state?.live_state === "device_enrollment_pending";
+    if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
+  }
+}
+
 async function readChat(id: string) {
   const chat = demo.conversations.find((entry) => entry.id === id);
   if (!chat) return;
   await readLocalChat(id);
-  // Periodically enroll new devices and reconcile group membership while the chat is open.
-  const now = Date.now();
-  if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
-    lastChatMaintenance.set(id, now);
-    await core("group_maintain", { id, limit: 40 }).catch(() => {});
-    // A newly signed-in device can read a direct chat but only send once it has been added
-    // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
-    if (!chat.group) {
-      const state = await core<{ live_state?: string }>("chat_live_state", { id, limit: 40 }).catch(() => null);
-      const enrolling = state?.live_state === "device_enrollment_pending";
-      if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
-    }
-  }
   let list: ChatMessage[];
   try {
-    list = await core<ChatMessage[]>("chat_messages", { id, limit: 40 });
+    // The messages first: adding devices takes several round trips, and a new chat always starts with that.
+    const reading = core<ChatMessage[]>("chat_messages", { id, limit: 40 });
+    void maintainOpenChat(chat);
+    list = await reading;
     chat.hasOlder = list.length === 40;
   } catch (error) {
     // Removed from the group (or it closed): the list refresh drops it and says so once.
@@ -2325,7 +2332,16 @@ const socialSource = {
     const names = shownNames();
     const namesChanged = JSON.stringify(names) !== JSON.stringify(social.names);
     if (namesChanged || synced.connection_revision !== displayedConnectionRevision) {
-      if (namesChanged) social.names = names;
+      if (namesChanged) {
+        social.names = names;
+        // A direct chat's title is known now; the list's own refresh below waits for the network.
+        for (const chat of demo.conversations) {
+          const id = chat.personIds[0]?.slice(AUTHOR_PREFIX.length);
+          if (chat.group || chat.request || chat.personIds.length !== 1 || !names[id]) continue;
+          const title = displayName(id, names[id]);
+          if (chat.title !== title) chat.title = title;
+        }
+      }
       await refreshConnections();
       displayedConnectionRevision = synced.connection_revision;
       // Chat titles use the card names too (profile link chats).
@@ -3917,6 +3933,12 @@ async function initializeRealBackend() {
     return new Blob([buffer]);
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
+  const early = takeEarlyCore();
+  if (early) {
+    const channel = new MessageChannel();
+    worker.postMessage({ op: "early_core" }, [channel.port2]);
+    void early.then((module) => channel.port1.postMessage(module));
+  }
   worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; epoch?: number; fields?: number[]; module?: WebAssembly.Module }>) => {
     if (event.data.event === "diagnostic-request") {
       if (event.data.fields) record(events.request, ...event.data.fields);

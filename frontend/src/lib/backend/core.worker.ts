@@ -332,8 +332,15 @@ async function open() {
 }
 
 let wasm: Promise<unknown> | undefined;
+/** The module the page already loads (`core-early.ts`); none for most starts. */
+let earlyModule: Promise<WebAssembly.Module | undefined> | undefined;
 function loadWasm() {
   return wasm ??= (async () => {
+    const early = await earlyModule;
+    if (early) {
+      self.postMessage({ event: "reader_wasm", module: early });
+      return init({ module_or_path: early });
+    }
     const response = await fetch(wasmUrl);
     if (!response.ok) throw new Error("core_wasm_unavailable");
     const module = response.headers.get("Content-Type")?.split(";")[0] === "application/wasm"
@@ -559,25 +566,77 @@ self.onmessage = (event: MessageEvent<Incoming>) => {
     if (sendPermission?.id === m.id) sendPermission.reply(m.allowed === true);
     return;
   }
+  if (m.op === "early_core") {
+    earlyModule = new Promise((resolve) => {
+      event.ports[0].onmessage = (loaded: MessageEvent<WebAssembly.Module | undefined>) => resolve(loaded.data);
+      event.ports[0].onmessageerror = () => resolve(undefined);
+    });
+    return;
+  }
   if (m.op === "qr_port") {
     qrPort = event.ports[0] ?? null;
     queue = queue.then(pushQr).catch(() => {});
     return;
   }
-  queue = queue.then(async () => {
-    try {
-      if (m.cancellable) {
-        const allowed = await new Promise<boolean>((reply) => {
-          sendPermission = { id: m.id, reply };
-          self.postMessage({ id: m.id, event: "send_ready" });
-        });
-        sendPermission = undefined;
-        if (!allowed) throw new Error("send_cancelled");
-      }
-      const { result, transfer } = await handle(m);
-      self.postMessage({ id: m.id, ok: true, result }, transfer ?? []);
-    } catch (error) {
-      self.postMessage({ id: m.id, ok: false, error: error instanceof Error ? error.message : String(error) });
-    }
+  if (BACKGROUND.has(m.op) && !m.cancellable && !(AT_START.has(m.op) && !answered.has(m.op))) {
+    background.push(m);
+    nextBackground();
+    return;
+  }
+  foreground += 1;
+  queue = queue.then(() => answer(m)).then(() => {
+    foreground -= 1;
+    nextBackground();
   });
 };
+
+/**
+ * Regular looks for news, sent every few seconds. Every call blocks this worker on the network, so
+ * on a slow connection they filled the line and a tap waited behind all of them (27 Dec 2026: 1 to
+ * 6 s). They only read or reconcile, so anything the person asked for goes first. They keep their
+ * own order, one at a time, and at most one already running is waited for.
+ */
+const BACKGROUND = new Set(["contacts_sync", "contact_invites_sync", "peer_cards_sync", "connection_requests",
+  "connection_acceptance_notices", "message_requests", "chat_overview", "profile_image_status",
+  "profile_background_status", "scheduled_messages", "chat_reminders", "last_seen_activity", "private_profile_refresh"]);
+/** What the app shows from the start, the chats and people's names: in the first line until answered once. */
+const AT_START = new Set(["chat_overview", "peer_cards_sync"]);
+const answered = new Set<string>();
+const background: Incoming[] = [];
+let foreground = 0;
+let backgroundRunning = false;
+function nextBackground() {
+  if (backgroundRunning || foreground || !background.length) return;
+  backgroundRunning = true;
+  // A tap made while the last call blocked this worker is still waiting to be delivered: let it in first.
+  setTimeout(() => {
+    const m = foreground ? undefined : background.shift();
+    if (!m) {
+      backgroundRunning = false;
+      return;
+    }
+    queue = queue.then(() => answer(m)).then(() => {
+      backgroundRunning = false;
+      nextBackground();
+    });
+  }, 0);
+}
+
+async function answer(m: Incoming) {
+  try {
+    if (m.cancellable) {
+      const allowed = await new Promise<boolean>((reply) => {
+        sendPermission = { id: m.id, reply };
+        self.postMessage({ id: m.id, event: "send_ready" });
+      });
+      sendPermission = undefined;
+      if (!allowed) throw new Error("send_cancelled");
+    }
+    const { result, transfer } = await handle(m);
+    if (SIGN_IN.has(m.op)) answered.clear();
+    else if (AT_START.has(m.op)) answered.add(m.op);
+    self.postMessage({ id: m.id, ok: true, result }, transfer ?? []);
+  } catch (error) {
+    self.postMessage({ id: m.id, ok: false, error: error instanceof Error ? error.message : String(error) });
+  }
+}
