@@ -1,5 +1,7 @@
 # Architecture
 
+> **History, in parts.** Decisions and options from while the app was being designed; some open points below are settled. For today’s system, see [Architecture](../architecture/README.md).
+
 Updated: 2026-10-24. The target stack is confirmed below. The prototype now runs a Rust/Axum backend, Rust worker/CLI and native shared Rust client core over PostgreSQL/Dragonfly/S3. Production MLS selection remains open. See [migration evidence](../reports/rust-migration.md) for the acceptance scope and remaining web/Apple integration. Sources: [original and revised notes](source-notes.md), [decision log](README.md#interview-and-decision-log), and [implementation evidence](../implementation-plan.md).
 
 <a id="confirmed-stack-and-rendering-decisions--2026-10-20"></a>

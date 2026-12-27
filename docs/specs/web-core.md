@@ -1,5 +1,7 @@
 # Web app and shared Rust client core
 
+> **Partly out of date.** The limits and gaps in the table below have changed since. For today’s system, see [Architecture](../architecture/README.md).
+
 The public Vercel demo uses browser-local fixtures. The hidden `VITE_BACKEND_MODE=real` build runs in E2B and compiles the Rust client core to WebAssembly. The fixture build resolves the real entry point and WASM module to stubs.
 
 ## How the real build works
