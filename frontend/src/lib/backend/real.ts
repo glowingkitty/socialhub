@@ -3089,7 +3089,7 @@ const realBackend: Backend = {
   spaces: {
     async refresh() {
       const version = spaceCatalogVersion;
-      const phase = session.phase;
+      const signedIn = session.phase === "signed_in";
       type Spaces = { spaces: SpaceRow[] };
       // Open directories list thousands of places: the 500 nearest to the reader's city.
       const point = await cityPoint(circleContext(demo.me).city).catch(() => undefined);
@@ -3097,7 +3097,10 @@ const realBackend: Backend = {
       const { spaces } = session.phase === "signed_in"
         ? await core<Spaces>("spaces", { ...near, limit: 500 })
         : await publicCatalog<Spaces>(`spaces?limit=500${near ? `&lat=${near.lat.toFixed(5)}&lon=${near.lon.toFixed(5)}` : ""}`);
-      if (version !== spaceCatalogVersion || phase !== session.phase) return;
+      if (version !== spaceCatalogVersion) return;
+      // Signed in or out meanwhile: the other list counts, so ask again. The app merely finishing its
+      // start changes nothing about the public list (dropping it left visitors without any space).
+      if (signedIn !== (session.phase === "signed_in")) return realBackend.spaces!.refresh();
       demo.spaces = spaces.map(toSpace);
       if (session.phase === "signed_in") {
         spaceRows = spaces;
