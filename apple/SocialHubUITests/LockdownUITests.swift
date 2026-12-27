@@ -140,7 +140,13 @@ final class LockdownUITests: SocialHubUITestCase {
     /// The first of `identifiers` that comes into view counts.
     private func reach(_ app: XCUIApplication, _ identifiers: String..., line: UInt = #line) -> XCUIElement {
         for _ in 0..<14 {
-            if let id = identifiers.first(where: { app.buttons[$0].firstMatch.exists && app.buttons[$0].firstMatch.isHittable }) {
+            let window = app.windows.firstMatch.frame
+            // "Hittable" is also said of a button behind the bars or at the very edge: the tap then goes to
+            // the tab bar and nothing happens. Only one that stands clear of the bars counts.
+            let clear = { (button: XCUIElement) in
+                button.exists && button.isHittable && button.frame.minY > window.minY + 130 && button.frame.maxY < window.maxY - 190
+            }
+            if let id = identifiers.first(where: { clear(app.buttons[$0].firstMatch) }) {
                 return app.buttons[id].firstMatch
             }
             app.swipeUp(velocity: .slow)

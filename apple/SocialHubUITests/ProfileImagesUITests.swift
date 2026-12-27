@@ -169,7 +169,7 @@ final class ProfileImagesUITests: SocialHubUITestCase {
     /// Owner design (23 Dec 2026): both steps on the real profile header, the public picture
     /// first ("Step 1 of 5 · optional"), then the private name and face ("Step 2 of 5 · photo
     /// required") with one short line, "How we protect it" behind a tap and a quiet "I'd rather not".
-    func testSignupPhotoStepsPublicThenPrivateOnTheProfileHeader() {
+    func testSignupPublicPhotoStepOnTheProfileHeader() {
         step("public") { app in
             XCTAssertTrue(element(app, "profile-photos-header").exists, "the real profile header")
             XCTAssertEqual(element(app, "profile-name").label, "alex.rivers", "the public step shows the username")
@@ -194,6 +194,10 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             XCTAssertEqual(app.buttons["profile-photos-continue"].label, "Continue")
             XCTAssertFalse(element(app, "media-ai-label").exists)
         }
+    }
+
+    /// The second step, on its own: both together start the app too often for the time one test may take.
+    func testSignupPrivatePhotoStepOnTheProfileHeader() {
         step("default") { app in
             XCTAssertTrue(text(app, containing: "Step 2 of 5 · photo required").exists)
             XCTAssertEqual(element(app, "profile-photos-title").label, "Add a photo of your face")
