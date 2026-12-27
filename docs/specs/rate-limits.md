@@ -12,10 +12,10 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | What is counted | Guest | Account | Guest traffic per client IP | 429 detail |
 | --- | --- | --- | --- | --- |
 | Chat messages (kind `application`) | 30/min, 300/h, 1,000/day | 60/min, 1,500/h, 5,000/day | 120/min, 1,200/h, 5,000/day | `message_rate_limited` |
-| New connection requests (QR scan and `POST /connections/request`) | 20/day | 100/day | 60/day | `connection_rate_limited` |
+| New connection requests (QR scan and `POST /connections/request`) | 20/day | 100/day | 1,000/day | `connection_rate_limited` |
 | QR connections, counted at redemption for the person showing the code and for the scanner ([offline QR](offline-qr.md)) | 10/min, 200/h | 20/min, 400/h | — | `qr_rate_limited` |
-| Guest device registration (registration-challenge and register, each) | — | — | 20/h | `registration_rate_limited` |
-| Accounts created (`POST /auth/signup`, `POST /auth/device/upgrade`; after the email code checks out; not with the test-account secret) | — | — | 3/min, 10/h, 30/day (`signups_per_ip`, everyone) | `signup_rate_limited` |
+| Guest device registration (registration-challenge and register, each) | — | — | 200/h, 1,000/day | `registration_rate_limited` |
+| Accounts created (`POST /auth/signup`, `POST /auth/device/upgrade`; after the email code checks out; not with the test-account secret) | — | — | 20/min, 100/h, 300/day (`signups_per_ip`, everyone) | `signup_rate_limited` |
 | Connection code inspects (`POST /connections/code/inspect`) | 30/min, 300/h, 1,000/day | 30/min, 300/h, 1,000/day | 30/min, 300/h, 1,000/day | `rate_limited` |
 | Contact invites opened or redeemed (`POST /contact-invites/inspect`, `/redeem`, each) | — | 10/min, 60/h, 200/day | — | `rate_limited` |
 | Device pairing started (`POST /pairing`, no session) | — | — | 10/min, 60/h, 200/day (everyone) | `rate_limited` |
@@ -67,6 +67,9 @@ resets.
   alone can be multiplied by registering more devices. The per-IP numbers are several guests'
   worth, so a household or a venue's shared Wi-Fi still works, while one machine cycling
   through guest identities hits the address limit. Accounts are not limited per IP.
+- **A full room can sign up (owner, 27 Dec 2026).** At a conference hundreds of people share one
+  address. New guests, new accounts and guests' connection requests per address allow for that;
+  the limits per person, the email code and the guest proof of work stay as they were.
 - **Only new things count.** Idempotent retries (the same message id, the same request, the
   same QR slot) are not counted, nor are MLS commits and welcomes, and a refused attempt is not
   counted in any window.
@@ -86,7 +89,8 @@ fail-open. The numbers live in
 `Settings.limits` (`Limits::default()`); tests set small numbers, and `SOCIALHUB_LIMITS` (JSON)
 can override them on a server (for example a development server seeded with
 `socialhub-tui seed` and more than 100 members, which needs a larger account connection-request
-allowance).
+allowance). `per_ip` in that JSON must be complete, and a window that leaves out `minute`, `hour`
+or `day` has no limit for it.
 
 QR connections count when a scan creates a new request or a preview is redeemed, for both the
 showing and the scanning identity; repeating a scan of the same code is not counted. Showing a code

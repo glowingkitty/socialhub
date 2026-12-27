@@ -279,7 +279,8 @@ pub struct Limits {
 }
 
 fn default_signups_per_ip() -> Window {
-    Window::new(Some(3), Some(10), Some(30))
+    // Owner, 27 Dec 2026: a full room behind one address must be able to sign up.
+    Window::new(Some(20), Some(100), Some(300))
 }
 
 /// Raise the guest registration proof-of-work while registrations spike (owner, 6 Dec 2026).
@@ -545,8 +546,8 @@ impl Default for Limits {
             },
             per_ip: IpTier {
                 guest_messages: Window::new(Some(120), Some(1200), Some(5000)),
-                guest_connection_requests: Window::new(None, None, Some(60)),
-                guest_registrations: Window::new(None, Some(20), None),
+                guest_connection_requests: Window::new(None, None, Some(1000)),
+                guest_registrations: Window::new(None, Some(200), Some(1000)),
                 username_checks: Window::new(Some(30), None, None),
                 guest_profile_fetches: default_guest_profile_fetches(),
             },
@@ -1609,6 +1610,32 @@ mod tests {
             assert_eq!(q.next(24, &spike, 1), 24);
         }
     }
+
+    /// The live server got these numbers through `SOCIALHUB_LIMITS` before a release carried them
+    /// (27 Dec 2026). `per_ip` has to be complete there; everything else keeps its default.
+    #[test]
+    fn a_full_room_behind_one_address_can_sign_up() {
+        let l = Limits::default();
+        assert_eq!(
+            l.per_ip.guest_registrations,
+            Window::new(None, Some(200), Some(1000))
+        );
+        assert_eq!(
+            l.signups_per_ip,
+            Window::new(Some(20), Some(100), Some(300))
+        );
+        assert_eq!(
+            l.per_ip.guest_connection_requests,
+            Window::new(None, None, Some(1000))
+        );
+        let live: Limits = serde_json::from_str(LIVE_OVERRIDE).unwrap();
+        assert_eq!(live, l);
+        assert!(serde_json::from_str::<Limits>(
+            r#"{"per_ip":{"guest_registrations":{"hour":200,"day":1000}}}"#
+        )
+        .is_err());
+    }
+    const LIVE_OVERRIDE: &str = r#"{"per_ip":{"guest_messages":{"minute":120,"hour":1200,"day":5000},"guest_connection_requests":{"day":1000},"guest_registrations":{"hour":200,"day":1000},"username_checks":{"minute":30},"guest_profile_fetches":{"minute":60,"hour":600,"day":3000}},"signups_per_ip":{"minute":20,"hour":100,"day":300}}"#;
 
     #[test]
     fn ip_keys_do_not_contain_the_address() {
