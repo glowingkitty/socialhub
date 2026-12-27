@@ -1,4 +1,5 @@
 import { parseConnectionQr, type ConnectionCode } from "./connection-qr";
+import { heldLink } from "./connect-claim";
 import { observable } from "./store";
 
 /** `link`: the code came with the address (a phone's own camera), not from the scanner in the app. */
@@ -10,8 +11,10 @@ export function queueConnectionScan(code: ConnectionCode) {
 }
 
 export function captureConnectionScan() {
-  if (location.pathname !== "/connect") return;
-  const code = parseConnectionQr(location.href);
+  // Reloaded while connecting: the code is no longer in the address, this tab still holds it.
+  const link = location.pathname === "/connect" ? location.hash : heldLink();
+  if (!link) return;
+  const code = parseConnectionQr(`${location.origin}/connect${link}`);
   history.replaceState(history.state, "", "/#people");
   if (!code) return;
   queueConnectionScan(code);

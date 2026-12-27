@@ -3,7 +3,8 @@
 // (browser network emulation leaves those out). Measurement only.
 import net from 'node:net';
 
-export async function slowProxy({ rttMs, downKbps, upKbps }: { rttMs: number; downKbps: number; upKbps: number }) {
+/** `cut` sees every request line: "lost" drops the connection unsent, "unanswered" once the answer starts to arrive. */
+export async function slowProxy({ rttMs, downKbps, upKbps, cut }: { rttMs: number; downKbps: number; upKbps: number; cut?: (line: string) => 'lost' | 'unanswered' | undefined }) {
   const lane = (kbps: number) => {
     let free = 0;
     return (bytes: number) => {
@@ -41,6 +42,12 @@ export async function slowProxy({ rttMs, downKbps, upKbps }: { rttMs: number; do
       // One extra round trip: opening the connection.
       setTimeout(() => {
         const upstream = net.connect(Number(target[2] ?? 80), target[1] === 'localhost' ? '127.0.0.1' : target[1], () => {
+          if (cut) client.on('data', (chunk: Buffer) => {
+            const line = /^[A-Z]+ http:\/\/\S+/.exec(chunk.toString('latin1'))?.[0];
+            const how = line && cut(line);
+            if (how === 'lost') { upstream.destroy(); client.destroy(); }
+            else if (how) upstream.prependOnceListener('data', () => { upstream.destroy(); client.destroy(); });
+          });
           pipe(client, upstream, up);
           pipe(upstream, client, down);
           client.unshift(first);
