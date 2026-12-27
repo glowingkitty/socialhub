@@ -181,6 +181,18 @@ impl<T: Transport> Client<T> {
 
     pub fn preview_connection_code(&mut self, token: &str, key: Option<&str>) -> Result<Value> {
         let response = self.post_json("/connections/code/preview", json!({"token":token}))?;
+        self.open_code_preview(token, key, &response)
+    }
+
+    /// Checks and opens the server's answer to a preview. The web page asks for it before this core
+    /// has loaded (frontend/src/lib/connect-claim.ts); nothing in the answer is trusted before the
+    /// code itself names the same identity.
+    pub fn open_code_preview(
+        &mut self,
+        token: &str,
+        key: Option<&str>,
+        response: &Value,
+    ) -> Result<Value> {
         let peer = &response["peer"];
         ensure!(
             crate::qr_codes::code_names(token, peer)?,
