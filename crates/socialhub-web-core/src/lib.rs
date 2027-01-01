@@ -689,7 +689,11 @@ impl<T: Transport + Clone> Session<T> {
             "signup_prepare" => {
                 if self.client.is_anonymous() {
                     if self.client.token.is_null() {
-                        self.online_guest()?;
+                        match self.online_guest() {
+                            // No guest place left: `signup` uses this identity directly.
+                            Err(e) if socialhub_client_core::anonymous::is_guests_full(&e) => {}
+                            r => r?,
+                        }
                     } else {
                         // Recover a previously committed upgrade before changing the stored wrapper.
                         self.client.refresh_anonymous()?;
@@ -710,8 +714,16 @@ impl<T: Transport + Clone> Session<T> {
                 let verification_id = arg(args, "verification_id")?;
                 let code = arg(args, "code")?;
                 let contact_discovery = args["contact_discovery"].as_bool().unwrap_or(false);
-                if self.client.is_anonymous() {
-                    ensure!(!self.client.token.is_null(), "guest_signup_not_prepared");
+                if self.client.is_anonymous() && self.client.token.is_null() {
+                    ensure!(!self.client.bundle.is_null(), "guest_signup_not_prepared");
+                    self.client.signup_unregistered(
+                        email,
+                        username,
+                        verification_id,
+                        code,
+                        contact_discovery,
+                    )?;
+                } else if self.client.is_anonymous() {
                     if let Err(error) =
                         self.client
                             .upgrade_with_contact_discovery(email, username, verification_id, code, contact_discovery)

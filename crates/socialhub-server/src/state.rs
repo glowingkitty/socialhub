@@ -45,6 +45,10 @@ pub struct Settings {
     /// Dedicated private Discord webhook for content-free problem-report alerts.
     pub diagnostic_discord_webhook: Option<String>,
     pub catalog_removal_discord_webhook: Option<String>,
+    /// Private Discord webhook for the operator's numbers and warnings (totals only).
+    pub numbers_discord_webhook: Option<String>,
+    /// Costs, warning levels and the reports switch (`SOCIALHUB_NUMBERS` JSON; numbers.rs).
+    pub numbers: crate::numbers::NumbersSettings,
     /// Hex-encoded 32-byte VOPRF seed. The evaluator is unavailable when unset.
     pub contact_discovery_seed: Option<String>,
     /// Development snapshot of boxed contacts and a separate blind permit seed.
@@ -157,6 +161,8 @@ impl Default for Settings {
             identifier_key: None,
             diagnostic_discord_webhook: None,
             catalog_removal_discord_webhook: None,
+            numbers_discord_webhook: None,
+            numbers: crate::numbers::NumbersSettings::default(),
             contact_discovery_seed: None,
             contact_discovery_snapshot: None,
             contact_discovery_permit_seed: None,
@@ -228,12 +234,13 @@ impl Settings {
                     }
                     "signup_cap" => serde_json::from_str(&v)?,
                     "limits" | "moderation" | "ai_detection" | "csam" | "calls" | "billing"
+                    | "numbers"
                         if v.trim().is_empty() =>
                     {
                         continue
                     }
                     "cors_origins" | "limits" | "moderation" | "ai_detection" | "csam"
-                    | "calls" | "billing" => serde_json::from_str(&v)?,
+                    | "calls" | "billing" | "numbers" => serde_json::from_str(&v)?,
                     _ => Value::String(v),
                 };
                 m.insert(key, v);

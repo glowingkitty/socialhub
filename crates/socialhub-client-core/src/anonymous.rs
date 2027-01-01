@@ -6,6 +6,13 @@ use serde_json::{json, Value};
 pub const NO_BACKUP: &str =
     "There is no backup or sync without an account. Create an account to protect your contacts and chats.";
 
+/// The server has no place for another guest (`403`, docs/specs/guest-limit-and-numbers.md). The
+/// identity stays on the device; signing up works without becoming a guest first.
+pub const GUESTS_FULL: &str = "guest_signup_full";
+pub fn is_guests_full(error: &anyhow::Error) -> bool {
+    error.to_string().contains(GUESTS_FULL)
+}
+
 impl<T: Transport> Client<T> {
     pub fn is_anonymous(&self) -> bool {
         self.account["anonymous"] == true
@@ -150,6 +157,54 @@ impl<T: Transport> Client<T> {
             json!({"signup":signup,"signature":signature}),
         )?;
         self.install_device_login(&result, json!(email.trim().to_lowercase()))?;
+        self.persist()?;
+        Ok(self.account.clone())
+    }
+
+    /// Sign up with the identity this device made while the server had no guest place for it: the
+    /// same keys, id and local data, only never registered as a guest. Call
+    /// `prepare_upgrade_password` first.
+    pub fn signup_unregistered(
+        &mut self,
+        email: &str,
+        username: &str,
+        verification_id: &str,
+        code: &str,
+        contact_discovery: bool,
+    ) -> Result<Value> {
+        ensure!(
+            self.is_anonymous() && self.token.is_null(),
+            "unregistered_identity_required"
+        );
+        let email = email.trim().to_lowercase();
+        let mut body = json!({
+            "email":email, "username":username, "verification_id":verification_id,
+            "code":code, "bundle":self.bundle
+        });
+        if let Some(proof) = &self.password_proof {
+            body["password_verifier"] = json!(proof);
+        }
+        if contact_discovery {
+            body["contact_discovery"] = json!(true);
+        }
+        match self.post_json("/auth/signup", body) {
+            Ok(result) => self.install_device_login(&result, json!(email))?,
+            Err(error) => {
+                // The account may exist although its answer was lost: these keys open it then.
+                let challenge = self
+                    .post_json(
+                        "/auth/challenge",
+                        json!({"email":email,"auth_public_key":self.bundle["auth_public_key"]}),
+                    )
+                    .ok()
+                    .filter(|r| r["bundle"]["auth_public_key"] == self.bundle["auth_public_key"]);
+                let Some(response) = challenge else {
+                    return Err(error);
+                };
+                let login = self.complete_login(&response["challenge"])?;
+                self.install_device_login(&login, json!(email))?;
+            }
+        }
         self.persist()?;
         Ok(self.account.clone())
     }

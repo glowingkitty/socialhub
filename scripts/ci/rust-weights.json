@@ -40,6 +40,7 @@
   "group_calls": 19,
   "group_chats": 74,
   "group_links": 96,
+  "guest_limit": 60,
   "home_address": 17,
   "image_limits": 10,
   "interests": 20,

@@ -519,6 +519,7 @@ pub async fn deliver(s: &AppState, to: &str, email: &Email, id: &str, extra: Val
         write_mailbox(id, &mailbox.to_string())
             .map_err(|_| ApiError::new(500, "internal_error"))?;
     }
+    crate::numbers::add(s, "emails", 1).await;
     Ok(())
 }
 

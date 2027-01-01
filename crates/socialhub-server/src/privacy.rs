@@ -1372,13 +1372,14 @@ pub async fn tombstoned(conn: &mut PgConnection, id: &str) -> Result<bool> {
 }
 
 /// Delete guest identities whose device has not connected for [`GUEST_INACTIVE_DAYS`] (F7).
-/// Never an identity under moderation (suspended, pending review or with an active strike) or
+/// Never someone who signed up since (`device_origin` stays true after an upgrade), and never an
+/// identity under moderation (suspended, pending review or with an active strike) or
 /// under a legal hold:
 /// moderation never deletes an account; a person decides first (owner decision 30 Nov 2026).
 /// Runs outside the maintenance transaction (each erasure is its own transaction).
 pub async fn expire_inactive_guests(s: &AppState) -> Result<u64> {
     let ids: Vec<String> = sqlx::query_scalar(&format!(
-        "SELECT a.id FROM accounts a WHERE a.device_origin AND a.last_seen_at < now() - interval '{GUEST_INACTIVE_DAYS} days'
+        "SELECT a.id FROM accounts a WHERE a.device_origin AND a.email IS NULL AND a.last_seen_at < now() - interval '{GUEST_INACTIVE_DAYS} days'
            AND NOT EXISTS (SELECT 1 FROM account_restrictions r WHERE r.account_id=a.id AND (r.review_required OR r.suspended_until > now()))
            AND NOT EXISTS (SELECT 1 FROM strikes t WHERE t.account_id=a.id AND t.revoked_at IS NULL AND t.expires_at > now())
            AND a.id NOT IN ({held})

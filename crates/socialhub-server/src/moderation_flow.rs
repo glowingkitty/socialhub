@@ -1154,6 +1154,8 @@ async fn media_pass_of(
     let mut explicit_items = vec![];
     let mut asked = false;
     let mut unanswered = false;
+    // Items the provider was asked about, for the operator's daily sums.
+    let mut sent = std::collections::HashSet::new();
     let policy = sightengine_safety_policy(s);
     let mut failure = crate::provider_health::paused(state, "sightengine")
         .await
@@ -1187,6 +1189,7 @@ async fn media_pass_of(
             // `ai_detection_calls` counts AI checks; nudity uses the same request.
             asked = true;
             calls += u32::from(label);
+            sent.insert(*index);
             match crate::ai_detect::analyze_checked(s, image, models).await {
                 Ok(a) => {
                     if let Some(key) = key.filter(|_| cached.is_none()) {
@@ -1211,6 +1214,13 @@ async fn media_pass_of(
             fresh.retain(|i| i != index);
         }
     }
+    // A photo is one picture, a video its poster and keyframes.
+    let (videos, photos): (Vec<_>, Vec<_>) = items
+        .iter()
+        .filter(|(index, _)| sent.contains(index))
+        .partition(|(_, images)| images.len() > 1);
+    crate::numbers::add(state, "photos", photos.len() as i64).await;
+    crate::numbers::add(state, "videos", videos.len() as i64).await;
     labels.sort_by_key(|l| l["index"].as_u64().unwrap_or(0));
     let deferred = match failure.filter(|_| unanswered) {
         Some(f) => {
