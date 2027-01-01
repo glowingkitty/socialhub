@@ -127,6 +127,8 @@ struct NewPasswordStrength: View {
 struct LiveSignupForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    /// On the way to Plus: the App Store's payment follows.
+    var plus = false
     let done: () -> Void
     @State private var email = ""
     @State private var verification = ""
@@ -142,6 +144,7 @@ struct LiveSignupForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             AccountField(label: L10n.Onboarding.email, text: $email, identifier: "signup-email", readOnly: !verification.isEmpty, kind: .email)
+            if plus, verification.isEmpty { note(L10n.Billing.plusEmailNote, "plus-email-note") }
             if !verification.isEmpty {
                 Text(L10n.Onboarding.signupCodeSent(email: email))
                     .font(.lexend(13.6)).foregroundStyle(theme.muted)
@@ -169,8 +172,15 @@ struct LiveSignupForm: View {
                           identifier: "signup-submit", fillsRow: true, action: { submit() })
                 .disabled(busy)
                 .opacity(busy ? 0.6 : 1)
+            if plus { note(L10n.Billing.plusEmailPay, "plus-email-pay") }
         }
         .onAppear { if username.isEmpty { username = model.guest.username } }
+    }
+
+    private func note(_ text: String, _ identifier: String) -> some View {
+        Text(text).font(.lexend(13.6)).foregroundStyle(theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(identifier)
     }
 
     private func submit(resend: Bool = false) {
@@ -209,6 +219,7 @@ struct LiveSignupForm: View {
                     if let problem = try await live.newPasswordProblem(password) { error = problem; return }
                     try await live.signUp(email: address, username: username,
                                           password: password, verificationId: verification, code: code, contactDiscovery: contactDiscovery)
+                    if plus, live.isSignedIn { PlanStore.shared.startSignup() }
                     done()
                 }
             } catch {

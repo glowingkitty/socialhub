@@ -88,16 +88,21 @@ struct GuestSignupPreview: View {
     @State private var name = ""
     @State private var check: UsernameCheck?
     let fromProfile: Bool
+    /// On the way to Plus: no tabs, and payment follows.
+    let plus: Bool
     let onClose: () -> Void
 
-    init(initialTab: String = "Sign up", fromProfile: Bool = false, onClose: @escaping () -> Void) { // i18n-ignore: tab id
+    init(initialTab: String = "Sign up", fromProfile: Bool = false, plus: Bool = false, onClose: @escaping () -> Void) { // i18n-ignore: tab id
         _tab = State(initialValue: initialTab)
         self.fromProfile = fromProfile
+        self.plus = plus
         self.onClose = onClose
     }
 
     /// Tab ids (English, also used by `guest.signupTab`); shown through `tabLabel`.
     private let tabs = ["Sign up", "Log in", "Link device"] // i18n-ignore: tab ids
+
+    private var forPlus: Bool { plus && tab == "Sign up" } // i18n-ignore: tab id
 
     private func tabLabel(_ id: String) -> String {
         switch id {
@@ -114,7 +119,7 @@ struct GuestSignupPreview: View {
     private var content: some View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text(tabLabel(tab)).font(.lexend(22, .semibold)).accessibilityAddTraits(.isHeader)
+                    Text(forPlus ? L10n.Billing.plusSignUp : tabLabel(tab)).font(.lexend(22, .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     if fromProfile {
                         ProfileButton(title: L10n.Common.back, kind: .outline, identifier: "profile-login-back", action: onClose)
@@ -128,36 +133,38 @@ struct GuestSignupPreview: View {
                         .accessibilityLabel(L10n.Common.close)
                     }
                 }
-                HStack(spacing: 3) {
-                    ForEach(tabs, id: \.self) { label in
-                        Button {
-                            tab = label
-                        } label: {
-                            Text(tabLabel(label))
-                                .font(.lexend(12.8, tab == label ? .semibold : .regular))
-                                .foregroundStyle(tab == label ? theme.ink : theme.muted)
-                                .frame(maxWidth: .infinity, minHeight: 42)
-                                .background(tab == label ? theme.surface : .clear,
-                                            in: RoundedRectangle(cornerRadius: 11.2))
-                                .contentShape(Rectangle())
+                if !forPlus {
+                    HStack(spacing: 3) {
+                        ForEach(tabs, id: \.self) { label in
+                            Button {
+                                tab = label
+                            } label: {
+                                Text(tabLabel(label))
+                                    .font(.lexend(12.8, tab == label ? .semibold : .regular))
+                                    .foregroundStyle(tab == label ? theme.ink : theme.muted)
+                                    .frame(maxWidth: .infinity, minHeight: 42)
+                                    .background(tab == label ? theme.surface : .clear,
+                                                in: RoundedRectangle(cornerRadius: 11.2))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(tab == label ? .isSelected : [])
+                            .accessibilityIdentifier(label == "Log in" ? "account-login-tab" : "") // i18n-ignore: tab id
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(tab == label ? .isSelected : [])
-                        .accessibilityIdentifier(label == "Log in" ? "account-login-tab" : "") // i18n-ignore: tab id
                     }
+                    .padding(3)
+                    .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel(L10n.People.guestAccountOptions)
                 }
-                .padding(3)
-                .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14))
-                .accessibilityLabel(L10n.People.guestAccountOptions)
                 if tab == "Sign up", !fromProfile, let reason = model.guest.signupReason { // i18n-ignore: tab id
                     Text(reason).font(.lexend(13.6)).foregroundStyle(theme.muted)
                         .accessibilityIdentifier("signup-reason")
                 }
-                if model.guest.isLive {
+                if model.guest.isLive || forPlus {
                     switch tab {
                     case "Log in": LiveLoginForm(done: onClose) // i18n-ignore: tab id
                     case "Link device": LiveLinkDeviceForm(done: onClose) // i18n-ignore: tab id
-                    default: LiveSignupForm(done: onClose)
+                    default: LiveSignupForm(plus: plus, done: onClose)
                     }
                 } else {
                     if tab == "Sign up" { // i18n-ignore: tab id
@@ -168,6 +175,10 @@ struct GuestSignupPreview: View {
                         .font(.lexend(14))
                         .foregroundStyle(theme.muted)
                         .accessibilityIdentifier("guest-signup-web-only")
+                }
+                if forPlus {
+                    TextLink(title: L10n.Billing.plusHaveAccount) { tab = "Log in" } // i18n-ignore: tab id
+                        .accessibilityIdentifier("plus-have-account")
                 }
             }
     }

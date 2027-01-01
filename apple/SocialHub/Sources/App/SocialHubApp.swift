@@ -376,7 +376,7 @@ struct RootView: View {
                     GuestSignupPreview(initialTab: "Log in", fromProfile: true, onClose: model.guest.closeProfileLogin) // i18n-ignore: tab id
                         .transition(.opacity)
                 } else if model.guest.signupOpen {
-                    GuestSignupPreview(initialTab: model.guest.signupTab) { model.guest.signupOpen = false }
+                    GuestSignupPreview(initialTab: model.guest.signupTab, plus: model.guest.signupForPlus) { model.guest.signupOpen = false }
                         .transition(.opacity)
                 }
             }
@@ -395,6 +395,7 @@ struct RootView: View {
     private func privacy(_ content: some View) -> some View {
         content
             .modifier(KeepSafeHost())
+            .modifier(PlusSignupHost())
             // Paid plans (Features/Plans): the upgrade sheet and the launch promo's welcome note
             // over the whole app; StoreKit's transaction listener from launch.
             // Lockdown mode's code setup (Features/Privacy/Lockdown.swift).
@@ -408,7 +409,7 @@ struct RootView: View {
             .overlay {
                 let live = model.guest.live
                 PlanSheetsLayer(
-                    signupInProgress: live?.signupPhotoStep != nil || live?.signupBackgroundStep == true
+                    signupInProgress: PlanStore.shared.signup != nil || live?.signupPhotoStep != nil || live?.signupBackgroundStep == true
                         || live?.signupInterestsStep == true || live?.signupPeopleStep == true
                 )
             }

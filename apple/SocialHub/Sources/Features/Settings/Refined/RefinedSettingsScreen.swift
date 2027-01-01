@@ -45,9 +45,8 @@ struct RefinedSettingsScreen: View {
         .accessibilityHidden(showsPlansOverview)
         .overlay {
             if showsPlansOverview {
-                PlansOverviewView(price: PlanStore.shared.plusPrices, busy: PlanStore.shared.busy != nil, onBack: back, onGuest: close) {
-                    Task { await PlanStore.shared.purchase(plan: "plus", interval: "month") }
-                }
+                PlansOverviewView(price: PlanStore.shared.plusPrices, busy: PlanStore.shared.busy != nil, onBack: back, onGuest: close,
+                                  onPlus: PlanStore.shared.startSignup)
                 .transition(.opacity)
             }
         }
