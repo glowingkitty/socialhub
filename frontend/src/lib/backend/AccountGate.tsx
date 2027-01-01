@@ -820,7 +820,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     setGuestRoute(null);
   }, [phase, guestRoute]);
   useEffect(() => {
-    if (phase === "signed_in" && session.ownPrivateMissing && !lockdownState.on && !signupPhotos.step) signupPhotos.step = "private";
+    // Back from paying for Plus the page is new, and so is the profile: its steps start at the first one.
+    if (phase === "signed_in" && session.ownPrivateMissing && !lockdownState.on && !signupPhotos.step) signupPhotos.step = plusSignup.pending ? nextSignupStep("account") : "private";
   }, [phase, session.ownPrivateMissing, signupPhotos.step]);
   // No username on screen (owner, 28 Nov 2026); tests and styles read the signed-in state here.
   const signedInAs = phase === "signed_in" ? session.status?.account?.username ?? "" : null;
