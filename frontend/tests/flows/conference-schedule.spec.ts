@@ -7,6 +7,9 @@ import { expect, test } from '@playwright/test';
 
 const OPENING = '40c3-67fc59ed-a487-5e7c-97bf-1a508a460e10';
 
+// The demo's conference was from 27 to 30 December 2026: the tests stay before it, or nothing can be joined any more.
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z')));
+
 test('sessions are starred only after the conference is marked, and the footer names the source', async ({ page }) => {
   await page.goto(`/?panel=event:${OPENING}#events`);
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
