@@ -66,7 +66,7 @@ pub const IMMEDIATE_CATEGORIES: &[&str] = &["threat"];
 /// Whether a strike freezes the account at once: a credible threat in something published or
 /// about to be. A single word in an interest tag is not enough.
 pub fn freezes(category: &str, source: &str) -> bool {
-    category == "threat" && matches!(source, "attempt" | "report")
+    category == "threat" && matches!(source, "attempt" | "report" | "message")
 }
 
 /// Guideline categories in plain words (the apps' `CATEGORY_LABELS`), in `lang`.
@@ -701,7 +701,7 @@ fn ordinal(n: usize) -> String {
 
 /// Give an account a strike (a confirmed report on a post or comment of any audience —
 /// `version_key` names that post version, so it can only ever get one — or repeated rejected
-/// attempts via [`record_attempt`]; `source` is `report`, `attempt` or `tag`) and apply its
+/// attempts via [`record_attempt`]; `source` is `report`, `message`, `attempt` or `tag`) and apply its
 /// consequence: the second active strike pauses public posting, the third suspends the account
 /// pending a person's review. Returns the standing, whether it is suspended now and the strike
 /// id (`None` when this version already had its strike); the caller commits and then calls
@@ -897,8 +897,15 @@ pub async fn create_notice(
     .bind(strike_id)
     .fetch_one(&mut *tx)
     .await?;
+    let from_message: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM strikes WHERE id=$1 AND source='message')")
+            .bind(strike_id)
+            .fetch_one(&mut *tx)
+            .await?;
     let kind = if frozen {
         "account_frozen"
+    } else if from_message {
+        "message_strike"
     } else if root_id.is_some_and(|r| r != post_id) {
         "comment_hidden"
     } else {
@@ -935,6 +942,7 @@ pub fn notice_email(
     let name = match kind {
         "account_frozen" => "accountFrozen",
         "comment_hidden" => "hiddenComment",
+        "message_strike" => "messageStrike",
         _ => "hiddenPost",
     };
     let category = category_label(lang, category);

@@ -141,7 +141,11 @@ fn project<'a>(
         if body["control"].is_null() {
             if let Some(id) = event["id"].as_str() {
                 indexes.insert(id, messages.len());
-                messages.push((event, body.clone(), MessageState::default()));
+                messages.push((
+                    event,
+                    crate::franking::without_key(body),
+                    MessageState::default(),
+                ));
             }
             continue;
         }

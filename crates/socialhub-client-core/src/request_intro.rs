@@ -157,16 +157,13 @@ mod tests {
     use super::*;
 
     fn photo(w: u32, h: u32) -> Vec<u8> {
+        drawn(w, h, |x, y| [(x * 255 / w) as u8, (y * 255 / h) as u8, 90])
+    }
+    fn drawn(w: u32, h: u32, pixel: impl Fn(u32, u32) -> [u8; 3]) -> Vec<u8> {
         let mut out = std::io::Cursor::new(vec![]);
-        image::RgbImage::from_fn(w, h, |x, y| {
-            image::Rgb([
-                (x * 31 % 251) as u8,
-                (y * 17 % 241) as u8,
-                (x * y % 199) as u8,
-            ])
-        })
-        .write_to(&mut out, image::ImageFormat::Png)
-        .unwrap();
+        image::RgbImage::from_fn(w, h, |x, y| image::Rgb(pixel(x, y)))
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
         out.into_inner()
     }
     fn sealed_plain(key: &Value, ctx: &Value, name: Value, picture: &[u8]) -> Vec<u8> {
@@ -195,6 +192,16 @@ mod tests {
         assert_eq!(opened["name"], "Marco");
         let back = image::load_from_memory(&decoded(&opened["picture"]).unwrap()).unwrap();
         assert_eq!(back.width().max(back.height()), EDGE);
+        // Noise, which hardly compresses, is made smaller until it fits.
+        let noise = small_picture(&drawn(2000, 1500, |x, y| {
+            [
+                (x * 31 % 251) as u8,
+                (y * 17 % 241) as u8,
+                (x * y % 199) as u8,
+            ]
+        }))
+        .unwrap();
+        assert!(noise.len() <= PICTURE_MAX);
         let opened = verified(&none, &ctx, &key["public_key"]).unwrap();
         assert_eq!(opened, json!({"name":null,"picture":null}));
     }

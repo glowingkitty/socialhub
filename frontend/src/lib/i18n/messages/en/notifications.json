@@ -115,6 +115,7 @@
   "testNotRegisteredReason": "This device isn’t registered for notifications: {reason}.",
   "testUploadFailed": "This device couldn’t register with the server: {reason}.",
   "moderationPostHidden": "Your post was hidden",
+  "moderationMessage": "One of your messages breaks the guidelines",
   "moderationCommentHidden": "Your comment was hidden",
   "moderationFrozen": "Your account is frozen",
   "moderationFrozenBody": "See why, and what you can do.",

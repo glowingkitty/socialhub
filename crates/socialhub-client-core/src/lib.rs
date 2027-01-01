@@ -30,6 +30,7 @@ pub mod contacts;
 pub mod crosspost;
 pub mod disappearing;
 pub mod event_marks;
+pub mod franking;
 pub mod group_links;
 pub mod grouping;
 pub mod groups;
@@ -1789,13 +1790,18 @@ impl<T: Transport> Client<T> {
         }
         self.sync_chat(&chat_id)?;
         let info = self.get(&format!("/chats/{chat_id}"))?;
+        let (body, commitment) =
+            franking::seal(&pending["body"], &chat_id, text(&self.account["id"])?)?;
         let state = &self.state["groups"][&chat_id];
         ensure!(!state.is_null(), "device_enrollment_pending");
         let result = self.mls(
             "send",
             Some(state),
-            json!({"plaintext":encoded(canonical(&pending["body"])?) }),
+            json!({"plaintext":encoded(canonical(&body)?) }),
         )?;
+        if let Some(commitment) = commitment {
+            pending["request"]["commitment"] = json!(commitment);
+        }
         let message = &mut pending["request"]["packet"]["message"];
         message["epoch_id"] = info["epoch_id"].clone();
         message["mls_message"] = result["message"].clone();
@@ -1805,7 +1811,7 @@ impl<T: Transport> Client<T> {
         );
         let key = self.archive_key(&chat_id, text(&info["epoch_id"])?)?;
         let archive = crypto(
-            json!({"key":key,"plaintext":encoded(canonical(&pending["body"])?),"context":context}),
+            json!({"key":key,"plaintext":encoded(canonical(&body)?),"context":context}),
             "seal",
         )?;
         pending["request"]["packet"]["message"]["archive"] = archive;
@@ -2435,6 +2441,10 @@ impl<T: Transport> Client<T> {
                         }
                         Err(error) => return Err(error),
                     };
+                    // A message its sender made impossible to report is no message.
+                    let body = body.filter(|body| {
+                        franking::matches(body, &item["commitment"], chat_id, &m["sender_id"])
+                    });
                     if let Some(body) = body {
                         if m["kind"] == "application" {
                             self.keep_community_record(
@@ -2444,7 +2454,7 @@ impl<T: Transport> Client<T> {
                                 &item["created_at"],
                             );
                         }
-                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":message_summaries::localize(body)}))?;
+                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"tag":item["tag"],"body":message_summaries::localize(body)}))?;
                     }
                     // Stored in `state` (history or MLS state); the platform acknowledges it
                     // after its durable commit (`flush_relay_acks`).
@@ -2876,10 +2886,11 @@ impl<T: Transport> Client<T> {
     ) -> Result<(Value, Value)> {
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
+        let (franked, commitment) = franking::seal(body, chat_id, text(&self.account["id"])?)?;
         let result = self.mls(
             "send",
             Some(&state),
-            json!({"plaintext":encoded(canonical(body)?)}),
+            json!({"plaintext":encoded(canonical(&franked)?)}),
         )?;
         // The server's guest cap (docs/specs/rate-limits.md); refuse before anything is queued.
         if self.is_anonymous() {
@@ -2894,7 +2905,7 @@ impl<T: Transport> Client<T> {
         );
         let key = self.archive_key(chat_id, text(&info["epoch_id"])?)?;
         let archive = crypto(
-            json!({"key":key,"plaintext":encoded(canonical(body)?),"context":context}),
+            json!({"key":key,"plaintext":encoded(canonical(&franked)?),"context":context}),
             "seal",
         )?;
         let mut packet = self.chat_message(
@@ -2909,6 +2920,9 @@ impl<T: Transport> Client<T> {
         packet["message"]["message_id"] = json!(id);
         packet["signature"] = self.sign(&packet["message"], false)?;
         let mut request = json!({"expected_sequence":info["sequence"],"packet":packet});
+        if let Some(commitment) = commitment {
+            request["commitment"] = json!(commitment);
+        }
         if info["community_id"].is_string() {
             let count = body["media"].as_array().map_or(0, Vec::len)
                 + usize::from(body["sticker"].is_object())
@@ -2985,7 +2999,10 @@ impl<T: Transport> Client<T> {
                         "open",
                     )?["plaintext"],
                 )?;
-                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":message_summaries::localize(body)}));
+                if !franking::matches(&body, &item["commitment"], chat_id, &m["sender_id"]) {
+                    continue;
+                }
+                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"tag":item["tag"],"body":message_summaries::localize(body)}));
             }
             let next = number(&response["next_cursor"])?;
             ensure!(

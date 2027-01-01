@@ -115,6 +115,7 @@
   "testNotRegisteredReason": "Dieses Gerät ist nicht für Mitteilungen registriert: {reason}.",
   "testUploadFailed": "Dieses Gerät konnte sich nicht beim Server registrieren: {reason}.",
   "moderationPostHidden": "Dein Beitrag wurde ausgeblendet",
+  "moderationMessage": "Eine deiner Nachrichten verstößt gegen die Richtlinien",
   "moderationCommentHidden": "Dein Kommentar wurde ausgeblendet",
   "moderationFrozen": "Dein Konto ist eingefroren",
   "moderationFrozenBody": "Sieh dir den Grund an und was du tun kannst.",

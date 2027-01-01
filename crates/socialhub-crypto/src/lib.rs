@@ -70,6 +70,39 @@ fn commitment_mac(key: &[u8], post_id: &str) -> Hmac<Sha256> {
     mac.update(post_id.as_bytes());
     mac
 }
+/// Message franking (docs/specs/report-evidence.md "Chats"): the sender's commitment to one
+/// message. `key` is 32 random bytes that travel inside the encryption, `scope` the chat (or the
+/// message request) and `body` the message without the key. It reveals nothing without the key.
+pub fn message_commitment(key: &[u8], scope: &str, sender: &str, body: &Value) -> Result<String> {
+    Ok(b64(message_mac(key, scope, sender, body)?
+        .finalize()
+        .into_bytes()))
+}
+/// Constant-time check of a disclosed message against the sender's commitment.
+pub fn verify_message_commitment(
+    key: &[u8],
+    scope: &str,
+    sender: &str,
+    body: &Value,
+    commitment: &str,
+) -> bool {
+    let Ok(tag) = STANDARD.decode(commitment) else {
+        return false;
+    };
+    key.len() == 32
+        && message_mac(key, scope, sender, body).is_ok_and(|mac| mac.verify_slice(&tag).is_ok())
+}
+fn message_mac(key: &[u8], scope: &str, sender: &str, body: &Value) -> Result<Hmac<Sha256>> {
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC takes any key length");
+    mac.update(b"socialhub/message-franking/v1\0");
+    // Ids never contain a zero byte, so the parts can't run into each other.
+    for part in [scope, sender] {
+        mac.update(part.as_bytes());
+        mac.update(&[0]);
+    }
+    mac.update(&canonical(body)?);
+    Ok(mac)
+}
 /// Check a registration nonce against a domain-separated SHA-256 work target.
 pub fn registration_work(challenge_id: &str, nonce: &str, counter: u64, bits: u8) -> bool {
     let mut work = Sha256::new();

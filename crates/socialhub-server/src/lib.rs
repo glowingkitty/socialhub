@@ -30,6 +30,7 @@ pub mod diagnostic_reports;
 pub mod directory;
 pub mod email;
 pub mod error;
+pub mod franking;
 pub mod gatherings;
 pub mod group_links;
 pub mod http;

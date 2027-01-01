@@ -3163,7 +3163,13 @@ impl<T: Transport + Clone> Session<T> {
                         .unwrap_or_default();
                     let evidence =
                         json!({"text":args["text"],"chat_id":args["chat_id"],"images":images});
-                    self.authed(|c| c.report(kind, id, reason, note, evidence.clone()))?
+                    // What this device can prove (message franking) is added here.
+                    self.authed(|c| match kind {
+                        "message" | "message_request" => {
+                            c.report_message(kind, id, reason, note, evidence.clone())
+                        }
+                        _ => c.report(kind, id, reason, note, evidence.clone()),
+                    })?
                 }
             }
             "post_hide" => {

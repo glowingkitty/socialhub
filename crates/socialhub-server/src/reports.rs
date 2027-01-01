@@ -12,8 +12,10 @@
 //!   with it: the content is verified and no audience key ever leaves a device. Its media
 //!   manifests (inside the body) let the server decrypt that post's photos for the check. A
 //!   post report carries nothing else: supplied text or pictures are refused;
-//! - chat message, profile or message request: what the reporter's client sends (text and up to
-//!   four images), marked unverified. It never leads to a strike, a removal or a CSAM
+//! - chat message or message request: the message with the key and tag that prove who wrote it
+//!   (message franking, franking.rs): verified, and it counts like a reported post;
+//! - profile, or a message that can't be proven (older app, restored backup): what the reporter's
+//!   client sends (text and up to four images), marked unverified. It never leads to a strike, a removal or a CSAM
 //!   suspension of the reported account. The known-CSAM matcher is reserved for public media.
 //!
 //! A post is checked right away, with "Reported as: <category>" appended to its text, and the
@@ -179,6 +181,106 @@ struct Evidence {
     /// Chat message: the conversation it was sent in.
     #[serde(default)]
     chat_id: Option<String>,
+    /// Chat message: the message itself and, if edited, its newest edit, with the keys and tags
+    /// that prove who wrote it (franking.rs).
+    #[serde(default)]
+    messages: Vec<crate::franking::Message>,
+    /// Message request: the same, proven against the commitment stored with it.
+    #[serde(default)]
+    request: Option<crate::franking::Request>,
+}
+
+/// What a chat report proves: the author, the text and media descriptions, and the key that names
+/// the message, so however often it is edited and reported it gives one strike.
+struct Proven {
+    author: String,
+    text: String,
+    media: bool,
+    bodies: Vec<Value>,
+    version: String,
+}
+/// The proven content of a reported chat message. None when nothing was disclosed (an older app)
+/// or the server no longer has the tag's key; an error when the evidence doesn't add up.
+async fn proven_message(
+    c: &mut PgConnection,
+    d: &ReportCreate,
+    reporter: &str,
+) -> Result<Option<Proven>> {
+    let Some(first) = d.evidence.messages.first() else {
+        return Ok(None);
+    };
+    let bad = || ApiError::invalid("evidence_does_not_match");
+    let chat = d.evidence.chat_id.as_deref().ok_or_else(bad)?;
+    // The reporter is or was in that chat and reports someone else's message.
+    let member: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND account_id=$2)",
+    )
+    .bind(chat)
+    .bind(reporter)
+    .fetch_one(c)
+    .await?;
+    if !member
+        || first.message_id != d.target_id
+        || first.sender_id == reporter
+        || d.evidence.messages.len() > 2
+    {
+        return Err(bad());
+    }
+    for (i, message) in d.evidence.messages.iter().enumerate() {
+        // The second one can only be the same author's edit of the first.
+        let control = &message.body["control"];
+        let fits = if i == 0 {
+            control.is_null()
+        } else {
+            control["kind"] == "edit"
+                && control["message"] == first.message_id.as_str()
+                && message.sender_id == first.sender_id
+        };
+        if !fits {
+            return Err(bad());
+        }
+        if !message.verify(chat)? {
+            return Ok(None);
+        }
+    }
+    let bodies: Vec<Value> = d.evidence.messages.iter().map(|m| m.body.clone()).collect();
+    Ok(Some(proven(
+        &first.sender_id,
+        &format!("message\n{}", first.message_id),
+        bodies,
+    )))
+}
+fn proven(author: &str, name: &str, bodies: Vec<Value>) -> Proven {
+    Proven {
+        author: author.to_owned(),
+        text: bodies
+            .iter()
+            .map(crate::franking::text_of)
+            .filter(|t| !t.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        media: bodies.iter().any(crate::franking::has_media),
+        version: keyed("message-version", name),
+        bodies,
+    }
+}
+/// What is kept of a proven message for the reviewer: text and media, nothing else it carried
+/// (places, previews, replies).
+fn kept(proven: &Proven, chat: Option<&str>, images: usize) -> Value {
+    let media: Vec<&Value> = proven
+        .bodies
+        .iter()
+        .flat_map(|b| {
+            b["media"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .chain([&b["attachment"], &b["sticker"]])
+        })
+        .filter(|v| v.is_object())
+        .collect();
+    json!({"text":proven.text,"media":media,"images":images,"chat_id":chat,
+           "version":proven.version,"evidence":"message_franking"})
 }
 
 /// A private post sealed with a key commitment: the disclosed content key must be the one the
@@ -564,7 +666,9 @@ async fn create(
     // chats, profiles and message requests carry what the reporter's device decrypted, and
     // that stays unverified (docs/specs/report-evidence.md).
     let supplied = d.evidence.text.is_some() || !d.evidence.images.is_empty();
-    if (d.target_kind == "post" && supplied)
+    if (d.target_kind != "message" && !d.evidence.messages.is_empty())
+        || (d.target_kind != "message_request" && d.evidence.request.is_some())
+        || (d.target_kind == "post" && supplied)
         || (d.target_kind != "post" && d.evidence.post_key.is_some())
     {
         return Err(ApiError::invalid("evidence_not_accepted"));
@@ -620,6 +724,8 @@ async fn create(
     let mut public = false;
     // The moderation context: a reported post or comment, or other reported content.
     let mut check_context: &'static str = "report";
+    // A chat message or message request whose author and content are proven.
+    let mut franked: Option<Proven> = None;
     let (subject, text, media, verified, stored): (Option<String>, String, Value, bool, Value) =
         match d.target_kind.as_str() {
             "post" => {
@@ -659,32 +765,55 @@ async fn create(
                 } else if kind == "message_request" {
                     // Only its recipient can report a message request; the text is what their
                     // device decrypted (the server holds ciphertext only), so it stays unverified.
-                    let sender: Option<String> = sqlx::query_scalar(
-                        "SELECT sender_id FROM message_requests WHERE id=$1 AND recipient_id=$2",
+                    let row: Option<(String, Option<String>)> = sqlx::query_as(
+                        "SELECT sender_id,commitment FROM message_requests WHERE id=$1 AND recipient_id=$2",
                     )
                     .bind(&d.target_id)
                     .bind(&a.id)
                     .fetch_optional(&s.pool)
                     .await?;
-                    Some(sender.ok_or_else(ApiError::unavailable)?)
+                    let (sender, commitment) = row.ok_or_else(ApiError::unavailable)?;
+                    if let (Some(request), Some(commitment)) = (&d.evidence.request, &commitment) {
+                        request.verify(&d.target_id, &sender, commitment)?;
+                        franked = Some(proven(
+                            &sender,
+                            &format!("request\n{}", d.target_id),
+                            vec![request.body.clone()],
+                        ));
+                    }
+                    Some(sender)
                 } else {
                     d.evidence.chat_id.as_deref().map(opaque_id).transpose()?;
-                    None
+                    let mut c = s.pool.acquire().await?;
+                    franked = proven_message(&mut c, &d, &a.id).await?;
+                    franked.as_ref().map(|p| p.author.clone())
                 };
-                let text = d.evidence.text.clone().unwrap_or_default();
-                (
-                    subject,
-                    text.clone(),
-                    Value::Null,
-                    false,
-                    json!({"text":text,"images":d.evidence.images.len(),"chat_id":d.evidence.chat_id}),
-                )
+                if let Some(p) = &franked {
+                    // Proven: what the reporter typed or sent along doesn't count.
+                    (
+                        subject,
+                        p.text.clone(),
+                        Value::Null,
+                        true,
+                        kept(p, d.evidence.chat_id.as_deref(), d.evidence.images.len()),
+                    )
+                } else {
+                    let text = d.evidence.text.clone().unwrap_or_default();
+                    (
+                        subject,
+                        text.clone(),
+                        Value::Null,
+                        false,
+                        json!({"text":text,"images":d.evidence.images.len(),"chat_id":d.evidence.chat_id}),
+                    )
+                }
             }
         };
     // Child-safety reports go to a person after any public hash check. Private media and
     // unverified pictures are never submitted for automated review.
     let manual = reason == "child_safety"
         || category == "child_safety"
+        || franked.as_ref().is_some_and(|p| p.media)
         || (!public
             && (!d.evidence.images.is_empty()
                 || media.as_array().is_some_and(|items| !items.is_empty())));
@@ -798,21 +927,32 @@ async fn create(
         .ok();
     let mut tx = s.pool.begin().await?;
     let Some(k) = key else {
-        // Profiles and chat messages: unverified content, so no strike; an answer only.
+        // Profiles, and chat messages this device couldn't prove: an answer only, no strike.
         let result = verdict.as_ref().map(result_of).unwrap_or("unavailable");
         // A removal needs verified content: a person confirms it. A priority report is never
         // dismissed by the model either.
-        let result = if result == "removed" || (urgent && result == "allowed") {
-            "review"
-        } else {
-            result
-        };
+        // Only proven content counts against its author (docs/specs/report-evidence.md).
+        let result =
+            if (result == "removed" && franked.is_none()) || (urgent && result == "allowed") {
+                "review"
+            } else {
+                result
+            };
         let (status, decision) = report_state(result, urgent);
         sqlx::query("INSERT INTO reports(id,reporter_id,target_kind,target_id,subject_id,reason,note,evidence,verified,verdict,category,status,decision,decided_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,CASE WHEN $12='open' THEN NULL ELSE now() END)")
             .bind(&d.id).bind(&a.id).bind(&d.target_kind).bind(&d.target_id).bind(&subject).bind(&reason).bind(&d.note).bind(&stored).bind(verified).bind(verdict.as_ref().map(|v| v.value())).bind(&category).bind(status).bind(decision)
             .execute(&mut *tx).await?;
         outbox(&mut tx, &d.id).await?;
+        let strike = match (&franked, &verdict) {
+            (Some(p), Some(v)) if result == "removed" => {
+                message_strike(&mut tx, &s, p, &d.target_id, &v.category, &v.reason).await?
+            }
+            _ => None,
+        };
         tx.commit().await?;
+        if let Some(strike) = strike {
+            strike.tell(&s).await;
+        }
         if urgent {
             notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
         }
@@ -929,6 +1069,54 @@ async fn create(
     let mut result = answer(crate::i18n::of(&a), &d.id, hide, row.as_ref(), false);
     result["reported_at"] = json!(created_at);
     Ok(Json(result))
+}
+
+/// A strike for a proven chat message or message request, told to its author after the commit.
+struct MessageStrike {
+    author: String,
+    standing: Value,
+    suspended: bool,
+    notice: String,
+}
+impl MessageStrike {
+    async fn tell(&self, s: &AppState) {
+        crate::strikes::after_strike(s, &self.author, &self.standing, self.suspended).await;
+        crate::strikes::notify_author(s, &self.notice).await;
+    }
+}
+/// One strike per message, however many people report it: `None` if it already had one. The
+/// message itself stays on the devices it reached.
+async fn message_strike(
+    tx: &mut PgConnection,
+    s: &AppState,
+    p: &Proven,
+    message: &str,
+    category: &str,
+    reason: &str,
+) -> Result<Option<MessageStrike>> {
+    let (standing, suspended, id) = crate::strikes::add_strike(
+        tx,
+        s,
+        &p.author,
+        Some(message),
+        category,
+        reason,
+        Some(&p.version),
+        "message",
+    )
+    .await?;
+    let Some(id) = id else {
+        return Ok(None);
+    };
+    let notice =
+        crate::strikes::create_notice(tx, s, &p.author, message, None, Some(&id), category, reason)
+            .await?;
+    Ok(Some(MessageStrike {
+        author: p.author.clone(),
+        standing,
+        suspended,
+        notice,
+    }))
 }
 
 /// What a priority reporter is told: unless the post was removed, a person decides.
@@ -1213,10 +1401,57 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
                 .bind(id)
                 .execute(&state.pool)
                 .await?;
-            Ok(json!({"reports":1}))
+            let mut changed = json!({"reports":1});
+            if status == "actioned" {
+                if let Some(standing) = decide_message(state, id, note).await? {
+                    changed["standing"] = standing;
+                }
+            }
+            Ok(changed)
         }
         None => decide_post(state, id, action, note, None).await,
     }
+}
+
+/// A person found a proven message to break the guidelines: its author gets the strike. None for
+/// an unverified report, which never counts against anyone.
+async fn decide_message(
+    state: &AppState,
+    report: &str,
+    note: &str,
+) -> anyhow::Result<Option<Value>> {
+    let row: Option<(String, String, String, Option<String>)> = sqlx::query_as(
+        "SELECT target_id,subject_id,category,evidence::jsonb->>'version' FROM reports
+         WHERE id=$1 AND verified AND target_kind IN ('message','message_request') AND subject_id IS NOT NULL",
+    )
+    .bind(report)
+    .fetch_optional(&state.pool)
+    .await?;
+    let Some((target, author, category, version)) = row else {
+        return Ok(None);
+    };
+    let proven = Proven {
+        author,
+        text: String::new(),
+        media: false,
+        bodies: vec![],
+        version: version.unwrap_or_else(|| keyed("message-version", &target)),
+    };
+    let reason = if note.is_empty() {
+        moderation::reason(&category).to_owned()
+    } else {
+        note.to_owned()
+    };
+    let mut tx = state.pool.begin().await?;
+    let strike = message_strike(&mut tx, state, &proven, &target, &category, &reason)
+        .await
+        .map_err(|e| anyhow::anyhow!(e.detail))?;
+    tx.commit().await?;
+    let Some(strike) = strike else {
+        return Ok(None);
+    };
+    strike.tell(state).await;
+    Ok(Some(strike.standing))
 }
 
 async fn decide_post(

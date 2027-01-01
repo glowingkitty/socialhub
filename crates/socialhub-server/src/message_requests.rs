@@ -98,6 +98,9 @@ struct Send {
     /// The sender's private name and picture, sealed to the recipient.
     #[serde(default)]
     intro: Option<Value>,
+    /// The sender's commitment to the text (franking.rs); none from older apps.
+    #[serde(default)]
+    commitment: Option<String>,
 }
 async fn send(
     State(s): State<AppState>,
@@ -116,6 +119,9 @@ async fn send(
     }
     if !crate::invite_links::valid_sealed(&d.message, MESSAGE_CHARS)
         || !crate::invite_links::valid_sealed(&d.sender_copy, MESSAGE_CHARS)
+        || d.commitment
+            .as_deref()
+            .is_some_and(|c| !crate::franking::valid_commitment(c))
         || d.intro.as_ref().is_some_and(|i| !valid_intro(i))
     {
         return Err(ApiError::invalid("invalid_message_request"));
@@ -189,7 +195,7 @@ async fn send(
     )
     .await?;
     sqlx::query(
-        "INSERT INTO message_requests(id,sender_id,recipient_id,message,sender_copy,intro) VALUES($1,$2,$3,$4,$5,$6)",
+        "INSERT INTO message_requests(id,sender_id,recipient_id,message,sender_copy,intro,commitment) VALUES($1,$2,$3,$4,$5,$6,$7)",
     )
     .bind(&d.id)
     .bind(&a.id)
@@ -197,6 +203,7 @@ async fn send(
     .bind(&d.message)
     .bind(&d.sender_copy)
     .bind(&d.intro)
+    .bind(&d.commitment)
     .execute(&mut *tx)
     .await
     .map_err(|e| match e {
@@ -233,6 +240,7 @@ type ListRow = (
     String,
     Option<Value>,
     bool,
+    Option<String>,
 );
 const PERSON: &str = "p.username,
     coalesce(nullif(left(p.public_profile::jsonb->>'name', 40), ''), p.username) AS name,
@@ -256,6 +264,7 @@ fn row_view(r: ListRow, incoming: bool) -> Value {
         auth,
         pq,
         intro,
+        commitment,
     ) = r;
     let state = if !incoming && state == "declined" {
         "pending".to_owned()
@@ -269,7 +278,8 @@ fn row_view(r: ListRow, incoming: bool) -> Value {
         person["auth_public_key"] = json!(auth);
         person["pq"] = pq;
     }
-    let mut v = json!({"id": id, "state": state, "chat_id": chat_id, "created_at": created_at});
+    let mut v = json!({"id": id, "state": state, "chat_id": chat_id, "created_at": created_at,
+        "commitment": commitment});
     if incoming {
         v["sender"] = person;
         v["message"] = sealed;
@@ -294,7 +304,7 @@ async fn list(
         &["pending", "accepted"]
     };
     let incoming: Vec<ListRow> = sqlx::query_as(&format!(
-        "SELECT r.id, r.sender_id, r.state, r.message::jsonb, r.chat_id, r.created_at, {PERSON}, r.intro IS NOT NULL
+        "SELECT r.id, r.sender_id, r.state, r.message::jsonb, r.chat_id, r.created_at, {PERSON}, r.intro IS NOT NULL, r.commitment
          FROM message_requests r JOIN accounts p ON p.id = r.sender_id
          WHERE r.recipient_id=$1 AND r.state = ANY($2)
            AND NOT EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=r.sender_id)
@@ -308,7 +318,7 @@ async fn list(
         vec![]
     } else {
         sqlx::query_as(&format!(
-            "SELECT r.id, r.recipient_id, r.state, r.sender_copy::jsonb, r.chat_id, r.created_at, {PERSON}, false
+            "SELECT r.id, r.recipient_id, r.state, r.sender_copy::jsonb, r.chat_id, r.created_at, {PERSON}, false, r.commitment
              FROM message_requests r JOIN accounts p ON p.id = r.recipient_id
              WHERE r.sender_id=$1 ORDER BY r.created_at, r.id"
         ))
