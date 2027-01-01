@@ -294,6 +294,7 @@ impl<T: Transport> Client<T> {
             "post",
             &root_id,
             None,
+            None,
             payload["text"].as_str(),
             excerpt.as_deref(),
         );

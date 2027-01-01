@@ -105,8 +105,22 @@ pub fn voice_preview(duration_ms: u64, transcript: Option<&str>) -> String {
     }
 }
 
+/// The sender's name in one recipient's preview. The private name is for people who may know it:
+/// connections (`known`) and the members of a private group. Everyone else, such as a community's
+/// members, a public post's author or someone who gets a message request, sees the username.
+/// A guest has no username; whoever they write to directly knows the private name from their card.
+fn preview_name(private: &str, username: Option<&str>, known: bool, direct: bool) -> String {
+    match username.filter(|n| !n.is_empty()) {
+        _ if known => private.to_owned(),
+        Some(username) => username.to_owned(),
+        None if direct => private.to_owned(),
+        None => "Someone".to_owned(),
+    }
+}
+
 impl<T: Transport> Client<T> {
-    /// How this account names itself in previews: the private name, else the username.
+    /// How this account names itself to people who know it: the private name, else the username.
+    /// Never for others; those get [`preview_name`].
     pub fn notification_name(&self) -> String {
         self.own_private_name()
             .filter(|n| !n.trim().is_empty())
@@ -169,7 +183,7 @@ impl<T: Transport> Client<T> {
 
     /// The recipient devices' keys for `scope` (`("chat", id)` or `("post", id)`), without this
     /// device and without the account's own devices (the server never pushes the sender).
-    fn recipient_keys(&mut self, scope: &str, id: &str) -> Result<Vec<(String, String)>> {
+    fn recipient_keys(&mut self, scope: &str, id: &str) -> Result<Vec<(String, String, String)>> {
         let cache_key = format!("{scope}:{id}");
         let now = (self.wall_clock)();
         let cached = self
@@ -201,6 +215,7 @@ impl<T: Transport> Client<T> {
             .filter(|d| d["account_id"] != me && d["device_id"] != self.device_id.as_str())
             .filter_map(|d| {
                 Some((
+                    d["account_id"].as_str()?.to_owned(),
                     d["device_id"].as_str()?.to_owned(),
                     d["public_key"].as_str()?.to_owned(),
                 ))
@@ -210,20 +225,31 @@ impl<T: Transport> Client<T> {
     }
 
     /// Previews sealed to every recipient device of `scope`: `{device_id: sealed}`. Empty when
-    /// the keys can't be fetched (the recipients then see the generic text).
+    /// the keys can't be fetched (the recipients then see the generic text). `chat`: the chat's
+    /// record for a message or call, `None` for a post.
     pub(crate) fn sealed_previews(
         &mut self,
         scope: &str,
         id: &str,
+        chat: Option<&Value>,
         group: Option<&str>,
         text: Option<&str>,
         post: Option<&str>,
     ) -> Value {
-        let plaintext =
-            socialhub_crypto::notify::preview(&self.notification_name(), group, text, post);
+        let private = self.notification_name();
+        let username = self.account["username"].as_str().map(str::to_owned);
+        let in_group = chat.is_some_and(|info| info["kind"] == "group");
+        let private_group = in_group
+            && chat.is_some_and(|info| !info["community_id"].is_string())
+            && !self.state["community_chats"][id].is_string();
+        let direct = chat.is_some() && !in_group;
+        let connections = self.active_connection_ids();
         let devices = self.recipient_keys(scope, id).unwrap_or_default();
         let mut out = Map::new();
-        for (device, key) in devices {
+        for (account, device, key) in devices {
+            let known = private_group || connections.contains(&account);
+            let from = preview_name(&private, username.as_deref(), known, direct);
+            let plaintext = socialhub_crypto::notify::preview(&from, group, text, post);
             if let Ok(sealed) = socialhub_crypto::notify::seal(&key, &plaintext) {
                 out.insert(device, json!(sealed));
             }
@@ -247,12 +273,19 @@ impl<T: Transport> Client<T> {
         } else {
             None
         };
-        Some(self.sealed_previews("chat", chat, group.as_deref(), Some(&text), None))
+        Some(self.sealed_previews(
+            "chat",
+            chat,
+            Some(info),
+            group.as_deref(),
+            Some(&text),
+            None,
+        ))
     }
 
     /// The previews of a call start (no text; voice or video travels in the push itself).
-    pub(crate) fn call_previews(&mut self, chat: &str) -> Value {
-        self.sealed_previews("chat", chat, None, None, None)
+    pub(crate) fn call_previews(&mut self, chat: &str, info: &Value) -> Value {
+        self.sealed_previews("chat", chat, Some(info), None, None, None)
     }
 
     /// The post's short text for like and comment notifications ("Anna liked your post" /
@@ -279,6 +312,19 @@ pub fn open_preview(private_key: &str, sealed: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strangers_get_the_username_never_the_private_name() {
+        let name = |username, known, direct| preview_name("Marco", username, known, direct);
+        // Connections and the members of a private group.
+        assert_eq!(name(Some("kitty"), true, false), "Marco");
+        // A community's members, a public post's author, someone who gets a message request.
+        assert_eq!(name(Some("kitty"), false, false), "kitty");
+        assert_eq!(name(Some("kitty"), false, true), "kitty");
+        // Guests: named only to the person they write to.
+        assert_eq!(name(None, false, true), "Marco");
+        assert_eq!(name(Some(""), false, false), "Someone");
+    }
 
     #[test]
     fn post_excerpts_use_text_title_or_media() {
