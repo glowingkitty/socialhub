@@ -39,7 +39,7 @@ final class EventAnswer {
         busy = true
         let leaving = going(event) || pending(event)
         if leaving || Self.answersAtOnce(event) {
-            if !model.joinNeedsAccount { show(Shown(going: !leaving, interested: false)) }
+            if leaving || !model.joinsAsGuest || model.guest.hasProfile { show(Shown(going: !leaving, interested: false)) }
         }
         Task {
             if leaving { await model.leave(event) } else { await model.join(event) }
@@ -52,7 +52,7 @@ final class EventAnswer {
         guard !busy else { return }
         busy = true
         let next = !interested(event)
-        if !model.joinNeedsAccount { show(Shown(going: false, interested: next)) }
+        show(Shown(going: false, interested: next))
         Task {
             await model.setInterested(event, next)
             shown = nil

@@ -3110,12 +3110,15 @@ const realBackend: Backend = {
       async set(audience) { return applyAudience((await core<MarkedPreferences>("event_audience", { audience })).event_audience); },
     },
     async rsvp(id, status) {
+      // A guest's device registers with the server at the first event of a member.
+      await connectDevice("event");
       const rsvp = await core<CoreItemView["rsvp"]>(status ? "event_rsvp" : "event_leave", status ? { id, status } : { id });
       if (session.phase !== "signed_in") rememberGuestJoin("events", id, status === "going");
       await applyRsvp(id, rsvp);
     },
     // The answers are sealed to the host inside the core; the server stores ciphertext.
     async signup(id, answers) {
+      await connectDevice("event");
       const rsvp = await core<CoreItemView["rsvp"]>("event_signup", { id, answers });
       if (session.phase !== "signed_in") rememberGuestJoin("events", id, true);
       await applyRsvp(id, rsvp);

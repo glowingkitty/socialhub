@@ -212,7 +212,7 @@ struct EventButtons: View {
         if own && event.body != nil && !sample {
             RefinedRoundButton(icon: .pencil, label: L10n.Events.editEvent, tone: .soft, size: RefinedTokens.actionButton, iconSize: 26,
                                identifier: "event-edit") { model.itemSheet = .event(event) }
-        } else if !own && !answer.pending(event) && !answer.declined(event) && !over {
+        } else if !model.joinsAsGuest && !own && !answer.pending(event) && !answer.declined(event) && !over {
             let interested = answer.interested(event)
             RefinedRoundButton(icon: .star, label: L10n.Events.rsvpInterested, tone: .soft, size: RefinedTokens.actionButton, iconSize: 28,
                                filled: interested, identifier: "event-interested") { answer.star(event, in: model) }

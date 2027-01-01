@@ -149,8 +149,9 @@ extension LiveSession {
     }
 
     /// Going, interested, not going; nil leaves. The event's counts update in place.
+    /// Without an account: going or not, for public events (the star is kept in an account).
     public func rsvp(_ id: String, status: RsvpStatus?) async throws {
-        guard phase == .signedIn else { throw CoreError.accountRequired }
+        guard phase == .signedIn || (phase == .guest && status != .interested) else { throw CoreError.accountRequired }
         // Interested is private (never sent to the server); not going and leaving clear it.
         if status == .interested {
             try await setInterested(id, true, listing: isListing(id))
@@ -173,7 +174,7 @@ extension LiveSession {
     /// Sign up ("going") with the event's form; the core seals the answers to the host (web
     /// real.ts `events.signup`).
     public func signup(_ id: String, answers: [String: String]) async throws {
-        guard phase == .signedIn else { throw CoreError.accountRequired }
+        guard phase == .signedIn || phase == .guest else { throw CoreError.accountRequired }
         let result = try await call("event_signup", ["id": .string(id), "answers": .object(answers.mapValues { .string($0) })])
         try await applyRsvp(id, result)
     }

@@ -378,9 +378,10 @@ struct SignupSheet: View {
         Task {
             do {
                 try await model.signup(event.id, answers: answers)
-                model.notify(approval ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
+                let waits = approval || model.joinWaits(event.id)
+                model.notify(waits ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
                 close()
-                if !approval { model.openCalendar(afterJoining: event, interested: false) }
+                if !waits { model.openCalendar(afterJoining: event, interested: false) }
             } catch {
                 self.error = ItemCopy.error(error)
             }

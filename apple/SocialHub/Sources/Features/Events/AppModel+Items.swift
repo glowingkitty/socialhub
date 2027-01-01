@@ -63,12 +63,14 @@ extension AppModel {
                         ItemPerson(id: id, name: name)
                     }
                 }
+                await showGuestJoins()
             }
             return
         }
         guard let live = liveItems else { return }
         restoreFeedCache()
         Task {
+            await keepGuestJoins(live)
             try? await live.refreshEvents()
             mirrorLive()
             loadLiveMedia()
@@ -122,6 +124,8 @@ extension AppModel {
         if let live = liveItems {
             try await live.rsvp(id, status: status)
             mirrorLive()
+        } else if joinsAsGuest {
+            try await guestAnswer(id, joined: status == .going) { try await $0.rsvp(id, status: status) }
         } else if catalogEvents.first(where: { $0.id == id })?.isListingLike == true {
             // The demo's community listings: interested is a private mark on this device.
             if status == .interested { interestedEvents.insert(id); joinedListings.remove(id) } else { interestedEvents.remove(id) }
@@ -140,6 +144,8 @@ extension AppModel {
         if let live = liveItems {
             try await live.signup(id, answers: answers)
             mirrorLive()
+        } else if joinsAsGuest {
+            try await guestAnswer(id, joined: true) { try await $0.signup(id, answers: answers) }
         } else {
             var next = state
             try ItemFixtures.signup(id, answers: answers, in: &next)

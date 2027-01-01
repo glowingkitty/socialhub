@@ -43,7 +43,8 @@ struct JoinButton: View {
 
     /// Interested: a quiet star beside Join; filled when on. Private, shown to people you met.
     @ViewBuilder private var starButton: some View {
-        if event.own != true && !pending && !declined && !over {
+        // Marking an event is kept in an account.
+        if !model.joinsAsGuest && event.own != true && !pending && !declined && !over {
             Button(action: toggleInterest) {
                 HStack(spacing: 6) {
                     Image(systemName: interested ? "star.fill" : "star")
@@ -67,7 +68,8 @@ struct JoinButton: View {
         guard !busy else { return }
         busy = true
         let next = !interested
-        if !model.joinNeedsAccount { shown = (false, next); Haptics.like() }
+        shown = (false, next)
+        Haptics.like()
         Task {
             await model.setInterested(event, next)
             shown = nil
@@ -97,10 +99,10 @@ struct JoinButton: View {
         }
     }
 
-    /// Joining needs a form or an approval first (nothing to show yet), or an account.
+    /// Joining needs a form, an approval or an introduction first (nothing to show yet).
     private var answersAtOnce: Bool {
-        if model.joinNeedsAccount { return false }
         if going || pending { return true }
+        if model.joinsAsGuest && !model.guest.hasProfile { return false }
         return event.isListingLike || event.own == true
             || ((event.body?.signup?.questions ?? []).isEmpty && event.body?.signup?.approval != true)
     }
@@ -119,10 +121,8 @@ struct JoinButton: View {
 }
 
 extension AppModel {
-    var joinNeedsAccount: Bool { guest.isLive && guest.live?.isSignedIn != true }
-
     func join(_ event: EventItem) async {
-        if joinNeedsAccount { notify(L10n.Events.joinNeedsAccount); return }
+        guard await readyToJoin() else { return }
         let own = event.own == true || event.hostId == state.me.id
         let listing = event.isListingLike
         if !own && !listing && !(event.body?.signup?.questions ?? []).isEmpty {
@@ -135,17 +135,21 @@ extension AppModel {
             else if asks { try await signup(event.id, answers: [:]) }
             else { try await answer(event.id, .going) }
             seedConferenceChange(event.id)
-            notify(asks ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
-            if !asks { openCalendar(afterJoining: event, interested: false) }
+            let waits = asks || joinWaits(event.id)
+            notify(waits ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
+            if !waits { openCalendar(afterJoining: event, interested: false) }
         } catch {
             notify(ItemCopy.error(error))
         }
     }
 
+    /// During a rush of new guests the host lets people in, also on an open event (web `joinWaits`).
+    func joinWaits(_ id: String) -> Bool { self.event(id)?.rsvp?.approval == .pending }
+
     /// Interested, or not any more: none → Interested ↔ Going → leave. Interested also offers the
     /// calendar as tentative and free; the entry added for Going is updated, not added again.
     func setInterested(_ event: EventItem, _ on: Bool) async {
-        if joinNeedsAccount { notify(L10n.Events.joinNeedsAccount); return }
+        guard !joinsAsGuest else { return }
         do {
             try await answer(event.id, on ? .interested : nil)
             if on { seedConferenceChange(event.id) }
@@ -171,6 +175,8 @@ extension AppModel {
         if let live = liveItems {
             try await live.joinListing(id, joined: joined)
             mirrorLive()
+        } else if joinsAsGuest {
+            guestListing(id, joined: joined)
         } else {
             if joined { joinedListings.insert(id) } else { joinedListings.remove(id) }
             PrivatePrefs.shared.set(joinedListings.sorted(), forKey: "joinedListings") // i18n-ignore: defaults key

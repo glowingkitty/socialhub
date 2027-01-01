@@ -361,6 +361,24 @@ final class ItemsLiveTests: XCTestCase {
         XCTAssertEqual(bridge.args(of: "event_decide")?["decision"], "accepted")
     }
 
+    func testAGuestJoinsAfterTheDeviceIsRegistered() async throws {
+        let bridge = FakeBridge()
+        bridge.items = [Self.coreEvent()]
+        let store = LocalProfileStore(defaults: UserDefaults(suiteName: "ItemsTests-\(UUID().uuidString)")!)
+        store.accept(name: "robin")
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
+        let live = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+        try await live.connectDevice(.event)
+        XCTAssertEqual(live.phase, .guest)
+        try await live.rsvp("ev1", status: .going)
+        XCTAssertEqual(bridge.args(of: "event_rsvp")?["status"], "going")
+        XCTAssertLessThan(try XCTUnwrap(bridge.ops().firstIndex(of: "guest_connect")), try XCTUnwrap(bridge.ops().firstIndex(of: "event_rsvp")))
+        do {
+            try await live.rsvp("ev1", status: .interested)
+            XCTFail("the star is kept in an account")
+        } catch { XCTAssertEqual(CoreErrors.code(error), CoreError.accountRequired.code) }
+    }
+
     func testTheHostDecidesAboutEveryoneOnTheList() async throws {
         let bridge = FakeBridge()
         bridge.items = [Self.coreEvent()]

@@ -72,8 +72,12 @@ extension AppModel {
     /// The star on a session row: Interested on or off (Going is left through the page's Leave button).
     /// No calendar sheet per star; the usual reminders follow.
     func toggleStar(_ session: EventItem) async {
-        if guest.isLive && guest.live?.isSignedIn != true { notify(L10n.Events.joinNeedsAccount); return }
         guard canStar(session) else { notify(starHint(forParent: session.parentEventId ?? "")); return }
+        // A star is kept in an account; a guest's sessions are joined, on this device only.
+        if joinsAsGuest {
+            if session.going { await leave(session) } else { await join(session) }
+            return
+        }
         let on = !(session.going || session.interested)
         do {
             if !on && session.going {

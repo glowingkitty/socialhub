@@ -154,6 +154,7 @@ extension AppModel {
         ChatReminders.shared.withdrawAll()
         EventReminders.shared.forget()
         joinedListings = []
+        GuestJoins.forget()
         interestedEvents = []
         peerEventMarks = [:]
         // Check-ins belong to the account: forget them and stop the Lock Screen nudge and geofences.
