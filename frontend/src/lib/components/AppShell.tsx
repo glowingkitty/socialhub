@@ -1519,7 +1519,7 @@ export default function AppShell({
         state.menuOpen = true;
       }} />
       {guestAccount ? <KeepSafeHost people={demo.people} onSignUp={() => guestAccount("signup", { plus: true })} /> : null}
-      {signedIn ? <PlusSignupHost kept={{ people: metPeople(demo.people).length, chats: demo.conversations.length, notes: demo.contacts.filter(({ notes }) => notes?.trim()).length }} /> : null}
+      {signedIn ? <PlusSignupHost kept={{ people: metPeople(demo.people).length, chats: demo.conversations.filter(({ request }) => !request).length, notes: demo.contacts.filter(({ notes }) => notes?.trim()).length }} /> : null}
       {state.composingEvent ? (
         <EventComposer onClose={() => (state.composingEvent = false)}
           onSaved={(id) => openPanel({ kind: "event", id })} />

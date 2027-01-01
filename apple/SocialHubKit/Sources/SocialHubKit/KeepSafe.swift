@@ -10,9 +10,9 @@ public enum KeepSafe {
     /// The time it was last shown, seconds since 1970; no personal data.
     public static let askedKey = "socialhub.keep-safe-asked"
 
-    /// The people someone really met, the latest first.
-    public static func metPeople(_ people: [Person]) -> [Person] {
-        people.enumerated().filter { $0.element.connected && $0.element.dummy != true }
+    /// The people someone really met, the latest first. `live`: only accounts, never example people.
+    public static func metPeople(_ people: [Person], live: Bool) -> [Person] {
+        people.enumerated().filter { $0.element.connected && $0.element.dummy != true && (!live || $0.element.id.hasPrefix(LiveMirror.personPrefix)) }
             .sorted { a, b in
                 let first = a.element.connectedAt ?? "", second = b.element.connectedAt ?? ""
                 return first == second ? a.offset < b.offset : first > second

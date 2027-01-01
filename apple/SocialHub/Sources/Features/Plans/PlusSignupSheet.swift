@@ -107,7 +107,7 @@ struct PlusSignupHost: ViewModifier {
         content
             .onChange(of: store.signup, initial: true) { _, view in if let view { last = view } }
             .refinedSheet(isPresented: Binding(get: { store.signup != nil }, set: { if !$0 { store.endSignup() } })) {
-                PlusSignupSheet(view: store.signup ?? last, kept: PlusSignup.Kept(model.state),
+                PlusSignupSheet(view: store.signup ?? last, kept: PlusSignup.Kept(model.state, live: model.guest.isLive),
                                 price: PlusSignup.price(store.status, month: store.plusPrices?.month) { date in
                                     date.formatted(Date.FormatStyle(locale: L10n.locale).day().month(.wide).year())
                                 },

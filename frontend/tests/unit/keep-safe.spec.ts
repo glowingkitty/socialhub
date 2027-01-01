@@ -15,3 +15,8 @@ test("only people really met count, the latest first", () => {
   expect(metPeople([person("old", true, "2026-12-01"), person("sample", true, "2027-01-01", true), person("stranger", false), person("new", true, "2026-12-31")]).map(({ id }) => id))
     .toEqual(["new", "old"]);
 });
+
+test("with a real server the example people never count", () => {
+  const people = [{ id: "maya", connected: true, connectedAt: "2026-12-31" }, { id: "acct:1", connected: true, connectedAt: "2026-12-30" }];
+  expect(metPeople(people, true).map(({ id }) => id)).toEqual(["acct:1"]);
+});
