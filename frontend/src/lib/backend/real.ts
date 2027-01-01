@@ -2208,6 +2208,8 @@ export function adoptStatus(status: CoreStatus) {
     applyGuestMe();
     if (status.guest_online) {
       void refreshChats().catch(() => {});
+      // The public list is often here before the session is back, and it carries no answers.
+      void showGuestJoins().catch(() => {});
       startSocial(socialSource);
     } else settleChatList();
   } else signedIn(status);

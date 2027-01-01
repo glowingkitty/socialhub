@@ -458,6 +458,8 @@ struct AppShell: View {
             }
             // Blocked people from the account's other devices join this device's list (web syncBlocks).
             .task(id: model.guest.live?.isSignedIn) { await model.syncBlocks() }
+            // The public events are often here before a guest's session is back; they carry no answers.
+            .task(id: model.guest.live?.status?.guestOnline) { await model.showGuestJoins() }
             .task {
                 if let seed = model.guest.pendingBannerSeed {
                     model.guest.pendingBannerSeed = nil
