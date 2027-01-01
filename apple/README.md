@@ -5605,3 +5605,7 @@ v2 codes, same server errors). No differences; the views themselves did not chan
   `PlansOverviewView`, `PlansOverviewArt`, `PlansOverviewUITests`. Not built on a Mac yet and not compared
   side by side. Allowed differences: prices come from the App Store, and the page shows none until they
   load; failures appear as the app's notice instead of a line on the page.
+- The sheet after the third person a guest met (1 January 2027), behind the same switch: `KeepSafe`
+  (when, 30 quiet days), `KeepSafeSheet`, `KeepSafeUITests` (screenshots `<device>-<appearance>-keep-safe`).
+  Not built on a Mac yet and not compared side by side. Allowed difference: the App Store's price, and no
+  price line until it loads.
