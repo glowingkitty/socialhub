@@ -367,7 +367,7 @@ async function onEventRushPush(push) {
   if (!text) return;
   await self.registration.showNotification(text, {
     tag: `event-rush-${opaque(push.post) ? push.post : "event"}`,
-    data: { href: "/events" },
+    data: { requests: opaque(push.post) ? push.post : null, href: "/events" },
   });
 }
 /**
@@ -473,6 +473,22 @@ self.addEventListener("notificationclick", (event) => {
         const query = new URLSearchParams({ call, call_action: event.action });
         if (chat) query.set("reminder", chat);
         await self.clients.openWindow(`/chats?${query}`);
+      })(),
+    );
+    return;
+  }
+  // People who want to join your event: the host's list opens (lib/host-requests.ts).
+  const requests = event.notification.data && event.notification.data.requests;
+  if (requests) {
+    event.waitUntil(
+      (async () => {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        if (windows[0]) {
+          await windows[0].focus();
+          windows[0].postMessage({ type: "socialhub-open-requests", event: requests });
+          return;
+        }
+        await self.clients.openWindow(`/events?requests=${encodeURIComponent(requests)}`);
       })(),
     );
     return;

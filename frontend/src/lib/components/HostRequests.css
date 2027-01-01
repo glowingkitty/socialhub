@@ -1,0 +1,15 @@
+/* The host's list of people who want to join (docs/specs/events-projects.md, outline HostList). */
+dialog.host-requests:modal { --bottom-sheet-width: 540px; }
+.host-requests-body { display: flex; flex-direction: column; gap: 13px; }
+.host-requests-body ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.host-requests-body li { display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 7px; border-radius: 30px; background: var(--sheet-field); }
+.host-requests-body li > img { flex: none; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+.host-requests-body li > span { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.host-requests-body li strong { font-size: 1.0625rem; font-weight: var(--weight-semibold); }
+.host-requests-body li small { color: color-mix(in srgb, var(--ink) 80%, transparent); font-size: .875rem; }
+.host-requests-answer b { color: var(--ink); font-weight: 500; }
+.host-requests-all { align-self: center; min-height: 46px; padding: 0 20px; border-radius: 23px; background: none; color: var(--accent); font-size: 1rem; font-weight: var(--weight-semibold); }
+.host-requests-decline { min-height: 50px; border-radius: 25px; background: var(--sheet-field); color: var(--ink); font-size: 1rem; font-weight: var(--weight-semibold); }
+.host-requests-body :is(.host-requests-all, .host-requests-decline):focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.host-requests-body li .round-button.soft { background: color-mix(in srgb, var(--ink) 13%, transparent); color: var(--ink); }
+.host-requests-body .main-button[data-component="ActionRow"] { flex: none; width: 100%; max-width: none; height: 56px; border-radius: 28px; }

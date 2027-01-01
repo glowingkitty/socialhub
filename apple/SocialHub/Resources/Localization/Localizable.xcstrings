@@ -36103,6 +36103,23 @@
         }
       }
     },
+    "events.errorPlusOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event is for people with Plus and guests the host has met."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Event ist für Menschen mit Plus und Gäste, die der Gastgeber schon getroffen hat."
+          }
+        }
+      }
+    },
     "events.errorProjectRateLimited": {
       "extractionState": "manual",
       "localizations": {
@@ -36945,6 +36962,23 @@
       },
       "comment": "Screen reader: {text} is \"3 friends are going\"; pressing opens the People section"
     },
+    "events.guest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guest"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gast"
+          }
+        }
+      }
+    },
     "events.hiddenAfterReport": {
       "extractionState": "manual",
       "localizations": {
@@ -37117,6 +37151,40 @@
         }
       }
     },
+    "events.joinEveryone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle"
+          }
+        }
+      }
+    },
+    "events.joinEveryoneNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guests too. If many come at once, we ask you first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch Gäste. Wenn viele auf einmal kommen, fragen wir dich vorher."
+          }
+        }
+      }
+    },
     "events.joinNeedsAccount": {
       "extractionState": "manual",
       "localizations": {
@@ -37147,6 +37215,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Online teilnehmen"
+          }
+        }
+      }
+    },
+    "events.joinPlus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People with Plus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menschen mit Plus"
+          }
+        }
+      }
+    },
+    "events.joinPlusNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No guests, except those you’ve met."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Gäste, außer du hast sie schon getroffen."
           }
         }
       }
@@ -37260,6 +37362,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Absagen"
+          }
+        }
+      }
+    },
+    "events.letIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let %1$@ in"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ reinlassen"
           }
         }
       }
@@ -37807,6 +37926,67 @@
         }
       },
       "comment": "{title} is the event title"
+    },
+    "events.noticeRush": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg new guest is waiting to join %2$@."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg new guests are waiting to join %2$@."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@count@"
+          },
+          "substitutions": {
+            "count": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg neuer Gast wartet darauf, an %2$@ teilzunehmen."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg neue Gäste warten darauf, an %2$@ teilzunehmen."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "events.noticeSignup": {
       "extractionState": "manual",
@@ -39139,6 +39319,313 @@
           "stringUnit": {
             "state": "translated",
             "value": "Danke. Das Event ist für dich ausgeblendet und ein Mensch sieht es sich an."
+          }
+        }
+      }
+    },
+    "events.requestGuest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guest, %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gast, %1$@"
+          }
+        }
+      }
+    },
+    "events.requestsDeclineAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline all"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle ablehnen"
+          }
+        }
+      }
+    },
+    "events.requestsDeclined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld request declined."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld requests declined."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Anfrage abgelehnt."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Anfragen abgelehnt."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "events.requestsGuests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld guest wants to join"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld guests want to join"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Gast möchte teilnehmen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Gäste möchten teilnehmen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "events.requestsLetAllIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Let all %1$lld in"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Alle %1$lld reinlassen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "events.requestsLetIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld person is in."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld people are in."
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Person ist dabei."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Personen sind dabei."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "events.requestsNone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody is waiting"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niemand wartet"
+          }
+        }
+      }
+    },
+    "events.requestsPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld person wants to join"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld people want to join"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Person möchte teilnehmen"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld Personen möchten teilnehmen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "events.requestsPlusOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From now on, only people with Plus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ab jetzt nur Menschen mit Plus"
+          }
+        }
+      }
+    },
+    "events.requestsRush": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Many came at once, so we’re asking you first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viele kamen auf einmal, deshalb fragen wir dich zuerst."
+          }
+        }
+      }
+    },
+    "events.requestsShowAll": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show all %1$lld"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Alle %1$lld zeigen"
+                }
+              }
+            }
           }
         }
       }
@@ -41044,6 +41531,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hier treffen wir uns"
+          }
+        }
+      }
+    },
+    "events.whoCanJoin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who can join?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer kann teilnehmen?"
           }
         }
       }

@@ -1655,7 +1655,7 @@ async fn event_get(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     if crate::community_catalog::is_event_id(&id) {
         return crate::community_catalog::event(&mut c, &id)
@@ -1680,15 +1680,23 @@ async fn attendees(
     if p.author_id != a.id {
         return Err(ApiError::new(403, "host_only"));
     }
-    let rows: Vec<AttendeeRow> = sqlx::query_as("SELECT a.id,a.username,r.status,r.approval,r.answers::jsonb FROM event_rsvps r JOIN accounts a ON a.id=r.account_id WHERE r.post_id=$1 AND (r.status IN('going','interested') OR r.approval='declined') ORDER BY r.updated_at")
+    let rows: Vec<AttendeeRow> = sqlx::query_as("SELECT a.id,a.username,r.status,r.approval,r.answers::jsonb,a.email IS NULL,r.updated_at FROM event_rsvps r JOIN accounts a ON a.id=r.account_id WHERE r.post_id=$1 AND (r.status IN('going','interested') OR r.approval='declined') ORDER BY r.updated_at")
         .bind(&id).fetch_all(&mut *c).await?;
     Ok(Json(
-        json!({"attendees":rows.into_iter().map(|(id,username,status,approval,answers)|json!({"id":id,"username":username.unwrap_or_default(),"status":if approval == "declined" {"going".to_owned()} else {status},"approval":approval,"answers":answers})).collect::<Vec<_>>()}),
+        json!({"attendees":rows.into_iter().map(|(id,username,status,approval,answers,guest,at)|json!({"guest":guest,"updated_at":at.to_rfc3339(),"id":id,"username":username.unwrap_or_default(),"status":if approval == "declined" {"going".to_owned()} else {status},"approval":approval,"answers":answers})).collect::<Vec<_>>()}),
     ))
 }
 
-/// id, username, status, approval, sealed answers
-type AttendeeRow = (String, Option<String>, String, String, Option<Value>);
+/// id, username, status, approval, sealed answers, a guest (no account), last change
+type AttendeeRow = (
+    String,
+    Option<String>,
+    String,
+    String,
+    Option<Value>,
+    bool,
+    DateTime<Utc>,
+);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1785,14 +1793,22 @@ async fn guest_week(tx: &mut PgConnection, a: &crate::state::Account, p: &Post) 
     Ok(())
 }
 
-async fn rsvp_gate(s: &AppState, ip: &ClientIp, a: &crate::state::Account, p: &Post) -> Result<()> {
+/// Takes the request's own connection: waiting for a second one while holding the first would
+/// stall every join once as many people join at the same moment as the pool has connections.
+async fn rsvp_gate(
+    c: &mut PgConnection,
+    s: &AppState,
+    ip: &ClientIp,
+    a: &crate::state::Account,
+    p: &Post,
+) -> Result<()> {
     if !social::published(p) {
         return Err(ApiError::new(409, "event_not_published"));
     }
     let ends: Option<DateTime<Utc>> =
         sqlx::query_scalar("SELECT ends_at FROM event_index WHERE post_id=$1")
             .bind(&p.id)
-            .fetch_optional(&s.pool)
+            .fetch_optional(c)
             .await?;
     if ends.is_some_and(|e| e <= s.now()) {
         return Err(ApiError::new(409, "event_over"));
@@ -1816,14 +1832,14 @@ async fn rsvp_put(
     Path(id): Path<String>,
     ApiJson(d): ApiJson<RsvpBody>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     if !RSVP.contains(&d.status.as_str()) {
         return Err(ApiError::invalid("invalid_rsvp"));
     }
     let mut c = s.pool.acquire().await?;
     let p = readable(&mut c, &id, &a.id, "event").await?;
     let going = d.status == "going";
-    rsvp_gate(&s, &ip, &a, &p).await?;
+    rsvp_gate(&mut c, &s, &ip, &a, &p).await?;
     if let Some(x) = &d.answers {
         if !going || p.author_id == a.id {
             return Err(ApiError::invalid("invalid_answers"));
@@ -1865,7 +1881,10 @@ async fn rsvp_put(
     }
     // Who can join, and the rush guard: only for people who are not in yet, and who do not
     // already wait for the host.
-    let in_already = was.as_ref().is_some_and(|w| w.0 == "going") && was_approval != "declined";
+    // As stored: someone declined before is not in, also when they may ask again.
+    let in_already = was
+        .as_ref()
+        .is_some_and(|w| w.0 == "going" && w.1 != "declined");
     let mut rush = false;
     if let (Some(j), false) = (&joining, in_already) {
         let met = social::connected(&mut c, &p.author_id, &a.id).await?;
@@ -1933,7 +1952,7 @@ async fn rsvp_delete(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
     // A declined sign-up is remembered (as "not going", without answers), so leaving and
@@ -2232,7 +2251,7 @@ type NoticeRow = (
 
 /// Recent in-app notices: `{notices:[{id, post_id, kind, title, created_at, seen}]}`.
 async fn notices(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let rows: Vec<NoticeRow> = sqlx::query_as("SELECT id,post_id,kind,title,created_at,seen_at IS NOT NULL,count FROM item_notices WHERE account_id=$1 AND created_at>now()-interval '30 days' ORDER BY created_at DESC LIMIT 50")
         .bind(&a.id).fetch_all(&s.pool).await?;
     Ok(Json(
@@ -2251,7 +2270,7 @@ async fn notices_seen(
     h: HeaderMap,
     ApiJson(d): ApiJson<Seen>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     if d.ids.len() > 100 {
         return Err(ApiError::invalid("invalid_request"));
     }

@@ -88,7 +88,11 @@ export interface ConferenceSummary {
 export interface ImportedChange { kind: "time" | "room" | "time_room" | "restored"; at: string; previous?: { starts_at?: string | null; ends_at?: string | null; room?: string | null } }
 /** Marks an event that a feed keeps up to date (read-only here). */
 export interface ImportedInfo { feedKind: "official" | "self_organised"; revision: number; change: ImportedChange | null; cancelled: boolean; pageUrl?: string }
-export interface EventBody { parent_event_id?: string; ticket_required?: boolean; room?: string | null; track?: string; session_type?: string; speakers?: string[]; cancelled?: boolean; title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; space_id?: string; osm_id?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup; }
+export interface EventBody { parent_event_id?: string; ticket_required?: boolean; room?: string | null; track?: string; session_type?: string; speakers?: string[]; cancelled?: boolean; title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; space_id?: string; osm_id?: string; lat_e6?: number; lon_e6?: number; visibility?: AddressVisibility; hidden?: boolean; area?: EventArea }; online?: { url: string }; external?: { url: string }; interests?: string[]; signup?: EventSignup;
+  /** Who can join, when saving (a setting beside the signed event): `whoCanJoin` of the item has the current one. */
+  who_can_join?: WhoCanJoin; }
+/** Everyone, guests too, or people with Plus and guests the host has met. */
+export type WhoCanJoin = "everyone" | "plus";
 /** A community listing's source; open-directory listings also name the licence and every
  * contributing source (docs/reports/community-spaces-europe.md). */
 export interface ListingSource { name: string; url: string; licence?: string; sources?: { name: string; url: string; licence: string }[]; }
@@ -104,7 +108,7 @@ export interface SpacePhoto {
 
 export interface EventItem { /** Needs a ticket (any event; sessions inherit it from the conference). */ ticketRequired?: boolean; room?: string; cancelled?: boolean; imported?: ImportedInfo; conference?: ConferenceSummary; photos?: SpacePhoto[]; parentEventId?: string; live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; /** Interested: private, shared with the chosen audience only (event-marks). */ interested?: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
   /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
-  body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
+  body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number; whoCanJoin?: WhoCanJoin;
   /** The address is shown only to people who signed up and this reader doesn't see it: the map shows `area` instead. */
   addressHidden?: boolean; area?: { latitude: number; longitude: number; radiusM: number };
   /** Cover media kind (the cover itself is in the post media store under the event id). */

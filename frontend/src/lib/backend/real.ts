@@ -46,7 +46,7 @@ import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, HomeAddressView, CorePlace } from "./types";
-import type { EventAttendee, EventJoining, WhoCanJoin, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
+import type { EventAttendee, EventJoining, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project, SpaceItem, SpacePhoto } from "../types";
@@ -1209,7 +1209,7 @@ type CoreSpaceCheckin = { s: string; u: number; a: CheckinAudience; n: boolean }
 const fromCoreSpaceCheckin = (c: CoreSpaceCheckin): SpaceCheckin => ({ spaceId: c.s, until: c.u, audience: c.a, notify: c.n });
 /** A new RSVP state from the server onto the shown event; an answer that changes who sees the
  * address (a sign-up, leaving) reloads the event so the place matches. */
-interface CoreJoining { who: WhoCanJoin; waiting: number; rush_until: string | null }
+interface CoreJoining { who: EventJoining["who"]; waiting: number; rush_until: string | null }
 const toJoining = (j: CoreJoining): EventJoining => ({ who: j.who, waiting: j.waiting, rushUntil: j.rush_until });
 async function applyRsvp(id: string, rsvp: CoreItemView["rsvp"]) {
   const event = demo.events.find((entry) => entry.id === id);
@@ -3121,9 +3121,9 @@ const realBackend: Backend = {
       await applyRsvp(id, rsvp);
     },
     async attendees(id) {
-      const { attendees } = await core<{ attendees: { id: string; username: string; status: "going" | "interested"; approval?: EventAttendee["approval"]; answers?: Record<string, string> | null; answers_unreadable?: boolean }[] }>("event_attendees", { id });
+      const { attendees } = await core<{ attendees: { id: string; username: string; status: "going" | "interested"; approval?: EventAttendee["approval"]; answers?: Record<string, string> | null; answers_unreadable?: boolean; guest?: boolean; updated_at?: string }[] }>("event_attendees", { id });
       return attendees.map((a) => ({
-        id: personId(a.id), name: displayName(a.id, a.username), status: a.status, approval: a.approval ?? "none",
+        id: personId(a.id), name: displayName(a.id, a.username), status: a.status, approval: a.approval ?? "none", guest: a.guest, at: a.updated_at,
         ...(a.answers ? { answers: a.answers } : {}), ...(a.answers_unreadable ? { answersUnreadable: true } : {}),
       }));
     },

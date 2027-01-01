@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { backend } from "#lib/backend";
 import type { ItemNotice } from "#lib/backend/types";
 import { demo } from "#lib/demo";
+import { showRequests } from "#lib/host-requests";
 import { useStore } from "#lib/store";
 import { NOTICE_TEXT } from "#lib/gatherings";
 import "./EventDetailParts.css";
@@ -47,7 +48,7 @@ export default function ItemNotices({ onOpen, preview }: Props) {
           <li key={notice.id} className="item-notice" data-kind={notice.kind} role="status">
             <p>{NOTICE_TEXT[notice.kind](title, notice.count)}</p>
             {event && notice.kind !== "cancelled" ? (
-              <button className="button outline" onClick={() => { dismiss([notice.id]); onOpen(event.id); }}>{t("posts.itemNoticeView")}</button>
+              <button className="button outline" onClick={() => { dismiss([notice.id]); onOpen(event.id); if (notice.kind === "rush" || notice.kind === "signup") showRequests(event.id); }}>{t("posts.itemNoticeView")}</button>
             ) : null}
             <button className="button" aria-label={t("posts.a11yDismissNotice", { text: NOTICE_TEXT[notice.kind](title, notice.count) })} onClick={() => dismiss([notice.id])}>×</button>
           </li>

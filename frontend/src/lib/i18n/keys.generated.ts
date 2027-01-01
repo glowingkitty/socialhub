@@ -2138,6 +2138,7 @@ export interface MessageParams {
   "events.errorNoSignup": undefined;
   "events.errorNotEditable": undefined;
   "events.errorOnlineLinkRequired": undefined;
+  "events.errorPlusOnly": undefined;
   "events.errorProjectRateLimited": undefined;
   "events.errorPublicPaused": undefined;
   "events.errorQuestionRequired": undefined;
@@ -2183,6 +2184,7 @@ export interface MessageParams {
   "events.followingProject": undefined;
   "events.friendsGoing": { "count": number };
   "events.friendsShow": { "text": string | number };
+  "events.guest": undefined;
   "events.hiddenAfterReport": undefined;
   "events.hostListHint": undefined;
   "events.hostNote": undefined;
@@ -2193,12 +2195,17 @@ export interface MessageParams {
   "events.interestsOptional": undefined;
   "events.invite": undefined;
   "events.join": undefined;
+  "events.joinEveryone": undefined;
+  "events.joinEveryoneNote": undefined;
   "events.joinNeedsAccount": undefined;
   "events.joinOnline": undefined;
+  "events.joinPlus": undefined;
+  "events.joinPlusNote": undefined;
   "events.keepIt": undefined;
   "events.knownAndOthers": { "others": number; "known": string | number };
   "events.knownGoing": undefined;
   "events.leave": undefined;
+  "events.letIn": { "name": string | number };
   "events.linkLabel": undefined;
   "events.linkNumber": { "number": string | number };
   "events.links": undefined;
@@ -2228,6 +2235,7 @@ export interface MessageParams {
   "events.noticeDeclined": { "title": string | number };
   "events.noticeDismiss": { "notice": string | number };
   "events.noticeInvited": { "title": string | number };
+  "events.noticeRush": { "count": number; "title": string | number };
   "events.noticeSignup": { "title": string | number };
   "events.noticeSomeEvent": undefined;
   "events.noticeView": undefined;
@@ -2305,6 +2313,17 @@ export interface MessageParams {
   "events.reportProject": undefined;
   "events.reportProjectThanks": undefined;
   "events.reportThanks": undefined;
+  "events.requestGuest": { "when": string | number };
+  "events.requestsDeclineAll": undefined;
+  "events.requestsDeclined": { "count": number };
+  "events.requestsGuests": { "count": number };
+  "events.requestsLetAllIn": { "count": number };
+  "events.requestsLetIn": { "count": number };
+  "events.requestsNone": undefined;
+  "events.requestsPeople": { "count": number };
+  "events.requestsPlusOnly": undefined;
+  "events.requestsRush": undefined;
+  "events.requestsShowAll": { "count": number };
   "events.required": undefined;
   "events.roomPending": undefined;
   "events.rsvpAsk": undefined;
@@ -2413,6 +2432,7 @@ export interface MessageParams {
   "events.whenWeekend": undefined;
   "events.where": undefined;
   "events.whereMeeting": undefined;
+  "events.whoCanJoin": undefined;
   "events.whoCanSee": undefined;
   "events.whoComing": undefined;
   "events.yourAnswer": undefined;
@@ -5760,6 +5780,7 @@ export interface MessageParams {
   "server.nextStepThird": undefined;
   "server.noticeReceived": { "id": string | number };
   "server.pushConnectionRequest": undefined;
+  "server.pushEventRush": { "count": string | number };
   "server.pushGroupJoinRequest": undefined;
   "server.pushIncomingCall": undefined;
   "server.pushLike": undefined;

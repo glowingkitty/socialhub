@@ -14,7 +14,7 @@ import type { PreparedPostMedia } from "./demo-post-media";
 import { similarEvents } from "./similar-events";
 import { placeProblem } from "./event-space";
 import type { EventAttendee, EventsBackend, ItemMedia, ItemNotice, ProjectsBackend, PublishResult } from "./backend/types";
-import type { AddressVisibility, ConferenceSummary, EventArea, ImportedChange, EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus, SignupApproval, SignupQuestion } from "./types";
+import type { AddressVisibility, ConferenceSummary, EventArea, ImportedChange, EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus, SignupApproval, SignupQuestion, WhoCanJoin } from "./types";
 
 // ---- wording (the Apple app uses the same copy) ---------------------------------------------
 
@@ -198,6 +198,7 @@ export interface CoreItemView {
   joined?: boolean;
   /** Interested: private, kept in the encrypted preferences, never sent to the server. */
   interested?: boolean;
+  who_can_join?: WhoCanJoin;
   rsvp?: { going: number; interested: number; mine: RsvpStatus | null; connections_going: { id: string; username: string }[]; approval?: SignupApproval | null; pending?: number; may_ask_again?: boolean } | null;
   /** Signed-out catalog: the area circle of a hidden address (signed in, the core puts it into `item.place.area`). */
   area?: EventArea | null;
@@ -273,6 +274,7 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     photos: view.space_photos ?? undefined,
     image: "",
     category: "",
+    ...(view.who_can_join ? { whoCanJoin: view.who_can_join } : {}),
     attendees: [],
     going: view.rsvp?.mine === "going" || view.joined === true,
     interested: view.interested === true || view.rsvp?.mine === "interested",
@@ -419,6 +421,7 @@ export const fixtureEvents: EventsBackend = {
       audience,
       invitees,
       own: true,
+      whoCanJoin: body.who_can_join ?? existing?.whoCanJoin,
       revision: existing ? (existing.revision ?? 0) + 1 : 0,
       rsvp: existing?.rsvp ?? { going: 0, interested: 0, mine: null, connectionsGoing: [] },
       cover: fresh[0]?.kind ?? (media.length ? existing?.cover : undefined),
@@ -449,6 +452,17 @@ export const fixtureEvents: EventsBackend = {
     }
   },
   async decide() {},
+  async decideAll(id, _people, _decision, who) {
+    return who ? fixtureEvents.joining!.set(id, who) : fixtureEvents.joining!.get(id);
+  },
+  joining: {
+    async get(id) { return { who: demo.events.find((e) => e.id === id)?.whoCanJoin ?? "everyone", waiting: 0, rushUntil: null }; },
+    async set(id, who) {
+      const item = demo.events.find((e) => e.id === id);
+      if (item) { item.whoCanJoin = who; saveDemo(); }
+      return { who, waiting: 0, rushUntil: null };
+    },
+  },
   async rsvp(id, status) {
     const item = demo.events.find((e) => e.id === id);
     if (!item) return;

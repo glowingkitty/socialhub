@@ -51,6 +51,7 @@ function pathOf(tag, a) {
   const n = (key) => Number(a[key] ?? 0);
   if (tag === "line") return `M${n("x1")} ${n("y1")}L${n("x2")} ${n("y2")}`;
   if (tag === "circle") return `M${number(n("cx") - n("r"))} ${n("cy")}a${n("r")} ${n("r")} 0 1 0 ${2 * n("r")} 0a${n("r")} ${n("r")} 0 1 0 ${-2 * n("r")} 0Z`;
+  if (tag === "ellipse") return `M${number(n("cx") - n("rx"))} ${n("cy")}a${n("rx")} ${n("ry")} 0 1 0 ${2 * n("rx")} 0a${n("rx")} ${n("ry")} 0 1 0 ${-2 * n("rx")} 0Z`;
   if (tag === "rect") {
     const r = n("rx"), w = n("width") - 2 * r, h = n("height") - 2 * r;
     return `M${n("x") + r} ${n("y")}h${w}a${r} ${r} 0 0 1 ${r} ${r}v${h}a${r} ${r} 0 0 1 ${-r} ${r}h${-w}a${r} ${r} 0 0 1 ${-r} ${-r}v${-h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;

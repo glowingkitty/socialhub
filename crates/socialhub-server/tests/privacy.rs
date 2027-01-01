@@ -46,6 +46,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("conversation_members", "account_id"),
     ("event_attendance", "account_id"),
     ("event_rsvps", "account_id"),
+    ("event_guest_joins", "account_id"),
     ("event_checkins", "account_id"),
     ("post_invites", "recipient_id"),
     ("item_notices", "account_id"),

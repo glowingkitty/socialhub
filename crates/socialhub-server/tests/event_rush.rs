@@ -17,6 +17,8 @@ fn system() -> System {
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
         s.limits.per_ip.guest_registrations = Window::default();
         s.limits.per_ip.guest_rsvps = Window::default();
+        // One guest comes and goes many times here.
+        s.limits.guest.rsvps = Window::default();
         s.limits.per_ip.guest_connection_requests = Window::default();
     });
     s.seed_space();
@@ -36,6 +38,14 @@ fn guest(s: &System) -> Sdk {
     g.prepare_anonymous(PASSWORD).unwrap();
     g.register_anonymous("web").unwrap();
     g
+}
+/// The host met this guest: their code was scanned and the host accepted.
+fn meet(guest: &mut Sdk, host: &mut Sdk) {
+    let code = host.connection_code().unwrap();
+    let request = guest
+        .scan_connection_code(code["token"].as_str().unwrap())
+        .unwrap();
+    host.accept_connection(&id(&request)).unwrap();
 }
 fn guests(s: &System, n: usize) -> Vec<Sdk> {
     (0..n).map(|_| guest(s)).collect()
@@ -140,7 +150,7 @@ fn a_flood_of_new_guests_waits_for_the_host() {
     let mut member = s.user("rush_member", true);
     assert!(!pending(&mut member, &e));
     let mut met = guest(&s);
-    connect(&mut met, &mut host);
+    meet(&mut met, &mut host);
     assert!(!pending(&mut met, &e));
     let mut old = guest(&s);
     let old_id = id(&old.account);
@@ -226,7 +236,7 @@ fn declining_all_and_opening_again() {
     fail(waiting[0].rsvp(&e, "going"), "signup_declined");
     assert!(!pending(&mut s.user("shut_member", true), &e));
     let mut met = guest(&s);
-    connect(&mut met, &mut host);
+    meet(&mut met, &mut host);
     assert!(!pending(&mut met, &e));
     assert_eq!(met.event_get(&e).unwrap()["who_can_join"], "plus");
 
