@@ -10,6 +10,7 @@ import {
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
+import { SECTION_GLYPHS } from "./section-glyphs";
 import "./Icon.css";
 interface Props {
   name: string;
@@ -19,6 +20,17 @@ interface Props {
 export default function Icon(props: Props) {
   useStore();
   const { name, width, height } = props;
+  const glyph = SECTION_GLYPHS[name];
+  if (glyph) return (
+    <span aria-hidden="true" className="icon" data-component="Icon">
+      <svg width={width ?? glyph.size} height={height ?? glyph.size} viewBox={`0 0 ${glyph.size} ${glyph.size}`}
+        fill={glyph.stroke ? "none" : "currentColor"} stroke={glyph.stroke ? "currentColor" : undefined} strokeWidth={glyph.stroke}
+        focusable="false" data-component="Icon">
+        {/* Round ends only where the artwork has them: the globe's two parallels. */}
+        {glyph.paths.map((d, index) => <path key={index} d={d} strokeLinecap={glyph.stroke && index === 2 ? "round" : undefined} strokeLinejoin={glyph.stroke && index === 2 ? "round" : undefined} />)}
+      </svg>
+    </span>
+  );
   // Keep the original Figma artwork and intrinsic dimensions; only its paint follows currentColor.
   const icons: Record<
     string,
@@ -37,27 +49,6 @@ export default function Icon(props: Props) {
       src: "/figma/desktop-imgFaSearch.svg",
       width: 25.2,
       height: 25.2,
-    },
-    people: {
-      src: "/figma/people-imgFluentPeopleCommunity16Filled.svg",
-      width: 35,
-      height: 35,
-    },
-    posts: {
-      src: "/figma/people-imgFamiconsGlobeOutline.svg",
-      width: 35,
-      height: 35,
-    },
-    events: {
-      src: "/figma/people-imgBoxiconsCalendarEventFilled.svg",
-      width: 35,
-      height: 35,
-    },
-    spaces: { src: "/figma/people-imgElMapMarker.svg", width: 33, height: 33 },
-    chats: {
-      src: "/figma/people-imgBiChatDotsFill.svg",
-      width: 35,
-      height: 35,
     },
     filter: {
       src: "/figma/people-imgAtIconsFilter.svg",

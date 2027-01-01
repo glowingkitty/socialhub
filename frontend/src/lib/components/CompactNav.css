@@ -16,7 +16,7 @@
   justify-content: center;
   gap: 6px;
 }
-.section-switch[data-component="CompactNav"] .icon img {
+.section-switch[data-component="CompactNav"] .icon :is(img, svg) {
   width: 18px;
   height: 18px;
   object-fit: contain;
@@ -57,7 +57,7 @@ time[data-component="CompactNav"] {
   padding: 3px;
   font-size: 9px;
 }
-.switcher[data-component="CompactNav"] .icon img {
+.switcher[data-component="CompactNav"] .icon :is(img, svg) {
   width: 25px;
   height: 25px;
   object-fit: contain;
