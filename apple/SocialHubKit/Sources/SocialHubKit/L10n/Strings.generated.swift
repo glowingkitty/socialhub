@@ -2944,10 +2944,6 @@ extension L10n {
         public static var namingPlace: String { L10n.string("composer.namingPlace", "Naming the place…") }
         /// Near {city}
         public static func nearCity(city: String) -> String { L10n.format("composer.nearCity", "Near %1$@", [L10n.Arg.string(city)]) }
-        /// To post publicly, connect with one person in person first.
-        public static var needsMeeting: String { L10n.string("composer.needsMeeting", "To post publicly, connect with one person in person first.") }
-        /// Meet someone and scan each other’s code, once. They need a plan, or must have had one. Met and Close friends posts work right away.
-        public static var needsMeetingDetails: String { L10n.string("composer.needsMeetingDetails", "Meet someone and scan each other’s code, once. They need a plan, or must have had one. Met and Close friends posts work right away.") }
         /// An event has one cover photo or video.
         public static var oneCover: String { L10n.string("composer.oneCover", "An event has one cover photo or video.") }
         /// Open {name} on {service}
@@ -3758,8 +3754,6 @@ extension L10n {
         public static var publicInterestsNeedAccount: String { L10n.string("errors.publicInterestsNeedAccount", "Public interests need an account. Make them private or sign up.") }
         /// Couldn’t load the public listings.
         public static var publicListingsUnavailable: String { L10n.string("errors.publicListingsUnavailable", "Couldn’t load the public listings.") }
-        /// To publish publicly, first connect with one person in person by scanning a code. They need a plan, or must have had one.
-        public static var publicNeedsMeeting: String { L10n.string("errors.publicNeedsMeeting", "To publish publicly, first connect with one person in person by scanning a code. They need a plan, or must have had one.") }
         /// You can’t add public tags while public posting is paused. Keep them private for now.
         public static var publicPostingPaused: String { L10n.string("errors.publicPostingPaused", "You can’t add public tags while public posting is paused. Keep them private for now.") }
         /// Public posts couldn’t load.

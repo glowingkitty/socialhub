@@ -1,6 +1,5 @@
 //! Protect people from threats and hate (owner, 1 Jan 2027): message requests need a plan, a
-//! gift month included; public posts and events need one connection by a scanned code with
-//! someone who has or had a plan; a verified threat freezes the account at once, with one
+//! gift month included; a verified threat freezes the account at once, with one
 //! request for a human review; unverified reports never do.
 mod common;
 use common::*;
@@ -11,7 +10,6 @@ fn system() -> System {
         s.moderation.provider = "mock".into();
         s.limits.promo.slots = 0;
         s.limits.message_requests_need_plan = true;
-        s.limits.public_needs_meeting = true;
     })
 }
 fn standing(c: &mut Sdk) -> Value {
@@ -50,36 +48,6 @@ fn message_requests_need_a_plan_and_a_gift_month_counts() {
         id(&sent)
     );
     target.accept_message_request(&id(&sent)).unwrap();
-}
-
-#[test]
-fn public_posts_need_one_scan_with_someone_who_has_or_had_a_plan() {
-    let s = system();
-    let mut alice = s.user("pp_alice", true);
-    let mut second = s.user("pp_second", false);
-    let mut once = s.user("pp_once", false);
-    gift(&s, &id(&once.account), "-90 days", "-60 days");
-
-    fail(alice.post("Hello", "public", None), "public_needs_meeting");
-    alice.post("Hello friends", "met", None).unwrap();
-    // One's own second, free account does not count.
-    connect(&mut alice, &mut second);
-    fail(alice.post("Hello", "public", None), "public_needs_meeting");
-    // Nor does a connection made without a scanned code.
-    connect(&mut alice, &mut once);
-    let me = id(&alice.account);
-    s.sql(&format!("UPDATE accounts SET public_unlocked_at=NULL WHERE id='{me}'; UPDATE connection_requests SET via='chat'"));
-    fail(alice.post("Hello", "public", None), "public_needs_meeting");
-    // Someone who once had a plan, scanned in person, does; and it stays afterwards.
-    s.sql("UPDATE connection_requests SET via='qr'");
-    alice.post("Hello", "public", None).unwrap();
-    s.sql("DELETE FROM promo_grants; UPDATE connection_requests SET via='chat'");
-    alice.post("Hello again", "public", None).unwrap();
-    // The plan is still needed as well: the scan alone does not publish.
-    fail(
-        once.post("Hello", "public", None),
-        "validated_paid_profile_required",
-    );
 }
 
 #[test]

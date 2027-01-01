@@ -287,7 +287,6 @@ Basis: Contract.
 | **[branch]** `strikes` | account, post (null for a rejected public interest tag, whose reason names the tag), category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
 | **[branch]** `account_restrictions` | public-post ban / suspension until, note | never deleted | LI |
 | `account_freezes` | account, category (threat), frozen and lifted time; the review request is a row in `appeals` | until 90 days after it was lifted; erased with the account | LI; DSA Art. 16-20 |
-| `accounts.public_unlocked_at` | when the account first qualified for public posts (one scanned connection); never with whom | the account | LI |
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
 | `rejected_attempts` | account, time, category, the attempted post's opaque id (no content), the strike it counted towards | 30 days (counts for 7: 3 within 7 days are one strike) | LI |
 | `moderation_notices` | account, hidden post or comment id, category, generic reason, strike, sent/seen times (no content, never the reporter) | 90 days | LI; DSA Art. 17 |

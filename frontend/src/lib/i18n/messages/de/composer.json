@@ -93,8 +93,6 @@
   "publicPausedDetails": "Öffentliches Posten ist für dein Konto pausiert. Du kannst ab dem {date} wieder öffentlich posten. Details findest du unter Einstellungen → Konto und Profil → Moderationsstatus.",
   "publicPaused": "Öffentliches Posten ist für dein Konto pausiert. Du kannst ab dem {date} wieder öffentlich posten.",
   "publicPausedPrivateOk": "Beiträge an „Getroffen“ und „Enge Freunde“ funktionieren wie gewohnt. Details findest du unter Einstellungen → Konto und Profil → Moderationsstatus.",
-  "needsMeeting": "Um öffentlich zu posten, verbinde dich zuerst mit einer Person vor Ort.",
-  "needsMeetingDetails": "Triff jemanden und scannt einmal euren Code. Die Person braucht ein Abo oder muss schon eins gehabt haben. Beiträge für „Getroffen“ und „Enge Freunde“ gehen sofort.",
   "alsoPostingTo": "Wird auch über Buffer auf {services} gepostet.",
   "alsoPostingToQueue": "Wird auch über Buffer auf {services} gepostet (Warteschlange).",
   "a11yChangeLocation": "Ort ändern: {place}",

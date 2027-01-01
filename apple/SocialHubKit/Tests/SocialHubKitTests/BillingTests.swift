@@ -210,8 +210,6 @@ final class BillingTests: XCTestCase {
         XCTAssertEqual(ItemCopy.error(CoreError("402: plan_required")), L10n.Errors.planRequired)
         XCTAssertEqual(ComposerCopy.failure(CoreError("402: plan_required")), L10n.Errors.planRequired)
         XCTAssertEqual(UpgradeReason.message.title, "Message requests need a subscription")
-        XCTAssertEqual(ComposerCopy.failure(CoreError("403: public_needs_meeting")), L10n.Errors.publicNeedsMeeting)
-        XCTAssertEqual(ItemCopy.error(CoreError("403: public_needs_meeting")), L10n.Errors.publicNeedsMeeting)
     }
 
     func testQuotaParsesPublishingStorageAndEventDays() throws {

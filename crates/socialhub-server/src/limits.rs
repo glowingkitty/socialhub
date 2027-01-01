@@ -218,10 +218,6 @@ pub struct Limits {
     /// test stacks.
     #[serde(default = "enabled")]
     pub message_requests_need_plan: bool,
-    /// Public posts, events and projects need one connection by a scanned code first (owner,
-    /// 1 Jan 2027; `public_access`). Off only in test stacks.
-    #[serde(default = "enabled")]
-    pub public_needs_meeting: bool,
     /// Monthly and daily posting quotas per plan (docs/specs/subscriptions.md). They apply on
     /// top of the short-window `posts` limits above. Partial overrides keep the other numbers.
     pub quotas: Quotas,
@@ -563,7 +559,6 @@ impl Default for Limits {
             group_members: default_group_members(),
             scheduled_waiting: default_scheduled_waiting(),
             message_requests_need_plan: true,
-            public_needs_meeting: true,
             community_members: default_community_members(),
             quotas: Quotas::default(),
             promo: Promo::default(),

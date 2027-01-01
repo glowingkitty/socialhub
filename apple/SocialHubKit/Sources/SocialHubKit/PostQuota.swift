@@ -80,8 +80,6 @@ public struct PostQuota: Equatable, Sendable {
     public var storage: StorageQuota?
     /// How far ahead events may be planned (nil: unknown).
     public var eventDays: Int?
-    /// Public posts wait for one connection in person by a scanned code (owner, 1 Jan 2027).
-    public var needsMeeting = false
 
     public init(plan: String = "free", ownPlan: String = "free", promoUntil: Date? = nil, enforced: Bool = true,
                 photoUnits: Int = 1, videoUnits: Int = 0, quotas: [QuotaName: QuotaMetric],
@@ -104,7 +102,6 @@ public struct PostQuota: Equatable, Sendable {
         storage = json["storage"].object == nil ? nil
             : StorageQuota(limit: json["storage"]["limit"].int, used: json["storage"]["used"].int ?? 0, left: json["storage"]["left"].int)
         eventDays = json["event_days"].int
-        needsMeeting = json["needs_meeting"].bool ?? false
         var quotas: [QuotaName: QuotaMetric] = [:]
         for name in QuotaName.allCases {
             let metric = json["quotas"][name.rawValue]

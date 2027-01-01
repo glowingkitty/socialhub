@@ -19,7 +19,6 @@
   "invalidInterest": "Eines dieser Interessen gibt es nicht mehr. Entferne es und versuch es noch mal.",
   "interestCheckRequired": "Einer deiner öffentlichen Tags muss neu geprüft werden: Mach ihn privat und dann wieder öffentlich.",
   "publicPostingPaused": "Solange öffentliches Posten pausiert ist, kannst du keine öffentlichen Tags hinzufügen. Lass sie vorerst privat.",
-  "publicNeedsMeeting": "Um öffentlich zu veröffentlichen, verbinde dich zuerst vor Ort mit einer Person, indem ihr einen Code scannt. Die Person braucht ein Abo oder muss schon eins gehabt haben.",
   "aboutGuidelines": "Dieser Text kann nicht öffentlich sein: Er verstößt gegen die Community-Richtlinien. Ändere ihn oder zeig ihn nur Leuten, die du getroffen hast.",
   "aboutCheckUnavailable": "Öffentlicher Text kann gerade nicht geprüft werden, deshalb wurde er nicht gespeichert. Versuch es später noch mal.",
   "invalidPublicAbout": "Halte den öffentlichen Text bei höchstens 500 Zeichen.",

@@ -299,10 +299,6 @@ public enum ComposerCopy {
         L10n.Composer.publicPaused(date: date(standing?.publicPostsUntil, timeZone: timeZone))
     }
 
-    /// Public posts wait for one connection in person by a scanned code.
-    public static var needsMeeting: String { L10n.Composer.needsMeeting }
-    public static var needsMeetingDetails: String { L10n.Composer.needsMeetingDetails }
-
     public static func pausedDetails(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
         L10n.Composer.publicPausedDetails(date: date(standing?.publicPostsUntil, timeZone: timeZone))
     }
@@ -336,7 +332,6 @@ public enum ComposerCopy {
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
         if raw.contains("public_posting_paused") { return L10n.Composer.errorPublicPaused }
-        if raw.contains("public_needs_meeting") { return L10n.Errors.publicNeedsMeeting }
         if raw.contains("account_suspended") { return "" }
         if raw.contains("plan_required") { return L10n.Errors.planRequired }
         if raw.contains("quota_storage") { return L10n.Errors.quotaStorage }

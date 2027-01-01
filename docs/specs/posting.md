@@ -540,17 +540,6 @@ keep    @bob                  hate            2026-11-28  strike c33d…  (3 rej
 2 revoked, 1 kept, 2 accounts (dry run: nothing changed)
 ```
 
-## Public posting after one meeting
-
-Owner decision, 1 Jan 2027 (`public_access.rs`): besides the plan, public posts, events and projects
-(also a post changed to public) need **one connection made in person by a scanned code**. The other
-person must have, or have had, a plan (a gift month counts), so a second free account of one's own
-does not open it. "We've met" in a chat does not count. Once earned it stays
-(`accounts.public_unlocked_at`), also after disconnecting; accounts that had published publicly
-before keep it (migration 0139). Public comments, Met and Close friends posts need no meeting.
-Refusal: `403 public_needs_meeting`; `GET /me/quota` has `needs_meeting`, so the composer says up front
-what is missing and how to get it.
-
 ## Reports
 
 `reports.rs`. Every post and comment has a menu with **Report** (others) or **Delete** (own).

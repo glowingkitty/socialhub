@@ -1460,8 +1460,6 @@ export interface MessageParams {
   "composer.mediaFlaggedFix": { "count": number };
   "composer.namingPlace": undefined;
   "composer.nearCity": { "city": string | number };
-  "composer.needsMeeting": undefined;
-  "composer.needsMeetingDetails": undefined;
   "composer.oneCover": undefined;
   "composer.openProfile": { "name": string | number; "service": string | number };
   "composer.osmNote": undefined;
@@ -1980,7 +1978,6 @@ export interface MessageParams {
   "errors.profileRequired": undefined;
   "errors.publicInterestsNeedAccount": undefined;
   "errors.publicListingsUnavailable": undefined;
-  "errors.publicNeedsMeeting": undefined;
   "errors.publicPostingPaused": undefined;
   "errors.publicPostsUnavailable": undefined;
   "errors.qrClockSkew": undefined;

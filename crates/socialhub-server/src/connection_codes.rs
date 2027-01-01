@@ -559,8 +559,6 @@ async fn redeem(
     crate::social::activate_connection(&s, &mut tx, id, &actor.id, &issuer, false).await?;
     crate::photo_confirmation::schedule(&mut tx, &actor.id, s.now()).await?;
     crate::photo_confirmation::schedule(&mut tx, &issuer, s.now()).await?;
-    crate::public_access::unlocked(&mut tx, &actor.id).await?;
-    crate::public_access::unlocked(&mut tx, &issuer).await?;
     save_uses(&mut tx, &issuer, expiry, v2, uses).await?;
     sqlx::query("UPDATE connection_scan_tickets SET request_id=$2 WHERE digest=$1")
         .bind(&hash)

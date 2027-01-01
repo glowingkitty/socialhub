@@ -235,10 +235,8 @@ impl System {
             settings.limits.account.posts = socialhub_server::limits::Window::default();
             // The same for the monthly and daily plan quotas; quota tests turn them back on.
             settings.limits.quotas.enabled = false;
-            // So are the plan for message requests and the first meeting before public posts
-            // (tests/protect_people.rs turns them on).
+            // So is the plan for message requests (tests/protect_people.rs turns it on).
             settings.limits.message_requests_need_plan = false;
-            settings.limits.public_needs_meeting = false;
             settings.limits.account.events = socialhub_server::limits::Window::default();
             settings.limits.account.projects = socialhub_server::limits::Window::default();
             settings.limits.account.item_edits = socialhub_server::limits::Window::default();

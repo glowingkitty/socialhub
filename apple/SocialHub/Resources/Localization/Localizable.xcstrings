@@ -25960,40 +25960,6 @@
         }
       }
     },
-    "composer.needsMeeting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To post publicly, connect with one person in person first."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um öffentlich zu posten, verbinde dich zuerst mit einer Person vor Ort."
-          }
-        }
-      }
-    },
-    "composer.needsMeetingDetails": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meet someone and scan each other’s code, once. They need a plan, or must have had one. Met and Close friends posts work right away."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Triff jemanden und scannt einmal euren Code. Die Person braucht ein Abo oder muss schon eins gehabt haben. Beiträge für „Getroffen“ und „Enge Freunde“ gehen sofort."
-          }
-        }
-      }
-    },
     "composer.oneCover": {
       "extractionState": "manual",
       "localizations": {
@@ -33294,23 +33260,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die öffentlichen Einträge konnten nicht geladen werden."
-          }
-        }
-      }
-    },
-    "errors.publicNeedsMeeting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To publish publicly, first connect with one person in person by scanning a code. They need a plan, or must have had one."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Um öffentlich zu veröffentlichen, verbinde dich zuerst vor Ort mit einer Person, indem ihr einen Code scannt. Die Person braucht ein Abo oder muss schon eins gehabt haben."
           }
         }
       }

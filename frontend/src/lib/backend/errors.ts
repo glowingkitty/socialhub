@@ -38,7 +38,6 @@ const FRIENDLY: Record<string, PlainMessageKey> = {
   invalid_interest: "errors.invalidInterest",
   interest_check_required: "errors.interestCheckRequired",
   public_posting_paused: "errors.publicPostingPaused",
-  public_needs_meeting: "errors.publicNeedsMeeting",
   // About me on the own profile: the public text and links (docs/specs/private-profile.md).
   about_guidelines: "errors.aboutGuidelines",
   about_check_unavailable: "errors.aboutCheckUnavailable",

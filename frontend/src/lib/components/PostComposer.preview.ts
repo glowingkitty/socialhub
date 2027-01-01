@@ -182,8 +182,6 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     uploads: { 'photo-a': { phase: 'uploading', done: 1, total: 4 } },
   } },
   held: { preview: { publicAudience: true, audience: 'public', held: true } },
-  // Public posts wait for one connection in person.
-  needsMeeting: { preview: { text: 'Open workshop on Saturday.', audience: 'public', publicAudience: true, quota: quota({}, { needs_meeting: true }) } },
   // The quota note shows only near the limit: 2 new posts left today (any audience).
   quota: { preview: {
     text: 'Lovely morning at the market.', audience: 'public', publicAudience: true, media: [photos[1]],
