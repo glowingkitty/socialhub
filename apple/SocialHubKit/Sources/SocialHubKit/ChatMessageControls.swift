@@ -77,6 +77,9 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
     public var edited: Bool?
     public var editedAt: Int?
     public var deleted: Bool?
+    /// Its two encrypted copies don't match: a notice instead of a text, shown like a deleted
+    /// message (docs/specs/chat-same-message.md).
+    public var copiesDiffer: Bool?
     public var pinnedAt: Int?
     public var forwarded: Bool?
     public var canEdit: Bool?
@@ -102,6 +105,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
         edited = wire["edited"].bool
         editedAt = wire["edited_at"].int
         deleted = wire["deleted"].bool
+        copiesDiffer = wire["copies_differ"].bool
         pinnedAt = wire["pinned_at"].int
         forwarded = wire["forwarded"].bool
         canEdit = wire["can_edit"].bool
@@ -151,7 +155,7 @@ extension Message {
     }
 
     /// Someone else's message, view-once media included. Stickers have their own Report.
-    public var mayReport: Bool { authorId != "me" && details?.deleted != true && sticker == nil && system == nil && call == nil }
+    public var mayReport: Bool { authorId != "me" && (details?.deleted != true || details?.copiesDiffer == true) && sticker == nil && system == nil && call == nil }
     public var mayForward: Bool { !isUnsent && details?.expiry == nil && details?.deleted != true && system == nil && call == nil }
 }
 

@@ -475,6 +475,8 @@
   "a11yOpenProfileOf": "Profil von {name} öffnen",
   "forwarded": "Weitergeleitet",
   "thisMessageDeleted": "Diese Nachricht wurde gelöscht",
+  "copiesDiffer": "Diese Nachricht kann nicht angezeigt werden, weil ihre beiden Kopien nicht übereinstimmen.",
+  "copiesDifferShort": "Nachricht kann nicht angezeigt werden",
   "editedAt": "Bearbeitet {time}",
   "edited": "Bearbeitet",
   "camDenied": "Der Kamerazugriff wurde verweigert. Erlaube ihn in den Browser-Einstellungen, um hier Fotos und Videos aufzunehmen.",

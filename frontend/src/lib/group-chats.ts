@@ -135,6 +135,7 @@ export function systemText(event: GroupEvent, authorId: string): string {
  */
 export function messagePreview(message: Message, transcript?: string | null): string {
   if (message.system) return systemText(message.system, message.authorId);
+  if (message.copiesDiffer) return `⚠️ ${t("chats.copiesDifferShort")}`;
   if (message.deleted) return `🗑 ${t("chats.messageDeleted")}`;
   const place = messagePlace(message);
   if (place) return place.name;

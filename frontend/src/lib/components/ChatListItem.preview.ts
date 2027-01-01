@@ -21,6 +21,7 @@ export const variants={watch:{conversation:conversations[0],onOpen},compact:{con
   photoCaption: withLast("photo", { text: "Look at this", media: [{ kind: "image", width: 4, height: 3 }] }),
   videoOnly: withLast("video", { media: [{ kind: "video", width: 16, height: 9 }] }),
   fileCaption: withLast("file", { text: "Workshop plan", media: [{ kind: "file", width: 1, height: 1, filename: "plan.pdf" }] }),
+  copiesDiffer: withLast("copiesDiffer", { text: "", deleted: true, copiesDiffer: true }),
   deleted: withLast("deleted", { text: "This message was deleted", deleted: true }),
   voiceWithSummaries: { conversation: withSummaries, onOpen },
   voiceTranscript:{conversation:voiceChat('lena',voice(7,said)),onOpen},voiceMine:{conversation:voiceChat('me',voice(23,'Bin gleich da, bring bitte die Gießkanne mit.')),onOpen},voiceUntranscribed:{conversation:voiceChat('lena',voice(12)),onOpen}};

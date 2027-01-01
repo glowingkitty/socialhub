@@ -73,15 +73,16 @@ report needs proof that outlives the stored row. This is Facebook Messenger's me
 The server still can't read a chat: it learns a message only when someone in the chat reports it.
 
 1. **Sender (core, `franking.rs`).** Each message and each edit carries a random 32-byte key `fk`
-   inside the encrypted body. Next to the packet goes the commitment
+   inside the encrypted body. The packet carries the commitment
    `c = HMAC-SHA256(fk, "socialhub/message-franking/v1\0" ‖ chat ‖ "\0" ‖ sender ‖ "\0" ‖ canonical(body))`.
-   Reactions, pins, calls and system messages are not franked.
-2. **Server (`franking.rs`).** Stores `c` with the message and delivers it with the tag
+   The commitment is part of the signed packet and covers both encrypted copies in it
+   (chat-same-message.md). Every kind of message has one; only texts, media and edits are evidence.
+2. **Server (`franking.rs`).** Delivers the message with the tag
    `t = HMAC(server key, c, chat, sender, message id, time)`, computed on reading, so nothing else is
    stored. `SOCIALHUB_FRANKING_KEYS` (`id:secret` pairs, the first signs, the others verify) allows
    rotation; without it the key `i1` is derived from the identifier key.
 3. **Recipient (core).** Recomputes `c` after decrypting. A message whose body carries a key but whose
-   commitment is missing or different is dropped, in the chat and from the archive.
+   commitment is missing or different becomes a notice (chat-same-message.md).
 4. **Report.** Sends the message, its key and tag, and its newest edit if it was edited. The server
    checks that the reporter is or was in the chat, that the message is someone else's, and both
    MACs. Anything that doesn't add up is refused (`evidence_does_not_match`). Then it is verified:

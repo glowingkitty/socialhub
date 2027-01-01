@@ -2058,9 +2058,9 @@ struct MessageBubble: View {
             }
             if message.details?.deleted == true {
                 GridRow {
-                    Text("🗑 " + L10n.Chats.thisMessageDeleted).font(.system(size: 16).italic())
+                    Text(message.details?.copiesDiffer == true ? "⚠️ " + L10n.Chats.copiesDiffer : "🗑 " + L10n.Chats.thisMessageDeleted).font(.system(size: 16).italic())
                         .foregroundStyle(theme.ink.opacity(0.75))
-                        .accessibilityIdentifier("deleted-message")
+                        .accessibilityIdentifier(message.details?.copiesDiffer == true ? "copies-differ" : "deleted-message")
                 }
             } else if let attachment = message.attachment {
                 GridRow {

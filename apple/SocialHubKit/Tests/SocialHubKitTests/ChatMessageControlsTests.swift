@@ -91,6 +91,10 @@ final class ChatMessageControlsTests: XCTestCase {
         XCTAssertTrue(other.mayReport)
         other.details = ChatMessageDetails(wire: ["deleted": true]) { $0 }
         XCTAssertFalse(other.mayReport)
+        // A notice for copies that don't match has nothing to forward, but can be reported.
+        other.details = ChatMessageDetails(wire: ["deleted": true, "copies_differ": true]) { $0 }
+        XCTAssertTrue(other.mayReport)
+        XCTAssertFalse(other.mayForward)
     }
 
     func testChangingYourReactionKeepsOtherPeople() {

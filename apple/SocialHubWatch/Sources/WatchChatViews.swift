@@ -217,7 +217,7 @@ struct MessageBubble: View {
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     if message.details?.deleted == true {
-                        Text(L10n.Watch.messageDeleted)
+                        Text(message.details?.copiesDiffer == true ? L10n.Chats.copiesDiffer : L10n.Watch.messageDeleted)
                             .font(.system(size: 14).italic()).foregroundStyle(WatchColor.ink.opacity(0.75))
                     } else if let attachment = message.attachment {
                         Text(message.text.isEmpty ? L10n.Watch.fileLine(name: attachment) : L10n.Watch.textWithFile(text: message.text, name: attachment))

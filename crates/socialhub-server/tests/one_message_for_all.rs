@@ -1,11 +1,11 @@
-//! Everyone in a chat reads the same message (docs/specs/chat.md "One message for everyone"): a
+//! Everyone in a chat reads the same message (docs/specs/chat-same-message.md): a
 //! changed app can't show different people different things, and an epoch has one key for all.
 //! Synthetic local accounts only.
 mod common;
 use common::*;
 use serde_json::{json, Value};
 use socialhub_client_core::{
-    canonical, chat_messages::MessageAction, copies, crypto, encoded, franking, purpose, uid,
+    canonical, chat_messages::MessageAction, copies, crypto, encoded, franking, uid,
 };
 
 const YES: &str = "Meet at the north gate";
@@ -61,10 +61,7 @@ fn send(c: &mut Sdk, chat: &str, live: &[u8], archived: &[u8], commitment: Optio
     let message = uid();
     let epoch = info["epoch_id"].as_str().unwrap();
     let key = c.archive_key(chat, epoch).unwrap();
-    let context = purpose(
-        "chat-archive-message",
-        json!({"conversation_id":chat,"message_id":message,"epoch_id":epoch,"sender_id":c.account["id"]}),
-    );
+    let context = json!({"purpose":"chat-archive-message","conversation_id":chat,"message_id":message,"epoch_id":epoch,"sender_id":c.account["id"]});
     let archive = crypto(
         json!({"key":key,"plaintext":encoded(archived),"context":context}),
         "seal",
@@ -140,7 +137,11 @@ fn a_member_who_can_compare_gets_a_notice_and_nobody_the_hidden_text() {
         g.member.sync_chat(&g.chat).unwrap();
         let seen = row(&g.member, &g.chat, &sent);
         assert!(copies::is_notice(&seen["body"]), "{commits:?}: {seen}");
-        assert_eq!(seen["body"]["text"], "");
+        assert!(seen["body"]["text"]
+            .as_str()
+            .unwrap()
+            .starts_with("This message can't be shown"));
+        assert_eq!(seen["deleted"], true);
         // Reading the archive later doesn't put one of the two texts in its place.
         g.member.history(&g.chat).unwrap();
         assert!(copies::is_notice(&row(&g.member, &g.chat, &sent)["body"]));

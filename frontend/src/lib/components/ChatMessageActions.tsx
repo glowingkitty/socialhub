@@ -20,7 +20,7 @@ const canEdit = (message: Message) => !message.place && (message.canEdit ?? (mes
 const canDelete = (message: Message) => !isUnsent(message) && (message.canDelete ?? (message.authorId === "me" && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000));
 const canForward = (message: Message) => !isUnsent(message) && !message.expiry && !message.deleted;
 /** Someone else's message, view-once media included. Stickers have their own Report (StickerMessage). */
-const canReport = (message: Message) => message.authorId !== "me" && !message.deleted && !message.sticker && !message.system && !message.call;
+const canReport = (message: Message) => message.authorId !== "me" && (!message.deleted || message.copiesDiffer) && !message.sticker && !message.system && !message.call;
 const author = (message: Message) => message.authorId === "me" ? t("chats.you") : personById(message.authorId).name;
 
 /** `reply`: the draft's "Reply to …" line above the composer. */

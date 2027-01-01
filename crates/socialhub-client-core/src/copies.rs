@@ -1,4 +1,4 @@
-//! Everyone in a chat reads the same message (docs/specs/chat.md "One message for everyone").
+//! Everyone in a chat reads the same message (docs/specs/chat-same-message.md).
 //!
 //! A chat message travels encrypted twice in one signed packet: for the devices in the chat now,
 //! and for the account's archive (new devices, long absences). Apps write the same body into
@@ -12,9 +12,12 @@ use serde_json::{json, Value};
 /// The body field that marks a message whose copies don't match.
 pub const FIELD: &str = "copies_differ";
 
+/// What a surface without its own words for it shows.
+const TEXT: &str = "This message can't be shown, because its two copies don't match.";
+
 /// The body kept instead.
 pub fn notice() -> Value {
-    json!({"text":"",FIELD:true})
+    json!({"text":TEXT,FIELD:true})
 }
 pub fn is_notice(body: &Value) -> bool {
     body[FIELD] == true

@@ -15300,6 +15300,40 @@
       },
       "comment": "English keeps the plural form for one (existing text); translate the singular normally"
     },
+    "chats.copiesDiffer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This message can't be shown, because its two copies don't match."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Nachricht kann nicht angezeigt werden, weil ihre beiden Kopien nicht übereinstimmen."
+          }
+        }
+      }
+    },
+    "chats.copiesDifferShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message can't be shown"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachricht kann nicht angezeigt werden"
+          }
+        }
+      }
+    },
     "chats.copyError": {
       "extractionState": "manual",
       "localizations": {

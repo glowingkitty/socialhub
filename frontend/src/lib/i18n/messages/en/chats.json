@@ -475,6 +475,8 @@
   "a11yOpenProfileOf": "Open {name}’s profile",
   "forwarded": "Forwarded",
   "thisMessageDeleted": "This message was deleted",
+  "copiesDiffer": "This message can't be shown, because its two copies don't match.",
+  "copiesDifferShort": "Message can't be shown",
   "editedAt": "Edited {time}",
   "edited": "Edited",
   "camDenied": "Camera access was denied. Allow it in your browser settings to take photos and videos here.",

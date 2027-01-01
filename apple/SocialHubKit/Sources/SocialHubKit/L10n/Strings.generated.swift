@@ -1751,6 +1751,10 @@ extension L10n {
         public static func composerTo(name: String) -> String { L10n.format("chats.composerTo", "Message %1$@", [L10n.Arg.string(name)]) }
         /// {count, plural, one {# conversations} other {# conversations}}
         public static func conversationCount(count: Int) -> String { L10n.plural("chats.conversationCount", count: count, english: L10n.Forms(one: "%1$lld conversations", other: "%1$lld conversations"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// This message can't be shown, because its two copies don't match.
+        public static var copiesDiffer: String { L10n.string("chats.copiesDiffer", "This message can't be shown, because its two copies don't match.") }
+        /// Message can't be shown
+        public static var copiesDifferShort: String { L10n.string("chats.copiesDifferShort", "Message can't be shown") }
         /// Couldn’t copy the message.
         public static var copyError: String { L10n.string("chats.copyError", "Couldn’t copy the message.") }
         /// Couldn’t load

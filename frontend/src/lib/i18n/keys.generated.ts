@@ -868,6 +868,8 @@ export interface MessageParams {
   "chats.composerPlaceholder": undefined;
   "chats.composerTo": { "name": string | number };
   "chats.conversationCount": { "count": number };
+  "chats.copiesDiffer": undefined;
+  "chats.copiesDifferShort": undefined;
   "chats.copyError": undefined;
   "chats.couldntLoad": undefined;
   "chats.couldntLoadRetry": undefined;
