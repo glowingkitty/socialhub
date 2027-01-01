@@ -17,8 +17,8 @@ import "./RefinedSettingsMenu.css";
 export interface RefinedSettingsGroup {
   id: string;
   label: string;
-  /** The group's page. */
-  content?: ReactNode;
+  /** The group's page; a function gets the way back to the menu. */
+  content?: ReactNode | ((back: () => void) => ReactNode);
   /** A row that acts at once instead of opening a page (Learn more, Delete account). */
   onSelect?: () => void;
   danger?: boolean;
@@ -117,7 +117,7 @@ export default function RefinedSettingsMenu({ groups, onClose, className = "", i
             <h2>{current.label}</h2>
           </div>
           <div className="settings-page" role="group" aria-label={current.label} data-settings-page={current.id} data-component="SettingsMenu">
-            {current.content}
+            {typeof current.content === "function" ? current.content(back) : current.content}
             {nested.length ? rows(nested) : null}
           </div>
         </div>

@@ -136,7 +136,7 @@ export default function RefinedSettings({ signedIn, guestAccount, avatar, initia
     // `plan`: Stripe's return URLs open `?settings=plan`.
     ...(backend().billing ? [{
       id: "plan", label: t("settings.refinedPlan"),
-      content: <PlansPage />,
+      content: (back: () => void) => <PlansPage overview={{ onBack: back, onGuest: onClose }} />,
     }] : []),
     {
       id: "privacy", label: t("settings.refinedPrivacy"),

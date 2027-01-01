@@ -817,6 +817,60 @@ extension L10n {
         public static var appSalesClosed: String { L10n.string("billing.appSalesClosed", "Subscriptions aren't available in this app yet. They're coming soon.") }
         /// The App Store isn't available right now. Try again later.
         public static var appStoreUnavailable: String { L10n.string("billing.appStoreUnavailable", "The App Store isn't available right now. Try again later.") }
+        /// {count, plural, one {# coming} other {# coming}}
+        public static func artComing(count: Int) -> String { L10n.plural("billing.artComing", count: count, english: L10n.Forms(one: "%1$lld coming", other: "%1$lld coming"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// End-to-end encrypted
+        public static var artEncrypted: String { L10n.string("billing.artEncrypted", "End-to-end encrypted") }
+        /// Soup Night
+        public static var artEvent: String { L10n.string("billing.artEvent", "Soup Night") }
+        /// Good to meet you!
+        public static var artHello: String { L10n.string("billing.artHello", "Good to meet you!") }
+        /// Lena
+        public static var artName: String { L10n.string("billing.artName", "Lena") }
+        /// Hi Noa, we met on Friday!
+        public static var artRequest: String { L10n.string("billing.artRequest", "Hi Noa, we met on Friday!") }
+        /// Request sent
+        public static var artRequestSent: String { L10n.string("billing.artRequestSent", "Request sent") }
+        /// Soup on Friday?
+        public static var artSoup: String { L10n.string("billing.artSoup", "Soup on Friday?") }
+        /// You decide
+        public static var artYouDecide: String { L10n.string("billing.artYouDecide", "You decide") }
+        /// Encrypted backup, only if you want it.
+        public static var cardBackupBody: String { L10n.string("billing.cardBackupBody", "Encrypted backup, only if you want it.") }
+        /// Keep your chats safe
+        public static var cardBackupTitle: String { L10n.string("billing.cardBackupTitle", "Keep your chats safe") }
+        /// Encrypted, as much as you like.
+        public static var cardChatBody: String { L10n.string("billing.cardChatBody", "Encrypted, as much as you like.") }
+        /// Chat and call right away
+        public static var cardChatTitle: String { L10n.string("billing.cardChatTitle", "Chat and call right away") }
+        /// Phone, tablet or laptop, it’s your choice. You can save a copy yourself.
+        public static var cardDeviceBody: String { L10n.string("billing.cardDeviceBody", "Phone, tablet or laptop, it’s your choice. You can save a copy yourself.") }
+        /// Only on this device
+        public static var cardDeviceTitle: String { L10n.string("billing.cardDeviceTitle", "Only on this device") }
+        /// On Mastodon, Bluesky and more, now or later.
+        public static var cardEverywhereBody: String { L10n.string("billing.cardEverywhereBody", "On Mastodon, Bluesky and more, now or later.") }
+        /// Post once, show up everywhere
+        public static var cardEverywhereTitle: String { L10n.string("billing.cardEverywhereTitle", "Post once, show up everywhere") }
+        /// Find someone by name or link, and send a request. Also if you’ve never met.
+        public static var cardRequestBody: String { L10n.string("billing.cardRequestBody", "Find someone by name or link, and send a request. Also if you’ve never met.") }
+        /// Forgot to scan? Connect anyway.
+        public static var cardRequestTitle: String { L10n.string("billing.cardRequestTitle", "Forgot to scan? Connect anyway.") }
+        /// No email, no password.
+        public static var cardScanBody: String { L10n.string("billing.cardScanBody", "No email, no password.") }
+        /// Scan, and you’re connected
+        public static var cardScanTitle: String { L10n.string("billing.cardScanTitle", "Scan, and you’re connected") }
+        /// One login. Your people, chats and notes are the same everywhere, on the devices you have and every new one.
+        public static var cardSyncBody: String { L10n.string("billing.cardSyncBody", "One login. Your people, chats and notes are the same everywhere, on the devices you have and every new one.") }
+        /// In sync on all your devices
+        public static var cardSyncTitle: String { L10n.string("billing.cardSyncTitle", "In sync on all your devices") }
+        /// Create your own events, communities and groups of up to 50 people.
+        public static var cardTogetherBody: String { L10n.string("billing.cardTogetherBody", "Create your own events, communities and groups of up to 50 people.") }
+        /// Bring people together
+        public static var cardTogetherTitle: String { L10n.string("billing.cardTogetherTitle", "Bring people together") }
+        /// Compare everything
+        public static var compareAll: String { L10n.string("billing.compareAll", "Compare everything") }
+        /// Show less
+        public static var compareLess: String { L10n.string("billing.compareLess", "Show less") }
         /// {monthly}/month or {yearly}/year, only if you choose a plan.
         public static func giftAfter(monthly: String, yearly: String) -> String { L10n.format("billing.giftAfter", "%1$@/month or %2$@/year, only if you choose a plan.", [L10n.Arg.string(monthly), L10n.Arg.string(yearly)]) }
         /// Host a community
@@ -837,6 +891,8 @@ extension L10n {
         public static var giftSeePlans: String { L10n.string("billing.giftSeePlans", "See plans") }
         /// Billing
         public static var groupBilling: String { L10n.string("billing.groupBilling", "Billing") }
+        /// Go on as a guest
+        public static var guestContinue: String { L10n.string("billing.guestContinue", "Go on as a guest") }
         /// {days, plural, one {Your plan lets you plan events up to # day ahead. Pro and Max plan up to 12 months ahead.} other {Your plan lets you plan events up to # days ahead. Pro and Max plan up to 12 months ahead.}}
         public static func horizonBody(days: Int) -> String { L10n.plural("billing.horizonBody", count: days, english: L10n.Forms(one: "Your plan lets you plan events up to %1$lld day ahead. Pro and Max plan up to 12 months ahead.", other: "Your plan lets you plan events up to %1$lld days ahead. Pro and Max plan up to 12 months ahead."), [L10n.Arg.int(days)], countIndex: 0) }
         /// Plan further ahead with Pro
@@ -873,12 +929,96 @@ extension L10n {
         public static var manageInAppStoreAction: String { L10n.string("billing.manageInAppStoreAction", "Manage in the App Store") }
         /// You pay for {plan} on the web. Manage it there.
         public static func manageOnWeb(plan: String) -> String { L10n.format("billing.manageOnWeb", "You pay for %1$@ on the web. Manage it there.", [L10n.Arg.string(plan)]) }
+        /// Your own communities
+        public static var moreCommunities: String { L10n.string("billing.moreCommunities", "Your own communities") }
+        /// New people by scanning
+        public static var moreConnect: String { L10n.string("billing.moreConnect", "New people by scanning") }
+        /// Events you create
+        public static var moreCreate: String { L10n.string("billing.moreCreate", "Events you create") }
+        /// 10 a day, up to 3 months ahead
+        public static var moreCreatePlus: String { L10n.string("billing.moreCreatePlus", "10 a day, up to 3 months ahead") }
+        /// Files and photos you send
+        public static var moreFiles: String { L10n.string("billing.moreFiles", "Files and photos you send") }
+        /// 100 MB a day
+        public static var moreFilesGuest: String { L10n.string("billing.moreFilesGuest", "100 MB a day") }
+        /// 5 GB a month
+        public static var moreFilesPlus: String { L10n.string("billing.moreFilesPlus", "5 GB a month") }
+        /// Events you join
+        public static var moreJoin: String { L10n.string("billing.moreJoin", "Events you join") }
+        /// Posts for people you’ve met
+        public static var moreMetPosts: String { L10n.string("billing.moreMetPosts", "Posts for people you’ve met") }
+        /// 10 a day, public posts included
+        public static var moreMetPostsPlus: String { L10n.string("billing.moreMetPostsPlus", "10 a day, public posts included") }
+        /// Requests to people you haven’t met
+        public static var moreRequests: String { L10n.string("billing.moreRequests", "Requests to people you haven’t met") }
+        /// {count, number} a day
+        public static func numberADay(count: Int) -> String { L10n.format("billing.numberADay", "%1$lld a day", [L10n.Arg.int(count)]) }
+        /// {count, number} a week
+        public static func numberAWeek(count: Int) -> String { L10n.format("billing.numberAWeek", "%1$lld a week", [L10n.Arg.int(count)]) }
+        /// Encrypted backup
+        public static var numberBackup: String { L10n.string("billing.numberBackup", "Encrypted backup") }
+        /// {count, number}
+        public static func numberCount(count: Int) -> String { L10n.format("billing.numberCount", "%1$lld", [L10n.Arg.int(count)]) }
+        /// {count, plural, one {# day} other {# days}}
+        public static func numberDays(count: Int) -> String { L10n.plural("billing.numberDays", count: count, english: L10n.Forms(one: "%1$lld day", other: "%1$lld days"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Devices
+        public static var numberDevices: String { L10n.string("billing.numberDevices", "Devices") }
+        /// This device only
+        public static var numberDevicesGuest: String { L10n.string("billing.numberDevicesGuest", "This device only") }
+        /// All your devices
+        public static var numberDevicesPlus: String { L10n.string("billing.numberDevicesPlus", "All your devices") }
+        /// Send files up to
+        public static var numberFileSize: String { L10n.string("billing.numberFileSize", "Send files up to") }
+        /// Time to receive files**
+        public static var numberFileTime: String { L10n.string("billing.numberFileTime", "Time to receive files**") }
+        /// People in your group
+        public static var numberGroup: String { L10n.string("billing.numberGroup", "People in your group") }
+        /// {count, number} MB
+        public static func numberMegabytes(count: Int) -> String { L10n.format("billing.numberMegabytes", "%1$lld MB", [L10n.Arg.int(count)]) }
+        /// No
+        public static var numberNo: String { L10n.string("billing.numberNo", "No") }
+        /// No limit
+        public static var numberNoLimit: String { L10n.string("billing.numberNoLimit", "No limit") }
+        /// Photos in public posts, a month*
+        public static var numberPhotos: String { L10n.string("billing.numberPhotos", "Photos in public posts, a month*") }
+        /// Public posts, a month
+        public static var numberPosts: String { L10n.string("billing.numberPosts", "Public posts, a month") }
+        /// Yes
+        public static var numberYes: String { L10n.string("billing.numberYes", "Yes") }
+        /// ** To protect your privacy, our server only passes files on, encrypted. Once everyone has received a file, it’s deleted from our server automatically, and at the latest after this time.
+        public static var numbersNoteFilesDelivered: String { L10n.string("billing.numbersNoteFilesDelivered", "** To protect your privacy, our server only passes files on, encrypted. Once everyone has received a file, it’s deleted from our server automatically, and at the latest after this time.") }
+        /// ** Files are encrypted, and deleted from our server at the latest after this time.
+        public static var numbersNoteFilesLimit: String { L10n.string("billing.numbersNoteFilesLimit", "** Files are encrypted, and deleted from our server at the latest after this time.") }
+        /// * Only public posts have this limit, because each picture is checked before others see it. Posts for people you’ve met have no monthly photo limit. One video counts as 5 photos, whatever its length (up to 3 minutes). Small daily limits keep spam away.
+        public static var numbersNotePhotos: String { L10n.string("billing.numbersNotePhotos", "* Only public posts have this limit, because each picture is checked before others see it. Posts for people you’ve met have no monthly photo limit. One video counts as 5 photos, whatever its length (up to 3 minutes). Small daily limits keep spam away.") }
+        /// In numbers
+        public static var numbersTitle: String { L10n.string("billing.numbersTitle", "In numbers") }
+        /// Free
+        public static var overviewFree: String { L10n.string("billing.overviewFree", "Free") }
+        /// To start right away
+        public static var overviewGuestLead: String { L10n.string("billing.overviewGuestLead", "To start right away") }
+        /// Meeting people is free. Plus keeps them with you, on every device.
+        public static var overviewLead: String { L10n.string("billing.overviewLead", "Meeting people is free. Plus keeps them with you, on every device.") }
+        /// Everything a guest can do, and no ads for anyone.
+        public static var overviewNoAds: String { L10n.string("billing.overviewNoAds", "Everything a guest can do, and no ads for anyone.") }
+        /// or {price} a year
+        public static func overviewOrYear(price: String) -> String { L10n.format("billing.overviewOrYear", "or %1$@ a year", [L10n.Arg.string(price)]) }
+        /// Plan
+        public static var overviewPlans: String { L10n.string("billing.overviewPlans", "Plan") }
+        /// Everything a guest can do, and:
+        public static var overviewPlusLead: String { L10n.string("billing.overviewPlusLead", "Everything a guest can do, and:") }
+        /// {month} a month, or {year} a year, stop any time
+        public static func overviewPrice(month: String, year: String) -> String { L10n.format("billing.overviewPrice", "%1$@ a month, or %2$@ a year, stop any time", [L10n.Arg.string(month), L10n.Arg.string(year)]) }
+        /// Never lose your people
+        public static var overviewTitle: String { L10n.string("billing.overviewTitle", "Never lose your people") }
         /// For creators and organisers
         public static var planForMax: String { L10n.string("billing.planForMax", "For creators and organisers") }
         /// For regular posting
         public static var planForPlus: String { L10n.string("billing.planForPlus", "For regular posting") }
         /// For lots of photos and video
         public static var planForPro: String { L10n.string("billing.planForPro", "For lots of photos and video") }
+        /// Guest
+        public static var planGuest: String { L10n.string("billing.planGuest", "Guest") }
         /// {months, plural, one {Events up to # month ahead} other {Events up to # months ahead}}
         public static func planKeyEvents(months: Int) -> String { L10n.plural("billing.planKeyEvents", count: months, english: L10n.Forms(one: "Events up to %1$lld month ahead", other: "Events up to %1$lld months ahead"), [L10n.Arg.int(months)], countIndex: 0) }
         /// {posts} posts, {photos} photos and {videos} videos a month
@@ -887,6 +1027,8 @@ extension L10n {
         public static func planKeyLimitsUnits(posts: String, photos: String, units: String) -> String { L10n.format("billing.planKeyLimitsUnits", "%1$@ posts a day, %2$@ photo units a month (1 video counts as %3$@ photos)", [L10n.Arg.string(posts), L10n.Arg.string(photos), L10n.Arg.string(units)]) }
         /// Recommended
         public static var planRecommended: String { L10n.string("billing.planRecommended", "Recommended") }
+        /// Sign up for Plus
+        public static var plusSignUp: String { L10n.string("billing.plusSignUp", "Sign up for Plus") }
         /// {price} a month
         public static func priceMonth(price: String) -> String { L10n.format("billing.priceMonth", "%1$@ a month", [L10n.Arg.string(price)]) }
         /// {price} a year
