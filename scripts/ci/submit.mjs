@@ -59,7 +59,8 @@ const base = dev ?? (bootstrap ? main : null);
 // Single web fixes go live from main and reach dev with the next merge of main; until then dev may lack them, or a
 // web fix would stop every landing, the TestFlight version included (Marco, 26 Dec 2026).
 const onlyWebFixes = () => git('rev-list', `${dev}..${main}`).split('\n').filter(Boolean).every((commit) => fixesIn(git('log', '-1', '--format=%B', commit)));
-if (!base || (dev && !ancestor(main, dev) && !onlyWebFixes())) {
+// The merge that brings main into dev again is no divergence either: it runs every check like any candidate.
+if (!base || (dev && !ancestor(main, dev) && !onlyWebFixes() && !ancestor(main, revision))) {
   throw new Error('Dev is missing or still a divergent scratch branch; wait for its coordinated cutover');
 }
 if (revision !== sha('HEAD')) throw new Error('Check out the exact candidate in its own worktree');
