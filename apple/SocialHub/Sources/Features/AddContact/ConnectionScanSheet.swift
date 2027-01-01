@@ -118,7 +118,14 @@ struct ConnectionScanSheet: View {
             // Lockdown (docs/specs/lockdown.md LD-5): "Where did you meet?" isn't asked.
             if model.lockdownOn { close() } else { openedProfile = true }
         } catch {
-            if error as? CoreError == .profileRequired { close() }
+            if error as? CoreError == .profileRequired {
+                // No name given: who they scanned is saved already, so show them (as on the web).
+                close()
+                if let contact {
+                    if model.section != .people { model.select(.people) }
+                    model.show(.contact(contact.id))
+                }
+            }
             else { self.error = CoreErrors.message(error, fallback: L10n.AddContact.connectionOpenFailedApple) }
         }
     }
