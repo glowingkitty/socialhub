@@ -236,6 +236,28 @@ impl<T: Transport> Client<T> {
         text: Option<&str>,
         post: Option<&str>,
     ) -> Value {
+        self.seal_named(scope, id, chat, group, text, post, false)
+    }
+
+    /// The previews of a like. In lockdown they hold no name (docs/specs/lockdown.md LD-19).
+    pub(crate) fn like_previews(&mut self, post_id: &str, excerpt: Option<&str>) -> Value {
+        let nameless = self.lockdown_cached();
+        self.seal_named("post", post_id, None, None, None, excerpt, nameless)
+    }
+
+    /// One preview per recipient device, with the name that recipient may see ([`preview_name`]).
+    /// `nameless`: that name blanked out, same size.
+    #[allow(clippy::too_many_arguments)]
+    fn seal_named(
+        &mut self,
+        scope: &str,
+        id: &str,
+        chat: Option<&Value>,
+        group: Option<&str>,
+        text: Option<&str>,
+        post: Option<&str>,
+        nameless: bool,
+    ) -> Value {
         let private = self.notification_name();
         let username = self.account["username"].as_str().map(str::to_owned);
         let in_group = chat.is_some_and(|info| info["kind"] == "group");
@@ -249,7 +271,14 @@ impl<T: Transport> Client<T> {
         for (account, device, key) in devices {
             let known = private_group || connections.contains(&account);
             let from = preview_name(&private, username.as_deref(), known, direct);
-            let plaintext = socialhub_crypto::notify::preview(&from, group, text, post);
+            let mut plaintext = socialhub_crypto::notify::preview(&from, group, text, post);
+            if nameless {
+                // Never the name instead: without a blanked preview the device shows its generic text.
+                let Ok(blank) = crate::lockdown::without_name(&plaintext) else {
+                    continue;
+                };
+                plaintext = blank;
+            }
             if let Ok(sealed) = socialhub_crypto::notify::seal(&key, &plaintext) {
                 out.insert(device, json!(sealed));
             }

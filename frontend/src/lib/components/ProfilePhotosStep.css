@@ -1,28 +1,30 @@
-.profile-photos-step[data-component="ProfilePhotosStep"] {
-  display: grid;
-  gap: 12px;
-  color: var(--ink);
+.profile-photos-step[data-component="ProfilePhotosStep"] { display: grid; gap: 12px; color: var(--ink); }
+.pps-progress[data-component="ProfilePhotosStep"] { margin: 0; color: var(--muted); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.02em; text-align: center; }
+.profile-photos-step .pps-title { margin: 0; font-size: 1.35rem; font-weight: 600; text-align: center; }
+/* The real profile header, without the page's own outer spacing. */
+/* The header reaches the dialog's edges, like the profile page (the dialog clips the circle). */
+.profile-photos-step[data-component="ProfilePhotosStep"] { --pps-bleed: clamp(1rem, 4vw, 1.5rem); }
+.profile-photos-step .pps-header { position: relative; margin: calc(-1 * var(--pps-bleed)) calc(-1 * var(--pps-bleed)) -8px; }
+.profile-photos-step .pps-header .profile-header { margin: 0; border-radius: var(--radius, 24px) var(--radius, 24px) 0 0; }
+.profile-photos-step .pps-header[data-checking] .portrait { opacity: 0.6; }
+.profile-photos-step .pps-photo-button { justify-self: center; }
+.profile-photos-step .pps-photo-link {
+  justify-self: center; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.92rem;
+  padding: 6px 12px; border-radius: 999px; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
-.pps-progress[data-component="ProfilePhotosStep"] {
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+.profile-photos-step .pps-line { margin: 0; color: var(--muted); font-size: 0.92rem; text-align: center; }
+.pps-later[data-component="ProfilePhotosStep"] { color: var(--muted); font-size: 0.85rem; text-align: center; }
+.profile-photos-step .pps-protect { font-size: 0.92rem; color: var(--muted); text-align: center; }
+.profile-photos-step .pps-protect summary { list-style: none; cursor: pointer; }
+.profile-photos-step .pps-protect summary::-webkit-details-marker { display: none; }
+.profile-photos-step .pps-protect-link { color: var(--accent); white-space: nowrap; }
+.profile-photos-step .pps-protect p { margin: 8px 0 0; text-align: start; }
+.pps-actions[data-component="ProfilePhotosStep"] { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 4px; }
+.pps-rather-not[data-component="ProfilePhotosStep"] {
+  align-self: center; border: 0; border-radius: 999px; padding: 8px 16px; background: transparent;
+  color: var(--muted); font: inherit; font-size: 0.88rem; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); transition: background-color 0.15s ease, transform 0.1s ease;
 }
-.profile-photos-step[data-component="ProfilePhotosStep"] h2 {
-  font-size: 1.35rem;
-  font-weight: 600;
-}
-.pps-lead[data-component="ProfilePhotosStep"] {
-  font-size: 0.92rem;
-}
-.pps-later[data-component="ProfilePhotosStep"] {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-.pps-actions[data-component="ProfilePhotosStep"] {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 4px;
-}
+.pps-rather-not[data-component="ProfilePhotosStep"]:hover { background: var(--surface-soft); }
+.pps-rather-not[data-component="ProfilePhotosStep"]:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .pps-rather-not[data-component="ProfilePhotosStep"] { transition: none; } }

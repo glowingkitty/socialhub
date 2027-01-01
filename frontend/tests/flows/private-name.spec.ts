@@ -11,14 +11,15 @@ test('signup step 1 asks for the private name with the required private photo', 
   await preview(page, 'ProfilePhotosStep');
   await listen(page);
   const step = page.locator('.profile-photos-step');
-  await expect(step.getByRole('heading', { name: 'Introduce yourself' })).toBeVisible();
+  await expect(step.getByRole('heading', { name: 'Add a photo of your face' })).toBeVisible();
   const name = step.getByRole('textbox', { name: 'Private name' });
-  await expect(name).toBeFocused();
+  // The step opens on the profile header (owner design, 23 Dec): focus isn't moved past it.
   await expect(name).toHaveAttribute('placeholder', 'e.g. Christopher');
   await expect(step.getByText(HELP)).toBeVisible();
-  // The private photo sits in the same step, with its encryption note.
-  await expect(step.getByRole('region', { name: 'Private photo' })).toBeVisible();
-  await expect(step.getByLabel('Choose a private photo')).toBeAttached();
+  // The private photo is the profile header's picture: tapping it (or the button) opens the picker.
+  await expect(step.locator('.profile-header')).toBeVisible();
+  await expect(step.getByRole('button', { name: 'Choose a photo' })).toBeVisible();
+  await expect(step.getByLabel('Add a photo of your face', { exact: true })).toBeAttached();
   // No skip: the name is what this step needs.
   await expect(step.getByRole('button', { name: /Skip/ })).toHaveCount(0);
   await name.pressSequentially('C');

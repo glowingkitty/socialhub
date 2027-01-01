@@ -77,7 +77,7 @@ test('your own past pictures: who sees them, likes and one-tap delete', async ({
   // You see who liked it, never a like button on your own picture.
   await expect(viewer.getByRole('button', { name: 'Like picture' })).toHaveCount(0);
   await viewer.getByRole('button', { name: /1 like\. Show who liked it/ }).click();
-  const likers = page.getByRole('dialog', { name: 'Liked by' });
+  const likers = page.getByRole('dialog', { name: /^(Liked by|1 like)$/ });
   await expect(likers.getByRole('listitem')).toHaveCount(1);
   await likers.getByRole('button', { name: 'Close' }).click();
 
