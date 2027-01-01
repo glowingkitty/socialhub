@@ -20,6 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { isOverdue, judge as judgeReds } from './flaky.mjs';
 import { isCore } from './quarantine.mjs';
 
 export const excusedPath = 'tests/release-excused.json';
@@ -131,6 +132,31 @@ export function judge({ release, main, list, core, contains, exception = null, m
     else excused.push(entry ?? { id, area: 'not listed', cause: 'unknown', owner: 'none yet', status: 'open' });
   }
   return { ok: !problems.length && !blocked.length, problems, blocked, excused };
+}
+
+/**
+ * A web release (Marco, 26 Dec 2026, receipt 343c2c2cb5b42e99): only the red tests run again, three machines of each version with
+ * two runs each. Changes `verdict`; returns the unreliable ones. What always blocks (payments, sign-in, privacy, core
+ * flows on the list, a fixed test that is red again) is not touched, except a test whose cause is written down in
+ * tests/web-release-explained.json: explanation() in flaky.mjs says when that holds. `before`: the logs of the first run.
+ */
+export async function repeatWebReds({ verdict, list, sensitive, unstable, ownerOf, repeat, explained = [], before = [] }) {
+  const written = new Set(explained.map(({ id }) => id));
+  const open = verdict.blocked.filter((entry) => entry.new || entry.why.startsWith('not on ')
+    // An explained test that is red on both at once: whether its explanation holds is decided below.
+    || (written.has(`tests/real/${entry.id}`) && !entry.why.startsWith('fixed in ')));
+  if (!open.length) return [];
+  const name = (entry) => `tests/real/${entry.id}`;
+  const causes = new Map(list.tests.filter(({ cause }) => cause !== 'unknown').map((entry) => [name(entry), `${entry.cause}, owner ${entry.owner}`]));
+  const decided = await judgeReds({ red: open.map(name), repeats: 6, first: 6, explained, before, guarded: (id) => written.has(id) || sensitive(id), known: (id) => causes.get(id), overdue: (id) => isOverdue(unstable, id), repeat });
+  open.forEach((entry, n) => {
+    Object.assign(entry, { why: decided[n].why, new: false });
+    if (decided[n].blocks) return;
+    verdict.blocked.splice(verdict.blocked.indexOf(entry), 1);
+    verdict.excused.push({ id: entry.id, area: 'web release', cause: decided[n].why, status: 'open', owner: ownerOf(name(entry)) });
+  });
+  verdict.ok = !verdict.problems.length && !verdict.blocked.length;
+  return decided.filter(({ kind }) => kind === 'unstable');
 }
 
 export function validate(list, base = null) {

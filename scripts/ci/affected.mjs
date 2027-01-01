@@ -61,7 +61,25 @@ function changedTestMethods(file) {
   return selected.size ? [...selected] : null;
 }
 
-if (platform === 'web' || platform === 'real') {
+if (platform === 'web' && process.argv.includes('--release')) {
+  // One fix released on its own (Marco, 26 Dec 2026): the specs of what it touches. The short core set is added by
+  // web-release.mjs. A shared test helper selects the specs that import it, a shared source file its importers' names,
+  // not every spec. Only the tool chain itself still selects everything.
+  const browser = files.filter((p) => /^frontend\/tests\/(components|flows)\/.*[.]spec[.]ts$/.test(p));
+  const code = files.filter((p) => /^frontend\/(src|tests)\/.*\.tsx?$/.test(p));
+  const imports = new Map(code.map((p) => [p, [...readFileSync(p, 'utf8').matchAll(/(?:from|import\()\s*["']([^"']+)["']/g)].map((match) => match[1])]));
+  const importersOf = (target) => {
+    const name = basename(target).replace(/\.tsx?$/, '');
+    return code.filter((p) => p !== target && imports.get(p).some((from) => basename(from).replace(/\.(tsx?|js)$/, '') === name));
+  };
+  const helpers = changed.filter((p) => /^frontend\/tests\//.test(p) && !/\.spec\.ts$/.test(p) && !/^frontend\/tests\/(real|unit)\//.test(p));
+  const helped = new Set();
+  for (const queue = [...helpers]; queue.length;) for (const p of importersOf(queue.pop())) if (!helped.has(p)) { helped.add(p); queue.push(p); }
+  const sources = changed.filter((p) => /^frontend\/src\//.test(p));
+  const near = [...sources, ...sources.filter((p) => /\.tsx?$/.test(p)).flatMap(importersOf).filter((p) => p.startsWith('frontend/src/'))];
+  const all = changed.some((p) => /^frontend\/[^/]+\.(?:json|yaml|ts)$/.test(p));
+  for (const spec of browser.filter((p) => all || changed.includes(p) || helped.has(p) || relates(p, near))) console.log(spec.replace(/^frontend\//, ''));
+} else if (platform === 'web' || platform === 'real') {
   const directory = platform === 'real' ? 'real' : '(components|flows)';
   const browser = files.filter((p) => new RegExp(`^frontend/tests/${directory}/.*[.]spec[.]ts$`).test(p));
   // Component and flow specs run on example data. Type files have no running code (the type check, which

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { earlierLooks, embedded, explained, generated, neverTested, problems, privacyStageA, releaseGreen, requireServer, serverRevision, shownDesign } from './web-release.mjs';
+import { earlierLooks, embedded, fixFiles, fixesIn, generated, guardedBy, oneChange, problems, privacyStageA, requireServer, reusable, screenCheck, serverRevision, shownDesign, timeLine, untouched } from './web-release.mjs';
 
 const i18n = 'frontend/src/lib/i18n';
 const buildRs = `const NAMESPACES: [&str; 2] = ["server", "email"];
@@ -71,28 +71,126 @@ test('a release is tested in the look its build shows', () => {
   assert.throws(() => shownDesign('export const design = "refined";'), /Cannot tell/);
 });
 
-test('only a machine that never tested anything starts again', () => {
-  assert.equal(neverTested({ code: 1, text: "OS can't spawn worker thread" }), true);
-  assert.equal(neverTested({ code: 1, text: '=== web lint and type checks === (1m)\nerror' }), false);
-  assert.equal(neverTested({ code: 1, text: '=== CI test selection and release gate === (0m)\n✖ x' }), false);
-  assert.equal(neverTested({ code: 0, text: '' }), false);
-});
-
 test('every test that keeps the earlier look is listed with its reason', () => {
   const read = (file) => ({ 'a.spec.ts': 'import { earlierLook } from "../refined";\nearlierLook(test, "tile sizes; refined: b.spec.ts");\n  earlierLook(\n    test,\n    "colours",\n  );', 'b.spec.ts': 'test("x")' })[file];
   assert.deepEqual(earlierLooks(['a.spec.ts', 'b.spec.ts'], read), ['a.spec.ts: "tile sizes; refined: b.spec.ts"', 'a.spec.ts: "colours"']);
 });
 
-test('failing screen tests block unless they only report; build and start always block', () => {
-  const ok = { build: 0, start: 0, screens: 0, reportOnly: false };
-  assert.equal(releaseGreen(ok), true);
-  assert.equal(releaseGreen({ ...ok, screens: 1 }), false);
-  assert.equal(releaseGreen({ ...ok, screens: 1, reportOnly: true }), true);
-  assert.equal(releaseGreen({ ...ok, build: 1, reportOnly: true }), false);
-  assert.equal(releaseGreen({ ...ok, start: 1, reportOnly: true }), false);
+// The five cases Marco asked for (26 Dec 2026, receipt 343c2c2cb5b42e99), with made-up machines.
+const row = (mark, id) => { const [, file, title, project] = id.match(/^(.*?) › (.*) \[(.*)\]$/); return `  ${mark}  1 [${project}] › ${file}:9:1 › ${title} (1.2s)`; };
+const wish = 'tests/flows/posts-place.spec.ts › the wish stays [phone]';
+const login = 'tests/flows/security-settings.spec.ts › the password is asked again [phone]';
+const settings = JSON.parse(readFileSync('tests/release-selection.json', 'utf8')).web_fix;
+/** `reds(side, id, n)`: whether the n-th run of a test is red; `breaks(part, attempt)`: the machine dies. */
+function machines(tests, reds, breaks = () => false) {
+  const log = [];
+  const count = {};
+  const machine = async (side, args) => {
+    log.push([side, ...args]);
+    const repeat = args[0] === 'repeat-web';
+    const part = args.join();
+    count[part] = (count[part] ?? 0) + 1;
+    if (breaks(part, count[part])) return { code: 1, text: 'Downloading Chrome for Testing 40%' };
+    const times = Number(args.find((arg) => arg.startsWith('--repeat-each='))?.split('=')[1] ?? 1);
+    const rows = [];
+    let red = 0;
+    for (const id of tests.filter((one) => args.includes(one.split(' › ')[0]))) {
+      for (let n = 0; n < times; n++) {
+        const key = `${side} ${id} ${repeat}`;
+        count[key] = (count[key] ?? 0) + 1;
+        const bad = repeat ? reds(side, id, count[key]) : reds('check', id, 1);
+        red += bad;
+        rows.push(row(bad ? '✘' : '✓', id));
+      }
+    }
+    return { code: red ? 1 : 0, text: `${rows.join('\n')}\n=== screen tests finished ===\n` };
+  };
+  return { machine, log };
+}
+const parts = [{ name: 'one', args: ['tier1-web', 'tests/flows/posts-place.spec.ts'] }, { name: 'two', args: ['tier1-web', 'tests/flows/security-settings.spec.ts'] }];
+const run = ({ machine }, more = {}) => screenCheck({ parts, machine, guarded: guardedBy(settings.guarded), causes: () => undefined, note: () => {}, ...more });
+
+test('an unreliable test: repeated alone 20 times on both versions, does not block, and is on the repair list', async () => {
+  const made = machines([wish, login], (side, id) => side === 'check' && id === wish);
+  const result = await run(made);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.tests.map(({ id, kind }) => [id, kind]), [[wish, 'unstable']]);
+  assert.match(result.tests[0].why, /release 0 of 20 red, live 0 of 20 red/);
+  assert.equal(made.log.filter(([, suite]) => suite === 'tier1-web').length, 2, 'the complete check ran once');
+  assert.ok(made.log.filter(([, suite]) => suite === 'repeat-web').every((args) => !args.join().includes('security-settings')), 'only the red test is repeated');
+  assert.equal((await run(machines([wish, login], (side, id) => side === 'check' && id === wish), { list: { tests: [{ id: wish, status: 'open', due: '2026-01-01' }] } })).ok, false, 'overdue repairs block');
 });
 
-test('a failing screen test is listed with its reason, or as not looked at', () => {
-  assert.deepEqual(explained(['flows/a.spec.ts:3:1@phone', 'flows/b.spec.ts:3:1@phone'], [{ test: 'flows/a.spec.ts:3', reason: 'old label' }]),
-    ['flows/a.spec.ts:3:1@phone: old label', 'flows/b.spec.ts:3:1@phone: NOT ON THE KNOWN LIST, nobody has looked at it']);
+test('a real fault blocks, also when it shows only now and then', async () => {
+  const always = await run(machines([wish, login], (side) => side !== 'live'));
+  assert.deepEqual([always.ok, always.tests[0].kind], [false, 'worse']);
+  const sometimes = await run(machines([wish, login], (side, id, n) => side === 'check' || (side === 'release' && n % 5 === 0)));
+  assert.deepEqual([sometimes.ok, sometimes.tests[0].kind], [false, 'worse']);
+  const moreOften = await run(machines([wish, login], (side, id, n) => side === 'check' || (side === 'release' ? n % 4 !== 0 : n % 4 === 0)));
+  assert.deepEqual([moreOften.ok, moreOften.tests[0].kind], [false, 'worse'], 'red on live too, but far more often on the release');
+  const both = await run(machines([wish, login], () => true), { guarded: () => false });
+  assert.deepEqual([both.ok, both.tests[0].kind], [true, 'live too']);
+  const unit = await run({ machine: async () => ({ code: 1, text: row('✘', 'tests/unit/core.spec.ts › adds [phone]') }) });
+  assert.equal(unit.ok, false, 'a red unit test is never repeated away');
+});
+
+test('a sensitive test blocks until its cause is written down, however often it is green afterwards', async () => {
+  const result = await run(machines([wish, login], (side, id) => side === 'check' && id === login));
+  assert.deepEqual([result.ok, result.tests[0].kind], [false, 'sensitive']);
+  const red = machines([wish, login], (side, id) => id === login);
+  assert.equal((await run(red)).ok, false, 'red on live too is not a cause');
+  assert.equal((await run(machines([wish, login], (side, id) => id === login), { causes: () => 'expects the earlier look' })).ok, true);
+  assert.equal((await run(machines([wish, login], (side, id) => side !== 'live' && id === login), { causes: () => 'expects the earlier look' })).ok, false, 'a written cause does not cover a new fault');
+  const sensitive = guardedBy(settings.guarded);
+  for (const name of ['flows/privacy.spec.ts › x', 'real/login.spec.ts › x', 'real/chat-sending.spec.ts › x', 'real/billing.spec.ts › x', 'flows/post-drafts.spec.ts › x', 'flows/chat-scroll.spec.ts › sends a message', 'components/encryption-state.spec.ts › x', 'flows/guest-name-signup.spec.ts › x']) assert.equal(sensitive(`tests/${name} [phone]`), true, name);
+  assert.equal(sensitive(wish), false);
+});
+
+test('a broken machine: only its part runs again, and one that stays broken blocks', async () => {
+  const once = machines([wish, login], () => false, (part, attempt) => part.includes('posts-place') && attempt === 1);
+  assert.equal((await run(once)).ok, true);
+  assert.deepEqual(once.log.map((args) => args.at(-1)), ['tests/flows/posts-place.spec.ts', 'tests/flows/security-settings.spec.ts', 'tests/flows/posts-place.spec.ts']);
+  const gone = await run(machines([wish, login], () => false, (part) => part.includes('posts-place')));
+  assert.equal(gone.ok, false);
+  assert.match(gone.problems.join(), /one gave no complete result after 3 machines/);
+  const repeats = await run(machines([wish, login], (side) => side === 'check', (part) => part.startsWith('repeat-web')));
+  assert.deepEqual([repeats.ok, repeats.tests[0].kind], [false, 'no result'], 'no repeats, no excuse');
+});
+
+test('two machines that stop in the same check found a fault: no third one', async () => {
+  let ran = 0;
+  const result = await screenCheck({ parts: parts.slice(0, 1), machine: async () => { ran++; return { code: 1, text: '=== web lint and type checks ===\nerror TS2322' }; }, guarded: () => false, causes: () => undefined, note: () => {} });
+  assert.deepEqual([result.ok, ran], [false, 2]);
+});
+
+test('a bundle is refused unless its changes need each other', () => {
+  assert.throws(() => oneChange(['a', 'b']), /2 changes in one release/);
+  assert.throws(() => oneChange(['a', 'b'], ' '), /2 changes/);
+  oneChange(['a', 'b'], 'the button needs the new list');
+  oneChange(['a']);
+});
+
+test('a web fix never waits for Apple: app files stay behind, no queue is asked, server files stop it', () => {
+  assert.deepEqual(fixFiles(['frontend/src/a.tsx', 'apple/SocialHub/A.swift', 'docs/x.md'], []), { web: ['frontend/src/a.tsx'], left: ['apple/SocialHub/A.swift', 'docs/x.md'] });
+  assert.throws(() => fixFiles(['frontend/src/a.tsx', 'crates/socialhub-server/src/api.rs'], []), /server release/);
+  assert.throws(() => fixFiles(['frontend/email.json'], ['frontend/email.json']), /Built into the server/);
+  assert.throws(() => fixFiles(['apple/SocialHub/A.swift'], []), /nothing in the web app/);
+  // Occupied Apple queue: nothing on this path can even ask it.
+  for (const file of ['web-release.mjs', 'flaky.mjs', 'promote-server.mjs', 'github.mjs', 'revert.mjs']) {
+    assert.doesNotMatch(readFileSync(join('scripts/ci', file), 'utf8'), /'push'[^\n]*'(-f|--force)'/, `${file}: no forced push`);
+    assert.doesNotMatch(readFileSync(join('scripts/ci', file), 'utf8'), /apple_ci_queue|apple-capacity|mac_testflight_queue|testflight-batch|dispatch-exact/, file);
+  }
+});
+
+test('fixes checked side by side: one that went live first costs the others only a short check', () => {
+  const fixes = ['a'.repeat(40)];
+  assert.deepEqual(fixesIn(`Web fix: x\n\nWeb-Fix: ${fixes[0]} ${'b'.repeat(40)}\nWeb-From: ${'b'.repeat(40)}`), [fixes[0], 'b'.repeat(40)]);
+  assert.equal(fixesIn(`Web release\n\nWeb-From: ${fixes[0]}`), null);
+  const before = { green: true, fixes, main: 'old', files: ['frontend/a.ts', generated[0]] };
+  reusable(before, { fixes, main: 'new', live: ['frontend/b.ts', generated[0]] });
+  assert.throws(() => reusable(before, { fixes, main: 'new', live: ['frontend/a.ts'] }), /same files \(frontend\/a\.ts\)/);
+  assert.throws(() => reusable({ ...before, green: false }, { fixes, main: 'new', live: [] }), /complete green check/);
+  assert.throws(() => reusable({ ...before, checked_as: 'x' }, { fixes, main: 'new', live: [] }), /complete green check/);
+  assert.equal(untouched(['frontend/a.ts'], ['frontend/b.ts']), true);
+  assert.match(timeLine({ sha: 'c'.repeat(40), finished: '2026-12-26T12:00:00Z', started: '2026-12-26T12:05:00Z', green: true }, '2026-12-26T13:10:00Z'), /70 min, OVER THE 60-MINUTE TARGET/);
 });

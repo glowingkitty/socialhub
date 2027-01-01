@@ -90,6 +90,16 @@
    ]
   },
   {
+   "name": "profile",
+   "paths": [
+    "/(ProfileHeader|ProfilePosts|ProfileBackground\\w*)\\.tsx$"
+   ],
+   "rust": [],
+   "web": [
+    "profile-backgrounds"
+   ]
+  },
+  {
    "name": "scheduling",
    "paths": [
     "^crates/socialhub-server/src/social/scheduling\\.rs$"
@@ -196,6 +206,16 @@
    "onboarding-daily": 68,
    "private-name": 17
   }
+ },
+ "web_fix": {
+  "purpose": "One web fix released on its own (Marco, 26 Dec 2026, receipt 343c2c2cb5b42e99). screens: the short core set of screen tests, next to the specs of what the fix touches; the real-backend tests are core.web and those of the changed areas. guarded: words in a test's file or title that make it sensitive (privacy, encryption, sign-in and sign-up, sending, payments, data loss): never treated as unreliable.",
+  "screens": [
+   "tests/components/app-shell.spec.ts",
+   "tests/components/hash-navigation.spec.ts",
+   "tests/flows/chat-composer.spec.ts",
+   "tests/flows/privacy.spec.ts"
+  ],
+  "guarded": "privacy|privat|encrypt|decrypt|secret|visib|audience|stranger|block|remov|login|log in|sign.?in|sign.?up|sign out|password|passkey|recovery|security|locked|onboarding|account|pairing|device|\\bsend|\\bsent\\b|receipt|offline|chat-composer|message-composer|scheduled|billing|payment|plans|upgrade|purchase|subscri|draft|backup|restore|delet|\\blos[et]|\\bgone\\b|disappear|export|import|sync"
  },
  "web_release": {
   "purpose": "Always tested in a release of the web app alone (scripts/ci/web-release.mjs), whatever changed: signing in, devices, posting, chats, calls, blocking, events, sharing a profile, privacy and payments.",

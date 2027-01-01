@@ -95,6 +95,19 @@ playwright_specs() { # $1: PW_MOTION value, rest: playwright args
   PW_MOTION="$motion" pn exec playwright test --reporter=list "$@"
 }
 
+# Screen tests, then the ones that need motion. Both always run: a red test in the first pass used to end the machine
+# there, so its motion tests never ran (26 Dec 2026). The last line tells a finished machine from a broken one.
+screen_tests() {
+  local red=0
+  browsers chromium webkit # outside the "||" below: a failed download must end the machine, not fail every test
+  step "Playwright, tests without motion"
+  PW_MOTION=skip pn exec playwright test --reporter=list --pass-with-no-tests --retries=0 "$@" || red=$?
+  step "Playwright, tests with motion"
+  PW_WORKERS=1 PW_MOTION=only pn exec playwright test --reporter=list --pass-with-no-tests --retries=0 "$@" || red=$?
+  step "screen tests finished"
+  return "$red"
+}
+
 run_suite() {
   local name="$1"; shift
   # Tier 1 passes --skip-quarantined: tests listed in tests/quarantine.json are skipped there
@@ -122,9 +135,12 @@ run_suite() {
       local selected=0 argument
       for argument in "$@"; do [[ "$argument" == -* ]] || selected=1; done
       if (( selected )); then
-        playwright_specs skip --pass-with-no-tests --retries=0 "$@"
-        PW_WORKERS=1 playwright_specs only --pass-with-no-tests --retries=0 "$@"
+        screen_tests "$@"
       fi ;;
+    repeat-web)
+      # Only the named tests, several times (scripts/ci/flaky.mjs): no lint, no unit tests.
+      frontend_deps
+      screen_tests "$@" ;;
     frontend)
       frontend_deps
       step "tsc"; pn check
