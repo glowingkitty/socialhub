@@ -143,5 +143,22 @@
   "keepSafeTitle": "Keep {names} safe",
   "keepSafeBody": "They’re only on this device",
   "keepSafePrice": "{price} a month, stop any time",
-  "keepSafeCopy": "Save a copy myself, for free"
+  "keepSafeCopy": "Save a copy myself, for free",
+  "plusEmailNote": "Only for logging in and for receipts",
+  "plusEmailPay": "You pay in the next step. Nothing is charged before that.",
+  "plusHaveAccount": "I already have an account",
+  "plusOpening": "Now the payment",
+  "plusStopped": "You haven’t paid yet",
+  "plusStoppedNote": "Nothing was charged. Everything you had is still here.",
+  "plusUnconfirmed": "Your payment isn’t confirmed yet",
+  "plusUnconfirmedNote": "This can take a minute. You won’t pay twice.",
+  "plusErrorTitle": "The payment page didn’t open",
+  "plusPay": "Go to payment",
+  "plusCheckAgain": "Check again",
+  "plusDone": "You have Plus",
+  "plusDoneNote": "Everything you had is still here.",
+  "plusDevices": "Your other devices: just log in there with your email",
+  "plusKeptPeople": "{count, plural, one {# person} other {# people}}",
+  "plusKeptChats": "{count, plural, one {# chat} other {# chats}}",
+  "plusKeptNotes": "{count, plural, one {# note} other {# notes}}"
 }

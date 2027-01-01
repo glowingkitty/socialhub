@@ -123,6 +123,9 @@ import ModerationStatus from "./ModerationStatus";
 import { PlansPage } from "./PlansSettings";
 import { UpgradeHost } from "./UpgradeSheet";
 import KeepSafeHost from "./KeepSafeHost";
+import { PlusSignupHost } from "./PlusSignupSheet";
+import { metPeople } from "#lib/keep-safe";
+import { plusSignup } from "#lib/plus-signup";
 import { startModerationNotices } from "#lib/moderation-notices";
 import { openAccountSheet } from "#lib/backend/account-sheet";
 import ProfilePage from "#lib/pages/ProfilePage";
@@ -324,13 +327,14 @@ export default function AppShell({
     url.searchParams.delete("settings");
     window.history.replaceState(window.history.state, "", url);
     // `plan`: back from Stripe Checkout or the portal (PlansPage reads the rest of the query).
+    if (plusSignup.pending) return; // PlusSignupHost finishes the purchase
     state.settingsGroup = settingsLink;
     state.menuOpen = true;
   }, [settingsLink]);
   // Back from Checkout: start-up navigation (sign-in restore, sync, the section effect above)
   // must not close Settings → Plan before it has finished the purchase.
   useEffect(() => {
-    if (!signedIn || !billingReturnPending()) return;
+    if (!signedIn || plusSignup.pending || !billingReturnPending()) return;
     state.settingsGroup = "plan";
     state.menuOpen = true;
   }, [section, signedIn]);
@@ -1514,7 +1518,8 @@ export default function AppShell({
         state.settingsGroup = "plan";
         state.menuOpen = true;
       }} />
-      {guestAccount ? <KeepSafeHost people={demo.people} onSignUp={() => guestAccount("signup")} /> : null}
+      {guestAccount ? <KeepSafeHost people={demo.people} onSignUp={() => guestAccount("signup", { plus: true })} /> : null}
+      {signedIn ? <PlusSignupHost kept={{ people: metPeople(demo.people).length, chats: demo.conversations.length, notes: demo.contacts.filter(({ notes }) => notes?.trim()).length }} /> : null}
       {state.composingEvent ? (
         <EventComposer onClose={() => (state.composingEvent = false)}
           onSaved={(id) => openPanel({ kind: "event", id })} />

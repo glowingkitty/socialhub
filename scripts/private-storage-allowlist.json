@@ -967,6 +967,13 @@
     "localStorage": 1
    }
   },
+  "frontend/src/lib/plus-signup.ts": {
+   "class": "preference",
+   "reason": "That a sign-up for Plus is under way in this tab (a flag, no personal data).",
+   "kinds": {
+    "sessionStorage": 1
+   }
+  },
   "frontend/src/lib/privacy/device-data.ts": {
    "class": "non-personal",
    "reason": "Opens databases only to read them for the export or to delete them.",
