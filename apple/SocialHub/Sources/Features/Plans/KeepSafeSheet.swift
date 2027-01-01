@@ -93,8 +93,7 @@ struct KeepSafeHost: ViewModifier {
             .refinedSheet(isPresented: $shown) {
                 KeepSafeSheet(people: people, price: PlanStore.shared.plusPrices?.month, signUp: {
                     shown = false
-                    model.guest.signupTab = "Sign up" // i18n-ignore: tab id
-                    model.guest.signupOpen = true
+                    model.guest.openPlusSignup()
                 }, close: { shown = false })
             }
     }

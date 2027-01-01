@@ -62,7 +62,15 @@ final class GuestSession {
     var privacySheet: PrivacySheetKind?
     /// The compact account sheet (signup) opened from a guest-only action.
     var signupOpen = false {
-        didSet { if !signupOpen { signupReason = nil } }
+        didSet { if !signupOpen { signupReason = nil; signupForPlus = false } }
+    }
+    /// The sign-up leads on to Plus: payment follows (`PlanStore.startSignup`).
+    private(set) var signupForPlus = false
+
+    func openPlusSignup() {
+        signupTab = "Sign up" // i18n-ignore: tab id
+        signupForPlus = true
+        signupOpen = true
     }
     var signupReason: String?
 
