@@ -16,7 +16,8 @@ import { PROTECTION_COPY, protectionHeadline, RecoveryKeySave, SecondFactorChoic
 import SettingsGlyph from "../SettingsGlyph";
 import { SettingsChoiceRows, SettingsNotice, SettingsRow, SettingsSection, SettingsSheetRow, SettingsSwitchRow, SettingsValueRow } from "../SettingsRow";
 import BottomSheet from "../BottomSheet";
-import { appLock, disableAppLock, enableAppLock, LOCK_AFTER, setLockAfter, DEFAULT_LOCK_AFTER } from "#lib/app-lock";
+import AppLockPinSheet, { lockAfterOptions } from "../AppLockPinSheet";
+import { appLock, disableAppLock, setLockAfter, DEFAULT_LOCK_AFTER } from "#lib/app-lock";
 import { t } from "#lib/i18n";
 import { formatDate, locale } from "#lib/i18n/format";
 import "../PrivacyDialogs.css";
@@ -483,37 +484,13 @@ function PasswordDialog({ onSave, onClose }: { onSave: (password: string) => voi
   );
 }
 
-/** "Immediately", "After 5 minutes", "After 1 hour" (Apple `AppLockAfter.label`). */
-export function lockAfterLabel(seconds: number) {
-  if (seconds <= 0) return t("settings.lockImmediately");
-  return seconds % 3600 === 0 ? t("settings.lockAfterHours", { count: seconds / 3600 }) : t("settings.lockAfterMinutes", { count: Math.round(seconds / 60) });
-}
-
 /** App lock (this browser only): a switch, "Lock after", and a PIN chosen when it is turned on. */
 function AppLockSettings() {
   useStore();
   const lock = appLock.settings;
   const [choosing, setChoosing] = useState(false);
-  const [pin, setPin] = useState("");
-  const [repeat, setRepeat] = useState("");
-  const [error, setError] = useState("");
   const [after, setAfter] = useState(lock.enabled ? lock.afterSeconds : DEFAULT_LOCK_AFTER);
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!/^\d{6,12}$/.test(pin)) return setError(t("settings.errorPin"));
-    if (pin !== repeat) return setError(t("settings.pinsDiffer"));
-    try {
-      await enableAppLock(pin, after);
-      setChoosing(false);
-      setPin("");
-      setRepeat("");
-      setError("");
-    } catch (failure) {
-      setError(securityError(failure));
-    }
-  }
-  const afterOptions = LOCK_AFTER.map((option) => ({ value: String(option.seconds), label: lockAfterLabel(option.seconds), icon: <SettingsGlyph name="clock" /> }));
-  const cancel = () => { setChoosing(false); setError(""); };
+  const afterOptions = lockAfterOptions();
   // A switch and "Lock after" as rows; turning it on opens the PIN form in a sheet.
   return (
     <SettingsSection icon="lock" title={COPY.appLockTitle} testId="security-app-lock" more={[{ label: COPY.appLockTitle, text: COPY.appLockWebNote }]}>
@@ -528,23 +505,7 @@ function AppLockSettings() {
       <SettingsValueRow icon={<SettingsGlyph name="clock" />} label={COPY.appLockAfter} testId="app-lock-after" disabled={!lock.enabled}
         value={String(lock.enabled ? lock.afterSeconds : after)} options={afterOptions}
         onChange={(value) => { const seconds = Number(value); setAfter(seconds); if (lock.enabled) setLockAfter(seconds); }} />
-      {choosing && !lock.enabled ? (
-        <BottomSheet heading={t("settings.choosePin")} onClose={cancel} className="settings-sheet" data-component="AppLockPin">
-          <form className="security-pin settings-sheet-body" onSubmit={(event) => void save(event)} noValidate aria-label={t("settings.choosePin")}>
-            <label className="privacy-field"><span>{t("settings.pin")}</span>
-              <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={12} value={pin} onChange={(e) => setPin(e.currentTarget.value.replace(/\D/g, ""))} /></label>
-            <label className="privacy-field"><span>{t("settings.repeatPin")}</span>
-              <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={12} value={repeat} onChange={(e) => setRepeat(e.currentTarget.value.replace(/\D/g, ""))} /></label>
-            <p className="settings-sheet-caption">{COPY.appLockAfter}</p>
-            <SettingsChoiceRows label={COPY.appLockAfter} value={String(after)} options={afterOptions} onChange={(value) => setAfter(Number(value))} />
-            {error ? <p className="privacy-error" role="alert">{error}</p> : null}
-            <div className="security-actions">
-              <button type="button" className="button outline" onClick={cancel}>{t("common.cancel")}</button>
-              <button type="submit" className="button primary">{t("settings.turnOn")}</button>
-            </div>
-          </form>
-        </BottomSheet>
-      ) : null}
+      {choosing && !lock.enabled ? <AppLockPinSheet after={after} onAfter={setAfter} describeError={securityError} onClose={() => setChoosing(false)} /> : null}
     </SettingsSection>
   );
 }
