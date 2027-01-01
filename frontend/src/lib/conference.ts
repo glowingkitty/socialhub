@@ -13,14 +13,28 @@ import type { ConferenceSummary, EventItem } from "./types";
 
 /** The day a session is on, in the conference's time zone ("2026-12-27"). */
 export function dayOf(startsAt: string, zone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: zone }).format(new Date(startsAt));
+  let format = dayFormats.get(zone);
+  if (!format) dayFormats.set(zone, format = new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: zone }));
+  return format.format(new Date(startsAt));
 }
+/** Making a formatter costs far more than using it, and a programme has over a thousand sessions. */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
 export interface RoomGroup { room: string | null; sessions: EventItem[] }
 export interface DayGroup { day: string; startsAt: string; rooms: RoomGroup[] }
 
 /** Sessions grouped by day, then by room (named rooms A–Z, "to be announced" last); sessions in time order. */
 export function groupSchedule(sessions: readonly EventItem[], zone: string): DayGroup[] {
+  const last = lastGrouped;
+  if (last && last.zone === zone && last.sessions.length === sessions.length && last.sessions.every((session, index) => session === sessions[index])) return last.days;
+  const days = groupSessions(sessions, zone);
+  lastGrouped = { sessions, zone, days };
+  return days;
+}
+/** The last grouped programme: a page that draws again asks for the same one. */
+let lastGrouped: { sessions: readonly EventItem[]; zone: string; days: DayGroup[] } | undefined;
+
+function groupSessions(sessions: readonly EventItem[], zone: string): DayGroup[] {
   const days = new Map<string, DayGroup>();
   const ordered = sessions.filter((session) => session.startsAt)
     .sort((a, b) => a.startsAt!.localeCompare(b.startsAt!) || a.title.localeCompare(b.title));
