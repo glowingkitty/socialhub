@@ -957,6 +957,7 @@ fn a_blocked_public_edit_restores_the_event_and_counts_a_strike() {
     assert_eq!(v["revision"], 0);
     assert_eq!(v["rsvp"]["going"], 1, "RSVPs survive a blocked edit");
     assert_eq!(s.count("SELECT count(*) FROM rejected_posts"), 1);
+    thaw(&s, &mut alice);
     // The next edit continues from the restored revision.
     let r = alice
         .item_write(

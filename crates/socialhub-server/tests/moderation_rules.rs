@@ -96,6 +96,7 @@ fn a_reported_private_post_gets_an_answer_a_strike_and_a_statement_of_reasons() 
     assert_eq!(own["status"], "restricted");
     assert_eq!(own["moderation"]["statement"]["decision"], "removed");
     assert_eq!(own["moderation"]["statement"]["automated"], true);
+    thaw(&s, &mut alice);
     // Old reasons still work and map to a category.
     let other = id(&alice.post("see you at the picnic", "met", None).unwrap());
     let r = bob.report_post(&other, "toxic", "").unwrap();
@@ -108,7 +109,7 @@ fn a_reported_private_post_gets_an_answer_a_strike_and_a_statement_of_reasons() 
     );
     // Unreported private posts are never scanned and never get strikes.
     alice.post("I will kill you", "met", None).unwrap();
-    assert_eq!(strikes(&s, &alice), 1);
+    assert_eq!(strikes(&s, &alice), 0);
 }
 
 #[test]
@@ -157,7 +158,7 @@ fn mass_reports_give_one_strike_and_the_same_version_the_same_answer() {
         (json!("allowed"), json!(false))
     );
     assert!(texts(&mut bob).contains(&format!("{m2} picnic")));
-    let r = carol.report_post_as(&fine, "hate", "", true).unwrap();
+    let r = carol.report_post_as(&fine, "harassment", "", true).unwrap();
     assert_eq!(
         (r["result"].clone(), r["stored"].clone()),
         (json!("allowed"), json!(true))
@@ -298,6 +299,7 @@ fn edits_keep_the_audience_and_a_failing_public_edit_keeps_the_old_version() {
         1,
         "strike rules as for a new public post"
     );
+    thaw(&s, &mut alice);
     // A held edit is not applied either.
     let r = alice
         .edit_post(&post, &json!({"text":"Shut up, idiot."}))
@@ -393,6 +395,7 @@ fn comments_inherit_the_audience_and_are_checked_like_posts() {
     assert_eq!(r["status"], "blocked");
     assert!(comments(&mut carol, &public).is_empty());
     assert_eq!(strikes(&s, &bob), 1);
+    thaw(&s, &mut bob);
     let ok = bob
         .post("Lovely, see you there", "met", Some(&public))
         .unwrap();
@@ -430,7 +433,7 @@ fn comments_inherit_the_audience_and_are_checked_like_posts() {
     assert_eq!(comments(&mut carol, &private)[0]["met_author"], true);
     let r = carol.report_post_as(&c, "harassment", "", true).unwrap();
     assert_eq!(r["result"], "removed");
-    assert_eq!(strikes(&s, &bob), 2);
+    assert_eq!(strikes(&s, &bob), 1);
     assert!(comments(&mut alice, &private).is_empty());
 }
 
@@ -496,7 +499,7 @@ fn human_review_requests_and_appeals_go_to_the_admin_queue() {
     let (mut alice, mut bob, _, _) = circle(&s);
     let fine = id(&alice.post("see you at the lake", "met", None).unwrap());
     let r = bob
-        .report_post_as(&fine, "hate", "it's a dog whistle", true)
+        .report_post_as(&fine, "harassment", "it's a dog whistle", true)
         .unwrap();
     assert_eq!(r["result"], "allowed");
     let report = r["id"].as_str().unwrap().to_owned();
@@ -531,7 +534,7 @@ fn human_review_requests_and_appeals_go_to_the_admin_queue() {
         .find(|q| q["kind"] == "report" && q["id"] == report.as_str())
         .unwrap();
     assert!(reviewed["review_requested_at"].is_string());
-    assert_eq!(reviewed["category"], "hate");
+    assert_eq!(reviewed["category"], "harassment");
     assert!(queue
         .iter()
         .any(|q| q["kind"] == "appeal" && q["id"] == appeal["id"]));

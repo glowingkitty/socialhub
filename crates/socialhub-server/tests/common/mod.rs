@@ -456,6 +456,18 @@ pub fn put(client: &mut Sdk, path: &str, body: Value) -> Result<Value> {
 pub fn delete(client: &mut Sdk, path: &str) -> Result<Value> {
     client.call("DELETE", path, None, BTreeMap::new())
 }
+/// A verified threat freezes its author (tests/protect_people.rs); a person lifts it, which also
+/// takes the strike back, so a test can go on with the same account.
+#[allow(dead_code)]
+pub fn thaw(s: &System, who: &mut Sdk) {
+    assert!(who.get("/me/moderation").unwrap()["freeze"].is_object());
+    let account = who.account["username"].as_str().unwrap().to_owned();
+    let after = s
+        .runtime
+        .block_on(socialhub_server::strikes::lift(&s.state, &account, "test"))
+        .unwrap();
+    assert_eq!(after["suspended"], false, "{after}");
+}
 pub fn fail<T>(result: Result<T>, message: &str) {
     match result {
         Ok(_) => panic!("expected rejection: {message}"),

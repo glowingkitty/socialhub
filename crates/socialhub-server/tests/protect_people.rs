@@ -47,6 +47,9 @@ fn message_requests_need_a_plan_and_a_gift_month_counts() {
         id(&gifted.send_message_request(&to, "Hi").unwrap()),
         id(&sent)
     );
+    // Signing in publishes each device's key package (the apps do it; the test SDK doesn't).
+    gifted.publish_device().unwrap();
+    target.publish_device().unwrap();
     target.accept_message_request(&id(&sent)).unwrap();
 }
 

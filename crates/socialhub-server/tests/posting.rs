@@ -283,6 +283,7 @@ fn public_posts_are_checked_before_anyone_sees_them() {
         .unwrap();
     assert_eq!(threat["status"], "blocked");
     assert_eq!(threat["moderation"]["category"], "threat");
+    thaw(&s, &mut alice);
     assert!(threat["moderation"]["reason"]
         .as_str()
         .unwrap()
@@ -427,6 +428,8 @@ fn reports_verify_private_content_and_hide_it_at_once() {
         1
     );
 
+    thaw(&s, &mut alice);
+
     // A forged key is refused: evidence must match the author-signed ciphertext.
     let other = id(&alice.post("another one", "met", None).unwrap());
     fail(
@@ -501,11 +504,22 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
     let me = id(&alice.account);
     let day = 86_400i64;
 
-    // Threats of violence count at once, even as attempts (other categories only when
-    // repeated: rejected_attempts_count_only_when_repeated).
+    // Three rejected attempts are one strike (rejected_attempts_count_only_when_repeated). A
+    // threat would freeze the account at once instead (tests/protect_people.rs).
+    let mut n = 0;
+    let mut strike = |c: &mut Sdk| {
+        let mut last = Value::Null;
+        for _ in 0..3 {
+            n += 1;
+            last = c
+                .post(&format!("Buy now, limited offer! {n}"), "public", None)
+                .unwrap();
+            assert_eq!(last["status"], "blocked");
+        }
+        last
+    };
     // Strike 1: a warning only; public posting still works.
-    let r = alice.post("I will kill you", "public", None).unwrap();
-    assert_eq!(r["status"], "blocked");
+    let r = strike(&mut alice);
     assert_eq!(r["moderation"]["strikes"]["active_strikes"], 1);
     assert_eq!(
         alice.post("Market at noon.", "public", None).unwrap()["status"],
@@ -513,7 +527,7 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
     );
 
     // Strike 2: no public posts for 7 days (with the end date); private posts still work.
-    let r = alice.post("You will die.", "public", None).unwrap();
+    let r = strike(&mut alice);
     assert_eq!(r["moderation"]["strikes"]["active_strikes"], 2);
     assert_eq!(r["moderation"]["strikes"]["next"], "suspension");
     assert!(r["moderation"]["strikes"]["public_posts_until"].is_string());
@@ -525,12 +539,12 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
     let standing = alice.get("/me/moderation").unwrap();
     assert_eq!(standing["active_strikes"], 2);
 
-    // After the 7-day pause a third rejected public post suspends the account and emails the
+    // After the 7-day pause a third strike suspends the account and emails the
     // admin; a suspended account cannot post at all or send connection requests.
     s.state
         .clock_offset
         .store(8 * day, std::sync::atomic::Ordering::Relaxed);
-    let r = alice.post("Watch your back.", "public", None).unwrap();
+    let r = strike(&mut alice);
     assert_eq!(r["moderation"]["strikes"]["active_strikes"], 3);
     assert!(r["moderation"]["strikes"]["suspended_until"].is_string());
     fail(
@@ -548,10 +562,10 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
         .unwrap();
     assert_eq!(shown["strikes"].as_array().unwrap().len(), 3);
     let rejected = shown["rejected_posts"].as_array().unwrap();
-    assert_eq!(rejected.len(), 3);
+    assert_eq!(rejected.len(), 9);
     assert!(rejected
         .iter()
-        .any(|p| p["text"] == "You will die." && p["category"] == "threat"));
+        .any(|p| p["text"] == "Buy now, limited offer! 4" && p["category"] == "spam"));
     assert!(rejected
         .iter()
         .all(|p| p["score"].is_number() && p["rejected_at"].is_string()));
@@ -563,16 +577,14 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
     }
     for c in [&mut alice, &mut bob] {
         let texts = feed_texts(c);
-        assert!(!texts
-            .iter()
-            .any(|t| t.contains("die") || t.contains("kill") || t.contains("Watch")));
+        assert!(!texts.iter().any(|t| t.contains("Buy now")));
     }
     let page = bob.author_page(&me, None, 50).unwrap();
     assert!(page["posts"]
         .as_array()
         .unwrap()
         .iter()
-        .all(|p| !p["text"].as_str().unwrap_or("").contains("die")));
+        .all(|p| !p["text"].as_str().unwrap_or("").contains("Buy now")));
 
     // Admin: removing a false-positive strike lifts the suspension it caused; extend and lift.
     let strike = shown["strikes"][2]["id"].as_str().unwrap().to_owned();
@@ -613,7 +625,7 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
         s.count(&format!(
             "SELECT count(*) FROM rejected_posts WHERE account_id='{me}'"
         )),
-        3
+        9
     );
     s.state
         .clock_offset
@@ -623,7 +635,7 @@ fn strikes_warn_then_pause_public_posts_then_suspend_and_expire() {
         s.count(&format!(
             "SELECT count(*) FROM rejected_posts WHERE account_id='{me}'"
         )),
-        3,
+        9,
         "kept within 90 days"
     );
     s.state
@@ -960,6 +972,7 @@ fn a_public_clip_is_checked_by_what_it_says_not_by_its_transcript() {
         1
     );
     assert!(!feed_texts(&mut bob).contains(&"Weather report".to_string()));
+    thaw(&s, &mut alice);
 
     // The edited transcript itself is checked as post text too.
     let shown = clip(&mut alice, "hello", "I know where you live.");
