@@ -35,3 +35,10 @@ the device, never synced; new storage goes into `docs/legal/data-inventory.md`.
 Eight pictures, one or several; "Apply filters" sets the app's own interest filter. A pick is a
 catalogue category with its interest ids. `/public/events` and the other public lists load whole and
 are narrowed on the device, so the picks are never sent: do not use `/public/events?interests=`.
+
+After "Apply filters" (Marco, 1 January 2027) the picks stand at the top as chips with an x. There is
+no filter button beside them: the one at the bottom left opens the filter menu with the picks
+selected and shows that filters are on and how many, as in the other sections (web
+`.filter-fab[data-active]` and `.filter-count`, Apple `FloatingButtons.swift`). One pick counts as 1,
+however many interests it stands for; none shows no mark. Chips, menu and count read the same
+filter, so a change in one shows in the others at once. Web and Apple alike.
