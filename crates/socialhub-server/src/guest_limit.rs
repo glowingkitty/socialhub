@@ -68,6 +68,13 @@ pub(crate) async fn check(s: &AppState, id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Registrations wait here, one at a time per process, before they take a database connection: a
+/// rush waiting for [`claim`]'s lock would otherwise hold every connection of the server.
+pub(crate) async fn turn() -> tokio::sync::MutexGuard<'static, ()> {
+    static TURN: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    TURN.lock().await
+}
+
 /// Take a place for a new guest in the registration's transaction. The lock lasts until that
 /// transaction ends, so the next registration counts this guest too.
 pub(crate) async fn claim(c: &mut PgConnection, id: &str) -> Result<()> {

@@ -60,7 +60,14 @@ impl From<sqlx::Error> for ApiError {
                 return Self::new(409, "conflict");
             }
         }
-        eprintln!("database operation failed");
+        // The kind only: messages can quote values.
+        let kind = match &e {
+            sqlx::Error::Database(d) => d.code().unwrap_or_default().into_owned(),
+            sqlx::Error::PoolTimedOut => "no free connection".into(),
+            sqlx::Error::Io(_) => "connection".into(),
+            _ => "other".into(),
+        };
+        eprintln!("database operation failed: {kind}");
         Self::new(500, "internal_error")
     }
 }

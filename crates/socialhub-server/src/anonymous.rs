@@ -141,6 +141,7 @@ async fn register(
     opaque_id(&proof.id)?;
     rate_strict(&s, "device-registration", 600).await?;
     registration_limit(&s, &ip, "registration").await?;
+    let _turn = crate::guest_limit::turn().await;
     let mut tx = s.pool.begin().await?;
     let challenge: Value = sqlx::query_scalar(
         "SELECT payload FROM challenges WHERE id=$1 AND account_id IS NULL AND NOT used

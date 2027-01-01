@@ -144,7 +144,11 @@ fn a_full_server_keeps_its_guests_and_frees_places() {
     // session and connect.
     set_limit(&s, 1);
     first.refresh_anonymous().unwrap();
-    connect(&mut first, &mut second);
+    let code = second.connection_code().unwrap();
+    let request = first
+        .scan_connection_code(code["token"].as_str().unwrap())
+        .unwrap();
+    second.accept_connection(&id(&request)).unwrap();
     fail(waiting.register_anonymous("cli"), FULL);
     // A device repeating its registration because the answer got lost is not turned away.
     assert!(!second.token.is_null());
