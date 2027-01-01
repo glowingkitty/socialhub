@@ -5,6 +5,7 @@ mod common;
 use common::*;
 use serde_json::{json, Value};
 use socialhub_client_core::{chat_messages::MessageAction, franking};
+use socialhub_server::limits::Window;
 
 const THREAT: &str = "I will kill you";
 
@@ -13,6 +14,8 @@ fn system() -> System {
         s.moderation.provider = "mock".into();
         s.moderation.admin_email = Some("admin@example.test".into());
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        // Many refused reports in a row are the point here.
+        s.limits.account.reports = Window::new(None, None, None);
     })
 }
 fn pair(s: &System) -> (Sdk, Sdk, String) {
@@ -326,4 +329,47 @@ fn a_message_request_is_proven_against_its_stored_commitment() {
     assert_eq!(r["result"], "removed", "{r}");
     assert!(frozen(&mut alice));
     assert!(!frozen(&mut carol));
+}
+
+#[test]
+fn scheduled_and_group_messages_are_proven_too() {
+    let s = system();
+    let (mut alice, mut bob, chat) = pair(&s);
+    // Released by the server while the sender is away: the tag covers the delivery time.
+    let at = chrono::Utc::now() + chrono::Duration::hours(1);
+    let prepared = alice
+        .prepare_message_schedule(&json!({"chat_id":chat,"text":"you are worthless","due_at":at}))
+        .unwrap();
+    alice
+        .commit_message_schedule(prepared["id"].as_str().unwrap())
+        .unwrap();
+    s.sql("UPDATE scheduled_messages SET due_at=now()-interval '2 seconds', next_attempt_at=now()-interval '2 seconds'");
+    assert_eq!(s.maintain()["scheduled_messages"], 1);
+    assert_eq!(texts(&mut bob, &chat), ["you are worthless"]);
+    let sent = s.json("SELECT to_jsonb(m) FROM chat_messages m WHERE scheduled")["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let r = report(&mut bob, &chat, &sent, "").unwrap();
+    assert_eq!(r["result"], "removed", "{r}");
+    assert_eq!(strikes(&s, &alice), 1);
+
+    // In a group the strike goes to the one who wrote it, nobody else.
+    let mut carol = s.user("mf_carol", true);
+    connect(&mut carol, &mut alice);
+    connect(&mut carol, &mut bob);
+    carol.publish_device().unwrap();
+    let group = alice
+        .create_chat(&[id(&bob.account), id(&carol.account)])
+        .unwrap();
+    carol.sync_chat(&group).unwrap();
+    alice.send_chat(&group, "Hello all").unwrap();
+    let threat = id(&carol.send_chat(&group, THREAT).unwrap());
+    assert!(texts(&mut bob, &group).contains(&THREAT.to_owned()));
+    let r = report(&mut bob, &group, &threat, "").unwrap();
+    assert_eq!(r["result"], "removed", "{r}");
+    assert!(frozen(&mut carol));
+    assert_eq!(strikes(&s, &carol), 1);
+    assert_eq!(strikes(&s, &alice), 1);
+    assert!(!frozen(&mut alice));
 }
