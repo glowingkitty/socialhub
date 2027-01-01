@@ -248,6 +248,9 @@ final class ModerationStatusTests: XCTestCase {
         let notice = ModerationNotice(id: "n", postId: "p", category: "harassment", link: "")
         XCTAssertEqual(ModerationCopy.noticeTitle(notice), "A post of yours was hidden")
         XCTAssertEqual(ModerationCopy.noticeDetail(notice), "It was reported and breaks the community guidelines: Harassment or bullying.")
+        let message = ModerationNotice(id: "n", kind: "message_strike", postId: "m", category: "harassment", link: "")
+        XCTAssertEqual(ModerationCopy.noticeTitle(message), "A message of yours breaks the guidelines")
+        XCTAssertEqual(ModerationCopy.source("message", attempts: nil), "A message of yours was reported and breaks the guidelines.")
         for text in [ModerationCopy.hiddenHeading(removed: false, category: "spam"), ModerationCopy.noticeDetail(notice), ModerationCopy.bannerBody] {
             XCTAssertFalse(text.lowercased().contains("reported by"), "never who reported it")
             XCTAssertFalse(text.lowercased().contains("strike"), "the post shows no strike information")
