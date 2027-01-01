@@ -5,7 +5,7 @@ import { formatDate } from "#lib/i18n/format";
 import { backend } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import { money, statusLine, takeBillingReturn, type BillingReturn, type BillingStatus } from "#lib/billing";
-import { endPlusSignup, plusSignup, plusStep } from "#lib/plus-signup";
+import { endPlusSignup, leaveForPayment, plusSignup, plusStep } from "#lib/plus-signup";
 import { billingState } from "#lib/upgrade";
 import { useStore } from "#lib/store";
 import { MainButton } from "./ActionRow";
@@ -72,9 +72,11 @@ export function PlusSignupHost({ kept }: { kept: KeptCounts }) {
       billingState.status = next;
       setStatus(next);
       // "Go to payment" after stopping starts over; asking again after paying never pays twice.
-      const step = plusStep(next, again && ret?.checkout !== "success" ? null : ret);
+      const step = plusStep(next, again && ret?.checkout !== "success" ? null : ret, !again && plusSignup.left);
       if (step !== "pay") return setView(step);
-      window.location.assign((await api.checkout("plus", "month")).url);
+      const { url } = await api.checkout("plus", "month");
+      leaveForPayment();
+      window.location.assign(url);
     } catch (failure) {
       setError(friendlyError(failure, t("settings.plansError")));
       setView(back.current?.checkout === "success" ? "unconfirmed" : "error");
@@ -91,6 +93,12 @@ export function PlusSignupHost({ kept }: { kept: KeptCounts }) {
     }
     void run(false);
   }, [plusSignup.pending]);
+  // The browser's Back can bring this page back as it was left, still saying "Now the payment".
+  useEffect(() => {
+    const shown = (event: PageTransitionEvent) => { if (event.persisted && plusSignup.left) void run(false); };
+    window.addEventListener("pageshow", shown);
+    return () => window.removeEventListener("pageshow", shown);
+  }, []);
   if (!plusSignup.pending) return null;
   const plus = status?.catalog.plans.find(({ id }) => id === "plus");
   const price = status?.subscription?.entitled && status.subscription.interval === "month" && plus
