@@ -1686,7 +1686,7 @@ STATES.push(
 // `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.
 const privateNameMeasure = [".private-name-field", ".pnf-label", ".pnf-input", ".pnf-help", ".pnf-error"];
 STATES.push(...["default", "privateNamed", "privateFromGuest", "privateNameMissing", "privateSaving", "privateCropping", "privateChecking",
-  "privateNoFace", "privateDone", "privateLockdown", "public", "publicChecking", "publicDone"].map((variant) => ({
+  "privateNoFace", "privateDone", "privateLockdown", "privateDraw", "public", "publicChecking", "publicDone"].map((variant) => ({
   id: `profile-photos-step-${variant}`, path: "/dev/preview/ProfilePhotosStep", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true,
   measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button",

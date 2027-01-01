@@ -314,8 +314,9 @@ final class WideShellControlsUITests: XCTestCase {
             middle.hover()
             middle.scroll(byDeltaX: 0, deltaY: -72)
             XCTAssertTrue(restore.waitForExistence(timeout: 5))
-            XCTAssertFalse(posts.exists)
-            XCTAssertFalse(menu.exists)
+            // The bar fades out while the button comes in.
+            XCTAssertTrue(posts.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(menu.waitForNonExistence(timeout: 5))
             XCTAssertEqual(restore.frame.midY, row, accuracy: 1)
             snapshot(window, "\(prefix)-posts-controls-collapsed")
 

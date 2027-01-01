@@ -129,6 +129,8 @@ struct OpenedCard {
     private_name: Option<String>,
     mutual: Option<Value>,
     image: Value,
+    /// The drawing the sender uses instead of a picture (`crate::drawn_picture`).
+    drawing: Value,
     background: Value,
     /// Past private pictures shared with people met (docs/specs/profile-picture-history.md).
     history: Value,
@@ -399,6 +401,10 @@ impl<T: Transport> Client<T> {
             .as_str()
             .map(str::to_owned);
         let private_name = self.own_private_name();
+        // A card about to carry the face photo: another device may have chosen a drawing.
+        if connected && self.own_drawing().is_null() && !self.card_image().is_null() {
+            self.sync_private_profile(false)?;
+        }
         // Only active connections learn (hashed, padded) hints of the sender's connections;
         // pending-request peers do not. Close-friend status is never part of a card.
         let active = self.active_connection_ids();
@@ -417,6 +423,7 @@ impl<T: Transport> Client<T> {
         let peer = self.pinned_or_fetched(peer_id)?;
         let me = self.account["id"].clone();
         let to = json!(peer_id);
+        let drawing = self.own_drawing();
         if connected {
             plain["mutual"] = mutual_field(
                 active
@@ -444,16 +451,31 @@ impl<T: Transport> Client<T> {
             }
             // The private profile image (manifests with keys and the check id): connections only.
             let image = self.card_image();
-            if !image.is_null() {
-                plain["image"] = image;
+            let history = self.card_history();
+            // The own drawing, in every connection's card at one size. It stands in for the face
+            // photo and past ones; a filler keeps the card as long as with them.
+            plain["drawing"] = crate::drawn_picture::slot(&drawing)?;
+            if drawing.is_null() {
+                if !image.is_null() {
+                    plain["image"] = image;
+                }
+                if history.as_array().is_some_and(|h| !h.is_empty()) {
+                    plain["history"] = history;
+                }
+            } else {
+                let history = match history.as_array() {
+                    Some(h) if !h.is_empty() => history,
+                    _ => Value::Null,
+                };
+                let left_out =
+                    crate::drawn_picture::entries_len(&[("image", &image), ("history", &history)])?;
+                if left_out > 0 {
+                    plain[crate::drawn_picture::FILLER] = crate::drawn_picture::filler(left_out);
+                }
             }
             let background = self.card_background();
             if !background.is_null() {
                 plain["background"] = background;
-            }
-            let history = self.card_history();
-            if history.as_array().is_some_and(|h| !h.is_empty()) {
-                plain["history"] = history;
             }
             // The birthday, only when this person is in the chosen audience.
             if let Some(birthday) = self.birthday_for_peer(peer_id) {
@@ -575,6 +597,7 @@ impl<T: Transport> Client<T> {
                 private_name,
                 mutual,
                 image,
+                drawing,
                 background,
                 history,
                 profile_key,
@@ -621,6 +644,7 @@ impl<T: Transport> Client<T> {
                 self.store_peer_birthday(&from, &birthday);
                 self.store_peer_event_marks(&from, &event_marks);
                 self.store_peer_space_checkin(&from, &space_checkin);
+                self.remember_peer_drawing(&from, &drawing);
                 self.state["peer_images"][&from] = image;
                 self.state["peer_backgrounds"][&from] = background;
                 self.state["peer_history"][&from] = history;
@@ -780,6 +804,7 @@ impl<T: Transport> Client<T> {
             private_name,
             mutual: parse_mutual(&plain["mutual"]),
             image,
+            drawing: crate::drawn_picture::open_slot(&plain["drawing"]),
             background,
             history: crate::profile_pictures::card_history_of(&plain["history"]),
             profile_key: plain["profile_key"].clone(),

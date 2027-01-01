@@ -67,7 +67,7 @@ struct PersonSquare: View {
     var body: some View {
         Color.clear
             .aspectRatio(1, contentMode: .fit)
-            .overlay { WatchPhoto(path: person.avatar.isEmpty ? nil : person.avatar, name: person.name) }
+            .overlay { WatchPersonPicture(person: person) }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(DisplayName.privateName(person))

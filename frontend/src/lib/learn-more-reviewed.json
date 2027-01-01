@@ -6,7 +6,7 @@
     ],
     "deps": {
       "crates/socialhub-crypto/src/qr.rs": "24b0b2f9845bd66dcff83c342a670bd368efb40c3b0aea7184bb182ef576a754",
-      "crates/socialhub-client-core/src/private_profile.rs": "4013d5bf99b66d386887a26f788bf846814779c171b72b3ff7341f02773142bd",
+      "crates/socialhub-client-core/src/private_profile.rs": "084ebdc42c955660776de51f8c1a9cb68ecfda7ebfe8723dfb424ee7c76f2649",
       "crates/socialhub-server/src/social.rs": "6e948feafb54b25a6ff39f8233d731e1dd4a406f83ff73add2215674c7ff7aad",
       "crates/socialhub-server/src/directory.rs": "73100ce91f62d9578409ac56d7ed5a862651f121b8ce118f195289c0f716ab45"
     }

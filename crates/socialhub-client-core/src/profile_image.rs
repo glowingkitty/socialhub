@@ -343,6 +343,10 @@ impl<T: Transport> Client<T> {
             image["medium_edge"] = json!(edge);
         }
         self.store_private_image(image)?;
+        if !same_picture {
+            // A new photo of the face takes the place of a drawing.
+            self.state["profile"]["drawing"] = Value::Null;
+        }
         // Current contacts get the new manifests as soon as the checked image is saved.
         // If a publish fails, the new card version keeps it due on the next sync.
         let _ = self.sync_peer_cards();
@@ -475,7 +479,7 @@ impl<T: Transport> Client<T> {
     /// The full image stays in the existing personal-media store. QR recipients receive a
     /// small, encrypted JPEG that can be opened locally before registering a guest device.
     pub(crate) fn sync_qr_photo(&mut self) -> Result<()> {
-        let photo = self.card_image();
+        let photo = self.shared_image();
         let id = &photo["thumb"]["object_id"];
         if id.is_string() && self.state["qr_photo_source"] != *id {
             // Medium (≈640 px) is larger than the QR photo; a legacy picture's thumb (≈480) too.
@@ -493,15 +497,25 @@ impl<T: Transport> Client<T> {
     }
 
     fn publish_qr_photo(&mut self, data: Option<&[u8]>) -> Result<()> {
+        let data = data.filter(|_| self.own_drawing().is_null());
         let thumbnail = data.map(qr_thumbnail).transpose()?;
         self.set_shared_profile_photo(thumbnail.as_deref())?;
-        self.state["qr_photo_source"] = self.card_image()["thumb"]["object_id"].clone();
+        self.state["qr_photo_source"] = self.shared_image()["thumb"]["object_id"].clone();
         self.persist()
     }
 
     /// The private image a peer card carries (manifests and check id), for cards.
     pub(crate) fn card_image(&self) -> Value {
         self.state["profile"]["image"].clone()
+    }
+
+    /// The private image people who met this account get: none while a drawing stands in for it.
+    pub(crate) fn shared_image(&self) -> Value {
+        if self.own_drawing().is_null() {
+            self.card_image()
+        } else {
+            Value::Null
+        }
     }
 
     /// The private background a peer card carries (manifests with keys, crops, check id).
@@ -621,9 +635,23 @@ impl<T: Transport> Client<T> {
         } else if own && pending {
             private_image = Value::Null;
         }
+        // A drawing stands in for the picture (docs/specs/drawn-pictures.md).
+        let drawing = if own {
+            self.own_drawing()
+        } else {
+            self.state["peer_drawings"][&id].clone()
+        };
+        if !drawing.is_null() {
+            private_image = Value::Null;
+            pending = false;
+        }
         let private_local = !private_image.is_null();
         // Profile verification: only for the private image this device shows (see verification.rs).
-        let verified = self.verified_for(&id, own, &meta);
+        let verified = if drawing.is_null() {
+            self.verified_for(&id, own, &meta)
+        } else {
+            Value::Null
+        };
         let confirmation =
             if private_local && meta["confirmation"]["check_id"] == private_image["check_id"] {
                 meta["confirmation"].clone()
@@ -647,6 +675,9 @@ impl<T: Transport> Client<T> {
         Ok(json!({
             "public":meta["public"],
             "private":private_local,
+            "drawing":drawing,
+            // The own face photo that comes back when lockdown mode ends.
+            "face_kept":own && self.face_photo_kept(),
             "private_revision":private_image["thumb"]["object_id"],
             // The private picture exists for this viewer but this device can't show it yet
             // (keys still on their way): show a loading state, never the public picture.

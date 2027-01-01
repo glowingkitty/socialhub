@@ -332,6 +332,13 @@ impl<T: Transport> Client<T> {
             self.update_preference(SETTING, |_| Ok(json!(on)))?;
             self.receipt_prefs = None;
         }
+        if !on && !self.state["profile"]["drawing"].is_null() {
+            // A drawing belongs to lockdown mode: the face photo, if there is one, comes back.
+            // Best effort; without the setting a stored drawing no longer counts, and the record
+            // follows with the next code.
+            let _ = self.set_drawn_picture(&Value::Null);
+            self.bump_card_version();
+        }
         self.state["lockdown_on"] = json!(on);
         let changed = if on && places != "keep" {
             self.apply_places(places)?

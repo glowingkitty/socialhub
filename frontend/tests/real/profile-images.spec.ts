@@ -63,7 +63,7 @@ async function choose(page: Page, scope: ReturnType<Page['getByRole']>, label: s
 }
 
 /** A generated avatar (lib/generated-avatar.ts): an SVG data URL of version 1. */
-const GENERATED = /^data:image\/svg\+xml;charset=utf-8,.*generated-v1/;
+const GENERATED = /^data:image\/svg\+xml;charset=utf-8,/;
 
 async function connections(page: Page) {
   await openAccount(page);

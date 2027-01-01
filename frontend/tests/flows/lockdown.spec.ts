@@ -31,3 +31,16 @@ test('rather not: lockdown makes name and photo optional (LD-2)', async ({ page 
   await step.getByRole('button', { name: 'Continue' }).click();
   await expect.poll(() => events(page)).toEqual(['continue']);
 });
+
+test('in Lockdown mode a drawing takes the place of the face photo', async ({ page }) => {
+  await preview(page, 'ProfilePhotosStep', 'privateDraw');
+  await listen(page);
+  const step = page.locator('.profile-photos-step');
+  await expect(step.getByRole('heading', { name: 'Your picture' })).toBeVisible();
+  await expect(step.getByTestId('face-protect-link')).toHaveCount(0);
+  await step.getByRole('button', { name: 'Choose a drawing' }).click();
+  await expect.poll(() => events(page)).toEqual(['draw']);
+  await preview(page, 'ProfilePhotosStep', 'privateDrawn');
+  await expect(step.getByRole('button', { name: 'Change drawing' })).toBeVisible();
+  await healthy(page);
+});

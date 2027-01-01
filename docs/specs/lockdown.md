@@ -57,7 +57,7 @@ Format: `LD-n` · status (`done` only with a passing test) · part · requiremen
 
 | Id | Status | Part | Requirement | Test |
 | --- | --- | --- | --- | --- |
-| LD-1 | not done (web built; Apple UI in, LockdownUITests and ProfileImagesUITests pending the Apple queue) | 1 | The private signup step asks for a face photo with the copy above. "I'd rather not" opens the lockdown sheet. Without lockdown the step can't be finished without a photo. | `frontend/tests/flows/lockdown.spec.ts` "face photo step" |
+| LD-1 | not done (web built; Apple UI in, LockdownUITests and ProfileImagesUITests pending the Apple queue) | 1 | The private signup step asks for a face photo with the copy above. "I'd rather not" opens the drawings (docs/specs/drawn-pictures.md), whose Lockdown card opens the lockdown sheet. Without lockdown the step can't be finished without a photo. | `frontend/tests/flows/lockdown.spec.ts` "face photo step" |
 | LD-2 | not done (web built; Apple UI in, ProfileImagesTests lockdown case pending the Apple queue) | 1 | With lockdown on, signup goes on without a private name or face photo. Existing users without a face photo are not locked out. | `frontend/tests/flows/lockdown.spec.ts` "rather not" |
 | LD-3 | not done (web built; Apple sheet and Settings switch in, LockdownUITests pending the Apple queue) | 1 | Settings > Privacy starts with the row "Lockdown mode" and Off or On. Switching on asks what to do with existing meeting places and dates (keep / blur to city and month / delete, delete confirmed). Switching off says in one line what becomes visible again, changes nothing without confirmation, then asks for a face photo. | `frontend/tests/flows/refined-lockdown.spec.ts` "Privacy starts with Lockdown mode" |
 | LD-4 | done | 1 | The flag lives only in the encrypted preferences record. The server stores and receives no lockdown field. | `crates/socialhub-client-core/tests/lockdown.rs::flag_is_only_in_the_encrypted_record` |
@@ -89,7 +89,8 @@ Format: `LD-n` · status (`done` only with a passing test) · part · requiremen
 - It can't hide your IP address and settings from our server (calls are relayed in Part 2, so the other side
   doesn't see it).
 - A contact may guess it from a missing face photo; the placeholder is the same as for anyone
-  without a photo.
+  without a photo. A drawn person (docs/specs/drawn-pictures.md) is only ever chosen in lockdown
+  mode, so it tells contacts more than a drawn animal does.
 - The ordinary settings that lockdown turns off are visible to the server as settings, like for
   anyone who turns them off by hand.
 

@@ -12,6 +12,8 @@
  * from guest to account. People whose key this device doesn't know (demo fixtures, public
  * previews) use the UTF-8 bytes of `socialhub-person/<app person id>`.
  */
+import { automaticPicture, drawnPictureSrc } from "./drawn-pictures/drawn-picture";
+
 export const GENERATED_AVATAR_VERSION = 1;
 const DOMAIN = "socialhub/generated-avatar/v1\0";
 export const GENERATED_AVATAR_PALETTE = ["#AE5136", "#167B80", "#8858A8", "#3F7D4E", "#B4476E", "#8A6A3B", "#3B72A6", "#197B68"] as const;
@@ -129,11 +131,11 @@ export function avatarKeyOf(personId: string, key?: string): Uint8Array {
 }
 
 const cache = new Map<string, string>();
-/** The generated avatar of an app person as an SVG data URL (cached per key). */
+/** The automatic drawing of an app person (version 2, docs/specs/drawn-pictures.md) as an SVG data URL. */
 export function generatedAvatarSrc(personId: string, publicKey?: string): string {
   const key = avatarKeyOf(personId, publicKey);
   const id = Array.from(key, (byte) => byte.toString(16).padStart(2, "0")).join("");
   let src = cache.get(id);
-  if (!src) cache.set(id, (src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(generatedAvatarSvg(generateAvatar(key)))}`));
+  if (!src) cache.set(id, (src = drawnPictureSrc(automaticPicture(key))));
   return src;
 }

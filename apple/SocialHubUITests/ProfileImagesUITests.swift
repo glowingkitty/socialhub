@@ -244,11 +244,21 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             next.tap()
             expectAction(app, "continue")
         }
+    }
+
+    /// The second step in Lockdown mode, on its own for the same reason.
+    func testSignupPrivatePhotoStepInLockdownMode() {
         // Lockdown on (docs/specs/lockdown.md LD-2): name and photo optional, no "rather not".
         step("privateLockdown") { app in
             XCTAssertTrue(app.buttons["profile-photos-continue"].isEnabled)
             XCTAssertFalse(app.buttons["face-rather-not"].exists)
             XCTAssertTrue(element(app, "face-lockdown-note").label.hasPrefix("Lockdown is on, so a name and photo are optional."))
+        }
+        step("privateDraw") { app in
+            XCTAssertEqual(app.buttons["pps-choose"].label, "Choose a drawing")
+            XCTAssertFalse(element(app, "face-protect-link").exists)
+            app.buttons["pps-choose"].tap()
+            expectAction(app, "draw")
         }
     }
 

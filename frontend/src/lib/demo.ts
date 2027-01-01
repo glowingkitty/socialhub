@@ -4,6 +4,7 @@ import { clearLocalPosts, loadLocalPosts, storeLocalPost } from "./demo-post-sto
 import { curatedEntry, curatedFor, isCustom } from "./interests";
 import type { PreparedPostMedia } from "./demo-post-media";
 import { observable } from "./store";
+import { ownDrawing, ownDrawingSrc } from "./drawn-pictures/own";
 import { t } from "#lib/i18n";
 import { REAL_BACKEND } from "./backend/mode";
 import { repairContacts } from "./contact-recovery";
@@ -375,6 +376,9 @@ export function initDemo() {
     if (changed) saveDemo();
   } catch {
     notify(t("shell.demoLoadFailed"));
+  } finally {
+    // The saved demo carries the picture from before; the drawing is kept on its own.
+    if (ownDrawing.picture) demo.me.avatar = ownDrawingSrc();
   }
 }
 export function recoverLocalContacts(resetImported: boolean) {

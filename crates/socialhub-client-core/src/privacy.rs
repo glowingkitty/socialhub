@@ -117,7 +117,12 @@ impl<T: Transport> Client<T> {
             if let Some(peers) = self.state["peers"].as_object_mut() {
                 peers.remove(id);
             }
-            for key in ["peer_names", "peer_private_names", "peer_home_addresses"] {
+            for key in [
+                "peer_names",
+                "peer_private_names",
+                "peer_home_addresses",
+                "peer_drawings",
+            ] {
                 if let Some(names) = self.state[key].as_object_mut() {
                     names.remove(id);
                 }

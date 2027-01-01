@@ -1,5 +1,10 @@
 # Generated default avatars
 
+**Version 2** (1 January 2027): the picture is one of the fifty drawn animals and things on one of
+its five backgrounds, picked from the same key (`docs/specs/drawn-pictures.md`, vectors in
+`generated-avatars-v2.vectors.json`). The pattern of version 1 below is no longer shown; the
+`generated_avatar` op still returns it for builds that draw it. Everything about the key still holds.
+
 Owner request, 30 Nov 2026. Every identity without a photo (a guest, or an account that has not
 set a profile picture) shows a deterministic avatar drawn from its public identity key: a colour
 from the app palettes and a mirrored grid pattern (identicon, not emoji). Nothing is stored,

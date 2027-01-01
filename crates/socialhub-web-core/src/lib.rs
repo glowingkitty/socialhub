@@ -606,6 +606,8 @@ impl<T: Transport + Clone> Session<T> {
                 // spaces it saved (docs/specs/check-ins.md).
                 synced["space_checkins"] = self.client.peer_space_checkins();
                 synced["private_image_versions"] = self.client.peer_private_image_versions();
+                // Drawings instead of pictures (docs/specs/drawn-pictures.md), by person.
+                synced["drawings"] = self.client.peer_drawings();
                 synced
             }
             // Mutual connections from the cards received so far (no network).
@@ -2839,6 +2841,15 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.submit_verification(&sha, &method, n))?
             }
             "verification_remove" => self.authed(|c| c.remove_verification())?,
+            // `{"choice": {"thing","background"} | {"person"} | null}`; only in lockdown mode.
+            "drawn_picture_set" => {
+                let choice = args["choice"].clone();
+                let set = self.local_or_authed(|c| c.set_drawn_picture(&choice))?;
+                if !self.client.token.is_null() {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                set
+            }
             "profile_image_status" => {
                 let person = args["person"].as_str().unwrap_or("me").to_owned();
                 self.authed(|c| c.profile_image_status(&person))?

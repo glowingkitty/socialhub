@@ -59,6 +59,7 @@ struct ProfilePage: View {
 
     @State private var externalBackground: ProfileBackground?
     @State private var filterOpen = false
+    @State private var choosingDrawing = false
     @State private var controlsCollapsed = false
     @State private var postsAtLocation: PostsModal?
     @State private var menuOpen = false
@@ -488,7 +489,9 @@ struct ProfilePage: View {
                           background: background,
                           mediaEditable: ownMediaEditable,
                           onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) }
-                            : person.avatar.isEmpty ? nil : { origin in
+                            // In Lockdown mode a drawing is chosen here, also by a guest.
+                            : own && model.lockdownOn ? { _ in choosingDrawing = true }
+                            : person.avatar.isEmpty && DrawnPictures.shared.picture(person.id) == nil ? nil : { origin in
                                 model.visibleProfileMedia = VisibleProfileMedia(path: person.avatar, kind: .picture, origin: origin,
                                                                                 personId: person.id, ai: person.avatarAi == true)
                             },
@@ -520,6 +523,7 @@ struct ProfilePage: View {
                 }
             }
         }
+        .coverPresentation(isPresented: $choosingDrawing) { DrawnPictureSheet { choosingDrawing = false } }
         .task(id: "\(person.id):\(person.avatar)") {
             let account = own ? "me" : model.profileAccountId(person.id)
             guard let account, let live = model.guest.live, live.isSignedIn || !own else {

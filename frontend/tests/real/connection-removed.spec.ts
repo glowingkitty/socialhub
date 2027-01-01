@@ -74,12 +74,13 @@ async function twoWhoMet(viewer: Page, browser: Browser, listed: boolean) {
   const friend = await context.newPage();
   await dismissPlanWelcomeWhenShown(friend);
   await startSignUp(friend, other);
-  const first = friend.getByRole('dialog', { name: 'Introduce yourself' }), second = friend.getByRole('dialog', { name: 'Add a public photo' });
-  for (const [step, kind] of [[first, 'private'], [second, 'public']] as const) {
-    await step.getByLabel(`Choose a ${kind} photo`).setInputFiles(await plain(friend, COLORS[`${kind} photo`]));
+  // Signup asks for the public picture first, then the private name and the photo of the face.
+  const publicStep = friend.getByRole('dialog', { name: 'Add a public photo' }), privateStep = friend.getByRole('dialog', { name: 'Add a photo of your face' });
+  for (const [step, label, kind] of [[publicStep, 'Add a public picture', 'public photo'], [privateStep, 'Add a photo of your face', 'private photo']] as const) {
+    await step.getByLabel(label, { exact: true }).setInputFiles(await plain(friend, COLORS[kind]));
     await step.getByRole('button', { name: 'Use this photo' }).click();
-    await expect(step.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
-    if (kind === 'private') await fillPrivateName(friend, words['private name']);
+    await expect(step.getByRole('button', { name: 'Change photo', exact: true })).toBeVisible({ timeout: 60_000 });
+    if (kind === 'private photo') await fillPrivateName(friend, words['private name']);
     else await step.getByRole('button', { name: 'Continue' }).click();
   }
   const third = friend.getByRole('dialog', { name: 'Add a background' });

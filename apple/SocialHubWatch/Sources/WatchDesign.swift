@@ -205,12 +205,24 @@ enum WatchImage {
     }
 }
 
+/// A person's picture, or their drawing (Lockdown mode), filling its frame.
+struct WatchPersonPicture: View {
+    let person: Person?
+    var body: some View {
+        if let person, person.avatar.isEmpty, let drawing = DrawnPictures.shared.picture(person.id) {
+            DrawnPictureFill(picture: drawing)
+        } else {
+            WatchPhoto(path: person?.avatar.isEmpty == false ? person?.avatar : nil, name: person?.name ?? "")
+        }
+    }
+}
+
 /// A round profile picture.
 struct WatchAvatar: View {
     let person: Person?
     var size: CGFloat = 34
     var body: some View {
-        WatchPhoto(path: person?.avatar.isEmpty == false ? person?.avatar : nil, name: person?.name ?? "")
+        WatchPersonPicture(person: person)
             .frame(width: size, height: size)
             .clipShape(Circle())
             .accessibilityHidden(true)

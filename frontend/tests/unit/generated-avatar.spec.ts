@@ -1,3 +1,4 @@
+import { automaticPicture, drawnPictureSrc } from '../../src/lib/drawn-pictures/drawn-picture';
 import { test, expect } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -46,6 +47,6 @@ test('a known public key wins over the stand-in key', () => {
   rememberIdentityKey('acct:x', key);
   expect(avatarKeyOf('acct:x')).toEqual(new Uint8Array(32));
   const zeros = file.vectors.find((vector) => vector.key === '00'.repeat(32))!;
-  expect(decodeURIComponent(generatedAvatarSrc('acct:x').split(',')[1])).toBe(zeros.svg);
+  expect(generatedAvatarSrc('acct:x')).toBe(drawnPictureSrc(automaticPicture(new Uint8Array(32))));
   expect(generatedAvatarSrc('acct:x')).not.toBe(before);
 });

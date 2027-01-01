@@ -814,7 +814,9 @@ export interface Backend {
       /** This and the next codes with the local times they are shown (ms since 1970). */
       upcoming: { token: string; starts_at_ms: number; ends_at_ms: number }[];
     } | null>;
-    preview(code: import("../connection-qr").ConnectionCode): Promise<{ ticket: string; peer: CorePerson; draft: ContactDraft; hasSharedProfile: boolean }>;
+    preview(code: import("../connection-qr").ConnectionCode): Promise<{ ticket: string; peer: CorePerson; draft: ContactDraft; hasSharedProfile: boolean;
+      /** They show a drawing instead of a photo (an image address; docs/specs/drawn-pictures.md). */
+      drawing?: string }>;
     saveScannedContact(draft: ContactDraft, hasSharedProfile: boolean): Promise<SavedContact>;
     redeem(ticket: string, token: string, peer: CorePerson): Promise<void>;
     sharePlace(peer: string, place: CorePlace): Promise<void>;
@@ -893,6 +895,8 @@ export interface Backend {
    * server before they are saved; errors carry the server's code (`422: image_no_face`, …).
    */
   profileImages?: ProfileImagesBackend;
+  /** The own drawing instead of a picture, in Lockdown mode (docs/specs/drawn-pictures.md). */
+  drawnPicture?: { set(picture: import("../drawn-pictures/drawn-picture").DrawnPicture | null): Promise<void> };
   /** Profile picture likes and history (docs/specs/profile-picture-history.md). */
   profilePictures?: ProfilePicturesBackend;
   /** Profile backgrounds (accounts only), the same checked pipeline as profile images. */

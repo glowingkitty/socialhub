@@ -114,7 +114,15 @@ extension AppModel {
     /// The person's profile picture as the app shows it (a stored picture, a demo photo, or the
     /// generated avatar), 128 px square. Pictures still loading from the server are left out.
     private func widgetPersonPicture(_ person: Person) -> Data? {
-        cachedWidgetPicture("person:\(person.id):\(person.avatar)") {
+        // A drawing (Lockdown mode) stands in for every picture, as in the app.
+        if let drawing = DrawnPictures.shared.picture(person.id) {
+            return cachedWidgetPicture("drawing:\(person.id):\(drawing.hashValue)") {
+                let renderer = ImageRenderer(content: DrawnPictureFill(picture: drawing).frame(width: 64, height: 64))
+                renderer.scale = 2
+                return renderer.cgImage.flatMap { Self.widgetJPEG($0) }
+            }
+        }
+        return cachedWidgetPicture("person:\(person.id):\(person.avatar)") {
             if let data = ProfileImageStore.shared.data(person.avatar) {
                 return ProfileImageProcessing.avatar(data, pixels: 64).flatMap { Self.widgetJPEG($0) }
             }

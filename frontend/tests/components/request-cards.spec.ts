@@ -46,7 +46,7 @@ test("accept and reject by button, one card after the other, with the count goin
   await expect(page.getByRole("status")).toHaveText("Rejected Mika. You can undo this in Settings.");
   expect(await actions(page)).toEqual(["accept:r1", "reject:r2"]);
   // Without a photo the card shows the generated avatar of their key.
-  await expect(page.getByTestId("request-card").locator(".request-photo")).toHaveAttribute("src", /generated-v1/);
+  await expect(page.getByTestId("request-card").locator(".request-photo")).toHaveAttribute("src", /^data:image\/svg/);
 });
 
 test("keyboard: Tab reaches both buttons and the card; arrows decide on the focused card", async ({ page }) => {

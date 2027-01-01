@@ -31,8 +31,12 @@ type Props = Common & (
     kind: "private"; name: string; onNameChange: (name: string) => void; nameError: string; saving: boolean;
     /** Lockdown is on (docs/specs/lockdown.md): name and face photo become optional. */
     lockdown: boolean;
-    /** The quiet "rather not" button: opens the lockdown sheet. */
+    /** The quiet "rather not" button: a drawing instead, with Lockdown mode. */
     onRatherNot: () => void;
+    /** Lockdown is on: choose or change the drawing. */
+    onDraw?: () => void;
+    /** The chosen drawing (an image address). */
+    drawing?: string;
   }
   | { kind: "public"; /** Go on without a public photo. */ onSkip: () => void }
 );
@@ -53,10 +57,13 @@ export default function ProfilePhotosStep(props: Props) {
   const preview = state.step === "empty" || state.step === "preparing" ? "" : state.preview ?? "";
   // The crop editor and check results need the full picker; otherwise the header is the picker.
   const pickerOpen = state.step === "cropping" || state.step === "rejected";
-  const choose = () => { if (!busy) input.current?.click(); };
   const isPrivate = props.kind === "private";
+  // In Lockdown mode a drawing stands in for the face photo.
+  const draw = props.kind === "private" && props.lockdown ? props.onDraw : undefined;
+  const drawing = draw && props.kind === "private" ? props.drawing : undefined;
+  const choose = () => { if (busy) return; if (draw) draw(); else input.current?.click(); };
   const shown: Person = isPrivate
-    ? { ...person, privateName: props.name.trim() || undefined, name: props.name.trim() || person.name, avatar: preview }
+    ? { ...person, privateName: props.name.trim() || undefined, name: props.name.trim() || person.name, avatar: drawing || preview }
     : { ...person, name: person.handle ? person.handle.replace(/^@/, "") : person.name, avatar: preview, privateName: undefined };
   const label = isPrivate ? t("profile.choosePrivatePhotoShort") : t("profile.choosePublicPhotoShort");
   const buttonLabel = t("profile.choosePhoto");
@@ -69,8 +76,8 @@ export default function ProfilePhotosStep(props: Props) {
   );
   const pickerState = pickerOpen ? <ProfileImagePicker kind={props.kind} state={state} onChoose={onChoose} onSave={onSave} onRemove={onRemove} onCancel={onCancel} /> : null;
   const photoButton = !pickerOpen ? (
-    <button type="button" className={state.step === "done" ? "pps-photo-link" : "button primary pps-photo-button"} disabled={busy} onClick={choose} data-testid="pps-choose">
-      {state.step === "checking" ? t("profile.checkingPhoto") : state.step === "done" ? t("profile.changePhoto") : buttonLabel}
+    <button type="button" className={drawing || (!draw && state.step === "done") ? "pps-photo-link" : "button primary pps-photo-button"} disabled={busy} onClick={choose} data-testid="pps-choose">
+      {draw ? drawing ? t("drawings.changeDrawing") : t("drawings.chooseDrawing") : state.step === "checking" ? t("profile.checkingPhoto") : state.step === "done" ? t("profile.changePhoto") : buttonLabel}
     </button>
   ) : null;
 
@@ -83,15 +90,15 @@ export default function ProfilePhotosStep(props: Props) {
     return (
       <form className="profile-photos-step" onSubmit={submit} noValidate data-step="private" data-component="ProfilePhotosStep">
         {header}
-        <p className="pps-progress" data-component="ProfilePhotosStep">{t("profile.stepProgressPrivate", { index: step.index, total: step.total })}</p>
-        <h2 id="profile-photos-title" className="pps-title" data-component="ProfilePhotosStep">{t("profile.stepTitleFace")}</h2>
+        <p className="pps-progress" data-component="ProfilePhotosStep">{props.lockdown ? t("profile.stepProgressPlain", { index: step.index, total: step.total }) : t("profile.stepProgressPrivate", { index: step.index, total: step.total })}</p>
+        <h2 id="profile-photos-title" className="pps-title" data-component="ProfilePhotosStep">{draw ? t("drawings.stepTitle") : t("profile.stepTitleFace")}</h2>
         {pickerState}
         {photoButton}
         <PrivateNameField value={props.name} onChange={props.onNameChange} error={props.nameError} disabled={props.saving} />
-        <details className="pps-protect" data-component="ProfilePhotosStep">
+        {draw ? null : <details className="pps-protect" data-component="ProfilePhotosStep">
           <summary><span>{t("profile.faceShortLine")}</span> <span className="pps-protect-link" data-testid="face-protect-link">{t("profile.faceProtectLink")}</span></summary>
           <p>{deviceWord() === "phone" ? t("profile.faceProtectBodyPhone") : t("profile.faceProtectBodyDevice")}</p>
-        </details>
+        </details>}
         {props.lockdown ? <p className="pps-later" data-component="ProfilePhotosStep">{t("profile.faceLockdownNote")}</p> : null}
         <div className="pps-actions" data-component="ProfilePhotosStep">
           <button type="submit" className="button primary" disabled={!ready} data-component="ProfilePhotosStep">

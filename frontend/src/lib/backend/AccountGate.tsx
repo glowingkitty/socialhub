@@ -11,10 +11,9 @@ import { GuestAccount, type GuestAccountTab, type OpenGuestAccount } from "./gue
 import { useStore } from "../store";
 import { ContactImportFlow } from "../pages/SignalImportPage";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
-import LockdownSheet from "../components/LockdownSheet";
-import AppLockPinSheet from "../components/AppLockPinSheet";
-import { needsAppCode } from "../app-lock";
-import { lockdownState, setLockdown } from "../lockdown";
+import DrawnPictureSheet from "../components/DrawnPictureSheet";
+import { ownDrawingSrc } from "../drawn-pictures/own";
+import { lockdownState } from "../lockdown";
 import ProfileBackgroundsEditor from "../components/ProfileBackgroundsEditor";
 import ProfileInterestsStep from "../components/ProfileInterestsStep";
 import PasswordStrength, { passwordProblem } from "../components/PasswordStrength";
@@ -414,7 +413,6 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
   const [nameError, setNameError] = useState("");
   const [saving, setSaving] = useState(false);
   const [sheet, setSheet] = useState(false);
-  const [choosePin, setChoosePin] = useState(false);
   useStore();
   const lockdown = lockdownState.on;
   // Your own profile as it stands: the step shows it taking shape in the real profile header.
@@ -442,11 +440,9 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
   return (
     <>
       <ProfilePhotosStep kind="private" {...pickerProps} name={name} nameError={nameError} saving={saving} lockdown={lockdown}
-        onRatherNot={() => setSheet(true)}
+        drawing={ownDrawingSrc()} onDraw={() => setSheet(true)} onRatherNot={() => setSheet(true)}
         onNameChange={(value) => { setName(value); setNameError(""); }} onContinue={() => void saveName()} />
-      {sheet ? <LockdownSheet mode="on" onClose={() => setSheet(false)}
-        onConfirm={(places) => void setLockdown(true, places).then(() => { setSheet(false); setChoosePin(needsAppCode()); }, () => notify(t("privacy.lockdownSaveFailed")))} /> : null}
-      {choosePin ? <AppLockPinSheet after={0} lead={t("privacy.lockdownCodeLead")} onClose={() => setChoosePin(false)} /> : null}
+      {sheet ? <DrawnPictureSheet onClose={() => setSheet(false)} onAddPicture={() => setSheet(false)} /> : null}
     </>
   );
 }

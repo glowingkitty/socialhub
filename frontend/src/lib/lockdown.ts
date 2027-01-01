@@ -11,6 +11,7 @@ import { t } from "#lib/i18n";
 import { observable } from "./store";
 import { REAL_BACKEND } from "./backend/mode";
 import { privatePrefs } from "./secure-store";
+import { showOwnDrawing } from "./drawn-pictures/own";
 
 export type PlaceChoice = "keep" | "blur" | "delete";
 /** One ordinary setting to change, with the normal core call a person changing it by hand uses. */
@@ -90,11 +91,14 @@ export function deviceWord(): "phone" | "device" {
 
 type Core = <T>(command: string, args: Record<string, unknown>) => Promise<T>;
 let core: Core | null = null;
+/** Switching off ends the own drawing: the live backend shows the face photo again, or asks for one. */
+let ended = async () => showOwnDrawing(null);
 let account = () => "guest";
 /** The live backend registers its core call here (real.ts); the demo keeps the switch locally. */
-export function registerLockdownCore(call: Core, signedIn: () => string | undefined) {
+export function registerLockdownCore(call: Core, signedIn: () => string | undefined, switchedOff: () => Promise<void>) {
   if (!REAL_BACKEND) return;
   core = call;
+  ended = switchedOff;
   account = () => signedIn() ?? "guest";
   onReconnect(() => { if (readOpen()) void finishLockdown(); });
 }
@@ -122,7 +126,11 @@ const pause = () => wait(1500 + Math.random() * 6000);
  * ordinary settings follow one by one (`finishLockdown`), also after the page was closed.
  */
 export async function setLockdown(on: boolean, places: PlaceChoice) {
-  if (!core) return saveLocal(on);
+  if (!core) {
+    saveLocal(on);
+    if (!on) await ended();
+    return;
+  }
   finishing = 0;
   // Kept before anything is sent: from here on the switch is either undone or finished.
   saveLocal(lockdownState.on, { on, places });
@@ -138,6 +146,7 @@ export async function setLockdown(on: boolean, places: PlaceChoice) {
     }
     saveLocal(on);
   }
+  if (!on) await ended().catch(() => {});
   void finishLockdown();
 }
 

@@ -4,8 +4,8 @@
 // introduce yourself with, @username under it, and a photo of your face, "Step 2 of 5 · photo
 // required"). Tapping the picture (or "Choose a photo") opens the system photo picker; the crop
 // editor and check results use the full ProfileImagePickerView. The face step shows one short
-// line with "How we protect it" behind a tap, and a quiet "I'd rather not" that opens the lockdown
-// sheet (LockdownSheet.swift). With lockdown on, name and photo are optional (docs/specs/lockdown.md
+// line with "How we protect it" behind a tap, and a quiet "I'd rather not" that opens the
+// drawings (DrawnPictureSheet.swift, Lockdown mode). With lockdown on, name and photo are optional (docs/specs/lockdown.md
 // LD-1, LD-2). iPhone says "phone", iPad and Mac "device".
 //
 // Web counterparts: frontend/src/lib/components/ProfilePhotosStep.tsx, ProfilePhotosStep.css,
@@ -40,12 +40,16 @@ struct SignupProfileStepView<PickerContent: View>: View {
     let onSkip: () -> Void
     let onContinue: () -> Void
     var onRatherNot: () -> Void = {}
+    /// Lockdown is on: choose or change the drawing that stands in for the face photo.
+    var onDraw: (() -> Void)?
     @ViewBuilder var picker: () -> PickerContent
     @State private var choosing = false
     @State private var item: PhotosPickerItem?
     @State private var protectOpen = false
 
     private var busy: Bool { state.busy }
+    private var draws: Bool { kind == .private && lockdown && onDraw != nil }
+    private var drawing: DrawnPicture? { draws ? DrawnPictures.shared.own : nil }
     /// The crop editor and the check results need the full picker; otherwise the header is the picker.
     private var pickerOpen: Bool { state.cropping || state.step == "rejected" }
     private var phone: Bool {
@@ -59,13 +63,13 @@ struct SignupProfileStepView<PickerContent: View>: View {
     var body: some View {
         VStack(spacing: 12) {
             header
-            Text(ProfileImageCopy.stepProgress(kind))
+            Text(kind == .private && lockdown ? PrivateName.stepProgress(photoRequired: false) : ProfileImageCopy.stepProgress(kind))
                 .font(.lexend(12.5, .medium, relativeTo: .caption))
                 .kerning(0.25)
                 .foregroundStyle(theme.muted)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("profile-photos-progress")
-            Text(ProfileImageCopy.stepTitle(kind))
+            Text(draws ? L10n.Drawings.stepTitle : ProfileImageCopy.stepTitle(kind))
                 .font(.lexend(21.6, .semibold, relativeTo: .title2))
                 .foregroundStyle(theme.ink)
                 .multilineTextAlignment(.center)
@@ -76,7 +80,7 @@ struct SignupProfileStepView<PickerContent: View>: View {
             if kind == .private, let name {
                 PrivateNameField(text: name.name, error: name.error, disabled: name.saving,
                                  identifier: "signup-private-name", onSubmit: onContinue)
-                protect
+                if !draws { protect }
                 if lockdown {
                     Text(ProfileImageCopy.lockdownNote)
                         .font(.lexend(13.6))
@@ -111,6 +115,7 @@ struct SignupProfileStepView<PickerContent: View>: View {
 
     private func choose() {
         guard !busy else { return }
+        if draws, let onDraw { onDraw(); return }
         #if DEBUG
         if SignupTestCore.active {
             onChoose { try SignupTestCore.picture() }
@@ -129,7 +134,7 @@ struct SignupProfileStepView<PickerContent: View>: View {
         let shownName = kind == .private && !typed.isEmpty ? typed : username
         return ProfileHeaderView(name: shownName,
                                  handle: kind == .private ? DisplayName.ownHandleLine(name: shownName, handle: username) : nil,
-                                 photo: state.preview ?? "", personId: "me", background: background,
+                                 photo: drawing == nil ? state.preview ?? "" : "", personId: "me", background: background,
                                  onEditPicture: { _ in choose() }, badges: true) { EmptyView() }
             .opacity(state.step == "checking" ? 0.6 : 1)
             .padding(.horizontal, -16)
@@ -142,10 +147,10 @@ struct SignupProfileStepView<PickerContent: View>: View {
     // MARK: Pieces
 
     @ViewBuilder private var photoButton: some View {
-        if state.isDone {
+        if draws ? drawing != nil : state.isDone {
             // `.pps-photo-link`: a quiet accent link once a picture is saved.
             Button(action: choose) {
-                Text(ProfileImageCopy.photoButton(state))
+                Text(draws ? L10n.Drawings.changeDrawing : ProfileImageCopy.photoButton(state))
                     .font(.lexend(14.7))
                     .foregroundStyle(theme.accent)
                     .padding(.vertical, 6).padding(.horizontal, 12)
@@ -155,10 +160,10 @@ struct SignupProfileStepView<PickerContent: View>: View {
             .disabled(busy)
             .accessibilityIdentifier("pps-choose")
         } else {
-            ProfileButton(title: ProfileImageCopy.photoButton(state), kind: .primary, identifier: "pps-choose", action: choose)
+            ProfileButton(title: draws ? L10n.Drawings.chooseDrawing : ProfileImageCopy.photoButton(state), kind: .primary, identifier: "pps-choose", action: choose)
                 .disabled(busy)
                 .opacity(busy ? 0.55 : 1)
-                .accessibilityHint(ProfileImageCopy.chooseShort(kind))
+                .accessibilityHint(draws ? "" : ProfileImageCopy.chooseShort(kind))
         }
     }
 
@@ -285,7 +290,7 @@ private struct LiveSignupProfileStep: View {
     @State private var name = ""
     @State private var nameError = ""
     @State private var saving = false
-    @State private var lockdownSheet = false
+    @State private var choosingDrawing = false
     let live: LiveSession
     let onNext: () -> Void
 
@@ -310,7 +315,7 @@ private struct LiveSignupProfileStep: View {
                               background: ProfileBackgrounds.shown(for: model.state.me), lockdown: model.lockdownOn,
                               onChoose: { load in Task { await picker.choose(load) } },
                               onSkip: onNext, onContinue: kind == .private ? saveName : onNext,
-                              onRatherNot: { lockdownSheet = true }) {
+                              onRatherNot: { choosingDrawing = true }, onDraw: { choosingDrawing = true }) {
             ProfileImagePickerView(kind: kind, state: picker.state,
                                    onChoose: { load in Task { await picker.choose(load) } },
                                    onSave: { point, strokes in Task { await picker.save(point, strokes: strokes) } },
@@ -319,12 +324,8 @@ private struct LiveSignupProfileStep: View {
                                    onCancel: { picker.reset() })
         }
         .onDisappear { picker.discardPreviews() }
-        .refinedSheet(isPresented: $lockdownSheet) {
-            // From signup: no saved places to ask about; closing it leads back to the photo.
-            LockdownSheet(mode: .on, confirm: { places in
-                if await model.setLockdown(true, places: places) { lockdownSheet = false } else { model.notify(L10n.Privacy.lockdownSaveFailed) }
-            }, close: { lockdownSheet = false })
-        }
+        // A drawing instead, with Lockdown mode; closing it leads back to the photo.
+        .coverPresentation(isPresented: $choosingDrawing) { DrawnPictureSheet { choosingDrawing = false } }
     }
 
     private func saveName() {

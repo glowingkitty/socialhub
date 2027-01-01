@@ -22,4 +22,6 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: People filters and interests: your saved details load before you can change them, so an early save no longer replaces them.
 - new: The privacy policy now says what our email provider can see when you open an email. You're asked once to accept it.
 - fixed: Two new chats started in a row: your other device can write in the second one within about a minute, not only after ten.
+- new: In Lockdown mode you can be an animal, a thing or a drawn person instead of a photo of your face.
+- new: People without a photo now show a drawn animal or thing.
 <!-- pending:end -->

@@ -3542,6 +3542,461 @@ extension L10n {
         public static var undo: String { L10n.string("drawing.undo", "Undo drawing") }
     }
 
+    public enum Drawings {
+        /// Add a picture instead
+        public static var addPicture: String { L10n.string("drawings.addPicture", "Add a picture instead") }
+        /// Terracotta
+        public static var backgroundClay: String { L10n.string("drawings.backgroundClay", "Terracotta") }
+        /// Brown
+        public static var backgroundCocoa: String { L10n.string("drawings.backgroundCocoa", "Brown") }
+        /// Green
+        public static var backgroundForest: String { L10n.string("drawings.backgroundForest", "Green") }
+        /// Dark blue
+        public static var backgroundNight: String { L10n.string("drawings.backgroundNight", "Dark blue") }
+        /// Blue
+        public static var backgroundOcean: String { L10n.string("drawings.backgroundOcean", "Blue") }
+        /// Ochre
+        public static var backgroundOchre: String { L10n.string("drawings.backgroundOchre", "Ochre") }
+        /// Purple
+        public static var backgroundPlum: String { L10n.string("drawings.backgroundPlum", "Purple") }
+        /// Pink
+        public static var backgroundRose: String { L10n.string("drawings.backgroundRose", "Pink") }
+        /// Light blue
+        public static var backgroundSky: String { L10n.string("drawings.backgroundSky", "Light blue") }
+        /// Teal
+        public static var backgroundTeal: String { L10n.string("drawings.backgroundTeal", "Teal") }
+        /// Change drawing
+        public static var changeDrawing: String { L10n.string("drawings.changeDrawing", "Change drawing") }
+        /// Change it
+        public static var changeIt: String { L10n.string("drawings.changeIt", "Change it") }
+        /// Choose a drawing
+        public static var chooseDrawing: String { L10n.string("drawings.chooseDrawing", "Choose a drawing") }
+        /// You’re the acorn
+        public static var chosenAcorn: String { L10n.string("drawings.chosenAcorn", "You’re the acorn") }
+        /// You’re the balloon
+        public static var chosenBalloon: String { L10n.string("drawings.chosenBalloon", "You’re the balloon") }
+        /// You’re the bear
+        public static var chosenBear: String { L10n.string("drawings.chosenBear", "You’re the bear") }
+        /// You’re the bee
+        public static var chosenBee: String { L10n.string("drawings.chosenBee", "You’re the bee") }
+        /// You’re the bicycle
+        public static var chosenBicycle: String { L10n.string("drawings.chosenBicycle", "You’re the bicycle") }
+        /// You’re the butterfly
+        public static var chosenButterfly: String { L10n.string("drawings.chosenButterfly", "You’re the butterfly") }
+        /// You’re the cactus
+        public static var chosenCactus: String { L10n.string("drawings.chosenCactus", "You’re the cactus") }
+        /// You’re the camera
+        public static var chosenCamera: String { L10n.string("drawings.chosenCamera", "You’re the camera") }
+        /// You’re the camper van
+        public static var chosenCamperVan: String { L10n.string("drawings.chosenCamperVan", "You’re the camper van") }
+        /// You’re the campfire
+        public static var chosenCampfire: String { L10n.string("drawings.chosenCampfire", "You’re the campfire") }
+        /// You’re the cat
+        public static var chosenCat: String { L10n.string("drawings.chosenCat", "You’re the cat") }
+        /// You’re the crab
+        public static var chosenCrab: String { L10n.string("drawings.chosenCrab", "You’re the crab") }
+        /// You’re the cupcake
+        public static var chosenCupcake: String { L10n.string("drawings.chosenCupcake", "You’re the cupcake") }
+        /// You’re the desk lamp
+        public static var chosenDeskLamp: String { L10n.string("drawings.chosenDeskLamp", "You’re the desk lamp") }
+        /// You’re the drum
+        public static var chosenDrum: String { L10n.string("drawings.chosenDrum", "You’re the drum") }
+        /// You’re the duck
+        public static var chosenDuck: String { L10n.string("drawings.chosenDuck", "You’re the duck") }
+        /// You’re the elephant
+        public static var chosenElephant: String { L10n.string("drawings.chosenElephant", "You’re the elephant") }
+        /// You’re the fox
+        public static var chosenFox: String { L10n.string("drawings.chosenFox", "You’re the fox") }
+        /// You’re the frog
+        public static var chosenFrog: String { L10n.string("drawings.chosenFrog", "You’re the frog") }
+        /// You’re the guitar
+        public static var chosenGuitar: String { L10n.string("drawings.chosenGuitar", "You’re the guitar") }
+        /// You’re the hedgehog
+        public static var chosenHedgehog: String { L10n.string("drawings.chosenHedgehog", "You’re the hedgehog") }
+        /// You’re the ice cream
+        public static var chosenIceCream: String { L10n.string("drawings.chosenIceCream", "You’re the ice cream") }
+        /// You’re the key
+        public static var chosenKey: String { L10n.string("drawings.chosenKey", "You’re the key") }
+        /// You’re the kite
+        public static var chosenKite: String { L10n.string("drawings.chosenKite", "You’re the kite") }
+        /// You’re the ladybird
+        public static var chosenLadybird: String { L10n.string("drawings.chosenLadybird", "You’re the ladybird") }
+        /// You’re the lantern
+        public static var chosenLantern: String { L10n.string("drawings.chosenLantern", "You’re the lantern") }
+        /// You’re the lighthouse
+        public static var chosenLighthouse: String { L10n.string("drawings.chosenLighthouse", "You’re the lighthouse") }
+        /// You’re the mushroom
+        public static var chosenMushroom: String { L10n.string("drawings.chosenMushroom", "You’re the mushroom") }
+        /// You’re the octopus
+        public static var chosenOctopus: String { L10n.string("drawings.chosenOctopus", "You’re the octopus") }
+        /// You’re the owl
+        public static var chosenOwl: String { L10n.string("drawings.chosenOwl", "You’re the owl") }
+        /// You’re the palm island
+        public static var chosenPalmIsland: String { L10n.string("drawings.chosenPalmIsland", "You’re the palm island") }
+        /// You’re the penguin
+        public static var chosenPenguin: String { L10n.string("drawings.chosenPenguin", "You’re the penguin") }
+        /// You’re the pineapple
+        public static var chosenPineapple: String { L10n.string("drawings.chosenPineapple", "You’re the pineapple") }
+        /// You’re the rabbit
+        public static var chosenRabbit: String { L10n.string("drawings.chosenRabbit", "You’re the rabbit") }
+        /// You’re the radio
+        public static var chosenRadio: String { L10n.string("drawings.chosenRadio", "You’re the radio") }
+        /// You’re the rain boots
+        public static var chosenRainBoots: String { L10n.string("drawings.chosenRainBoots", "You’re the rain boots") }
+        /// You’re the robot
+        public static var chosenRobot: String { L10n.string("drawings.chosenRobot", "You’re the robot") }
+        /// You’re the rocket
+        public static var chosenRocket: String { L10n.string("drawings.chosenRocket", "You’re the rocket") }
+        /// You’re the sailing boat
+        public static var chosenSailingBoat: String { L10n.string("drawings.chosenSailingBoat", "You’re the sailing boat") }
+        /// You’re the snail
+        public static var chosenSnail: String { L10n.string("drawings.chosenSnail", "You’re the snail") }
+        /// You’re the submarine
+        public static var chosenSubmarine: String { L10n.string("drawings.chosenSubmarine", "You’re the submarine") }
+        /// You’re the sunflower
+        public static var chosenSunflower: String { L10n.string("drawings.chosenSunflower", "You’re the sunflower") }
+        /// You’re the teapot
+        public static var chosenTeapot: String { L10n.string("drawings.chosenTeapot", "You’re the teapot") }
+        /// You’re the tent
+        public static var chosenTent: String { L10n.string("drawings.chosenTent", "You’re the tent") }
+        /// You’re the tram
+        public static var chosenTram: String { L10n.string("drawings.chosenTram", "You’re the tram") }
+        /// You’re the turtle
+        public static var chosenTurtle: String { L10n.string("drawings.chosenTurtle", "You’re the turtle") }
+        /// You’re the umbrella
+        public static var chosenUmbrella: String { L10n.string("drawings.chosenUmbrella", "You’re the umbrella") }
+        /// You’re the watermelon
+        public static var chosenWatermelon: String { L10n.string("drawings.chosenWatermelon", "You’re the watermelon") }
+        /// You’re the whale
+        public static var chosenWhale: String { L10n.string("drawings.chosenWhale", "You’re the whale") }
+        /// You’re the windmill
+        public static var chosenWindmill: String { L10n.string("drawings.chosenWindmill", "You’re the windmill") }
+        /// Make it yours
+        public static var editTitle: String { L10n.string("drawings.editTitle", "Make it yours") }
+        /// a hearing aid
+        public static var extraAid: String { L10n.string("drawings.extraAid", "a hearing aid") }
+        /// a beard
+        public static var extraBeard: String { L10n.string("drawings.extraBeard", "a beard") }
+        /// earrings
+        public static var extraEarrings: String { L10n.string("drawings.extraEarrings", "earrings") }
+        /// freckles
+        public static var extraFreckles: String { L10n.string("drawings.extraFreckles", "freckles") }
+        /// glasses
+        public static var extraGlasses: String { L10n.string("drawings.extraGlasses", "glasses") }
+        /// laugh lines
+        public static var extraLines: String { L10n.string("drawings.extraLines", "laugh lines") }
+        /// a moustache
+        public static var extraMoustache: String { L10n.string("drawings.extraMoustache", "a moustache") }
+        /// vitiligo
+        public static var extraVitiligo: String { L10n.string("drawings.extraVitiligo", "vitiligo") }
+        /// black
+        public static var hairBlack: String { L10n.string("drawings.hairBlack", "black") }
+        /// blond
+        public static var hairBlond: String { L10n.string("drawings.hairBlond", "blond") }
+        /// brown
+        public static var hairBrown: String { L10n.string("drawings.hairBrown", "brown") }
+        /// chestnut
+        public static var hairChest: String { L10n.string("drawings.hairChest", "chestnut") }
+        /// grey
+        public static var hairGrey: String { L10n.string("drawings.hairGrey", "grey") }
+        /// pink
+        public static var hairPink: String { L10n.string("drawings.hairPink", "pink") }
+        /// red
+        public static var hairRed: String { L10n.string("drawings.hairRed", "red") }
+        /// teal
+        public static var hairTeal: String { L10n.string("drawings.hairTeal", "teal") }
+        /// violet
+        public static var hairViolet: String { L10n.string("drawings.hairViolet", "violet") }
+        /// white
+        public static var hairWhite: String { L10n.string("drawings.hairWhite", "white") }
+        /// Kind of drawing
+        public static var kinds: String { L10n.string("drawings.kinds", "Kind of drawing") }
+        /// Nobody finds you in search or at events.
+        public static var lockdownNote: String { L10n.string("drawings.lockdownNote", "Nobody finds you in search or at events.") }
+        /// This turns on Lockdown mode
+        public static var lockdownTitle: String { L10n.string("drawings.lockdownTitle", "This turns on Lockdown mode") }
+        /// It doesn’t have to look like you.
+        public static var peopleNote: String { L10n.string("drawings.peopleNote", "It doesn’t have to look like you.") }
+        /// Choose a person
+        public static var peopleTitle: String { L10n.string("drawings.peopleTitle", "Choose a person") }
+        /// Person with {features}
+        public static func person(features: String) -> String { L10n.format("drawings.person", "Person with %1$@", [L10n.Arg.string(features)]) }
+        /// You chose this one
+        public static var personChosen: String { L10n.string("drawings.personChosen", "You chose this one") }
+        /// Person with {features}, hair colour: {colour}
+        public static func personHair(features: String, colour: String) -> String { L10n.format("drawings.personHair", "Person with %1$@, hair colour: %2$@", [L10n.Arg.string(features), L10n.Arg.string(colour)]) }
+        /// Background
+        public static var rowBackground: String { L10n.string("drawings.rowBackground", "Background") }
+        /// Extras
+        public static var rowExtras: String { L10n.string("drawings.rowExtras", "Extras") }
+        /// Hair colour
+        public static var rowHair: String { L10n.string("drawings.rowHair", "Hair colour") }
+        /// Skin
+        public static var rowSkin: String { L10n.string("drawings.rowSkin", "Skin") }
+        /// Hair or head covering
+        public static var rowStyle: String { L10n.string("drawings.rowStyle", "Hair or head covering") }
+        /// That didn’t save. Please try again.
+        public static var saveFailed: String { L10n.string("drawings.saveFailed", "That didn’t save. Please try again.") }
+        /// {name} sees this instead of your face.
+        public static func seenBy(name: String) -> String { L10n.format("drawings.seenBy", "%1$@ sees this instead of your face.", [L10n.Arg.string(name)]) }
+        /// People you meet see this instead of your face.
+        public static var seenByPeople: String { L10n.string("drawings.seenByPeople", "People you meet see this instead of your face.") }
+        /// Picture without a photo
+        public static var sheetName: String { L10n.string("drawings.sheetName", "Picture without a photo") }
+        /// Show others
+        public static var showOthers: String { L10n.string("drawings.showOthers", "Show others") }
+        /// Skin tone {n, number} of {total, number}
+        public static func skinTone(n: Int, total: Int) -> String { L10n.format("drawings.skinTone", "Skin tone %1$lld of %2$lld", [L10n.Arg.int(n), L10n.Arg.int(total)]) }
+        /// Your picture
+        public static var stepTitle: String { L10n.string("drawings.stepTitle", "Your picture") }
+        /// an afro
+        public static var styleAfro: String { L10n.string("drawings.styleAfro", "an afro") }
+        /// a bald head
+        public static var styleBald: String { L10n.string("drawings.styleBald", "a bald head") }
+        /// a beanie
+        public static var styleBeanie: String { L10n.string("drawings.styleBeanie", "a beanie") }
+        /// a bob
+        public static var styleBob: String { L10n.string("drawings.styleBob", "a bob") }
+        /// braids
+        public static var styleBraids: String { L10n.string("drawings.styleBraids", "braids") }
+        /// a bun
+        public static var styleBun: String { L10n.string("drawings.styleBun", "a bun") }
+        /// a buzz cut
+        public static var styleBuzz: String { L10n.string("drawings.styleBuzz", "a buzz cut") }
+        /// curls
+        public static var styleCurls: String { L10n.string("drawings.styleCurls", "curls") }
+        /// locs
+        public static var styleLocs: String { L10n.string("drawings.styleLocs", "locs") }
+        /// long hair
+        public static var styleLong: String { L10n.string("drawings.styleLong", "long hair") }
+        /// a mohawk
+        public static var styleMohawk: String { L10n.string("drawings.styleMohawk", "a mohawk") }
+        /// a ponytail
+        public static var stylePony: String { L10n.string("drawings.stylePony", "a ponytail") }
+        /// a quiff
+        public static var styleQuiff: String { L10n.string("drawings.styleQuiff", "a quiff") }
+        /// a headscarf
+        public static var styleScarf: String { L10n.string("drawings.styleScarf", "a headscarf") }
+        /// short hair
+        public static var styleShort: String { L10n.string("drawings.styleShort", "short hair") }
+        /// a side cut
+        public static var styleSide: String { L10n.string("drawings.styleSide", "a side cut") }
+        /// two little buns
+        public static var styleSpace: String { L10n.string("drawings.styleSpace", "two little buns") }
+        /// tufts of hair at the sides
+        public static var styleTufts: String { L10n.string("drawings.styleTufts", "tufts of hair at the sides") }
+        /// a turban
+        public static var styleTurban: String { L10n.string("drawings.styleTurban", "a turban") }
+        /// wavy hair
+        public static var styleWavy: String { L10n.string("drawings.styleWavy", "wavy hair") }
+        /// People
+        public static var tabPeople: String { L10n.string("drawings.tabPeople", "People") }
+        /// Animals and things
+        public static var tabThings: String { L10n.string("drawings.tabThings", "Animals and things") }
+        /// An acorn
+        public static var thingAcorn: String { L10n.string("drawings.thingAcorn", "An acorn") }
+        /// A hot-air balloon
+        public static var thingBalloon: String { L10n.string("drawings.thingBalloon", "A hot-air balloon") }
+        /// A bear
+        public static var thingBear: String { L10n.string("drawings.thingBear", "A bear") }
+        /// A bee
+        public static var thingBee: String { L10n.string("drawings.thingBee", "A bee") }
+        /// A red bicycle
+        public static var thingBicycle: String { L10n.string("drawings.thingBicycle", "A red bicycle") }
+        /// A butterfly
+        public static var thingButterfly: String { L10n.string("drawings.thingButterfly", "A butterfly") }
+        /// A cactus in bloom
+        public static var thingCactus: String { L10n.string("drawings.thingCactus", "A cactus in bloom") }
+        /// A camera
+        public static var thingCamera: String { L10n.string("drawings.thingCamera", "A camera") }
+        /// A camper van
+        public static var thingCamperVan: String { L10n.string("drawings.thingCamperVan", "A camper van") }
+        /// A campfire
+        public static var thingCampfire: String { L10n.string("drawings.thingCampfire", "A campfire") }
+        /// A striped cat
+        public static var thingCat: String { L10n.string("drawings.thingCat", "A striped cat") }
+        /// A crab
+        public static var thingCrab: String { L10n.string("drawings.thingCrab", "A crab") }
+        /// A cupcake
+        public static var thingCupcake: String { L10n.string("drawings.thingCupcake", "A cupcake") }
+        /// A desk lamp
+        public static var thingDeskLamp: String { L10n.string("drawings.thingDeskLamp", "A desk lamp") }
+        /// A drum
+        public static var thingDrum: String { L10n.string("drawings.thingDrum", "A drum") }
+        /// A yellow duck
+        public static var thingDuck: String { L10n.string("drawings.thingDuck", "A yellow duck") }
+        /// An elephant
+        public static var thingElephant: String { L10n.string("drawings.thingElephant", "An elephant") }
+        /// A fox with glasses
+        public static var thingFox: String { L10n.string("drawings.thingFox", "A fox with glasses") }
+        /// A frog
+        public static var thingFrog: String { L10n.string("drawings.thingFrog", "A frog") }
+        /// A guitar
+        public static var thingGuitar: String { L10n.string("drawings.thingGuitar", "A guitar") }
+        /// A hedgehog
+        public static var thingHedgehog: String { L10n.string("drawings.thingHedgehog", "A hedgehog") }
+        /// An ice cream
+        public static var thingIceCream: String { L10n.string("drawings.thingIceCream", "An ice cream") }
+        /// A golden key
+        public static var thingKey: String { L10n.string("drawings.thingKey", "A golden key") }
+        /// A kite
+        public static var thingKite: String { L10n.string("drawings.thingKite", "A kite") }
+        /// A ladybird
+        public static var thingLadybird: String { L10n.string("drawings.thingLadybird", "A ladybird") }
+        /// A paper lantern
+        public static var thingLantern: String { L10n.string("drawings.thingLantern", "A paper lantern") }
+        /// A lighthouse
+        public static var thingLighthouse: String { L10n.string("drawings.thingLighthouse", "A lighthouse") }
+        /// A red mushroom
+        public static var thingMushroom: String { L10n.string("drawings.thingMushroom", "A red mushroom") }
+        /// An octopus
+        public static var thingOctopus: String { L10n.string("drawings.thingOctopus", "An octopus") }
+        /// An owl at night
+        public static var thingOwl: String { L10n.string("drawings.thingOwl", "An owl at night") }
+        /// A palm island
+        public static var thingPalmIsland: String { L10n.string("drawings.thingPalmIsland", "A palm island") }
+        /// A penguin
+        public static var thingPenguin: String { L10n.string("drawings.thingPenguin", "A penguin") }
+        /// A pineapple
+        public static var thingPineapple: String { L10n.string("drawings.thingPineapple", "A pineapple") }
+        /// A rabbit
+        public static var thingRabbit: String { L10n.string("drawings.thingRabbit", "A rabbit") }
+        /// An old radio
+        public static var thingRadio: String { L10n.string("drawings.thingRadio", "An old radio") }
+        /// Yellow rain boots
+        public static var thingRainBoots: String { L10n.string("drawings.thingRainBoots", "Yellow rain boots") }
+        /// A friendly robot
+        public static var thingRobot: String { L10n.string("drawings.thingRobot", "A friendly robot") }
+        /// A rocket
+        public static var thingRocket: String { L10n.string("drawings.thingRocket", "A rocket") }
+        /// A sailing boat
+        public static var thingSailingBoat: String { L10n.string("drawings.thingSailingBoat", "A sailing boat") }
+        /// A snail
+        public static var thingSnail: String { L10n.string("drawings.thingSnail", "A snail") }
+        /// A small submarine
+        public static var thingSubmarine: String { L10n.string("drawings.thingSubmarine", "A small submarine") }
+        /// A sunflower
+        public static var thingSunflower: String { L10n.string("drawings.thingSunflower", "A sunflower") }
+        /// A yellow teapot
+        public static var thingTeapot: String { L10n.string("drawings.thingTeapot", "A yellow teapot") }
+        /// A tent
+        public static var thingTent: String { L10n.string("drawings.thingTent", "A tent") }
+        /// A tram
+        public static var thingTram: String { L10n.string("drawings.thingTram", "A tram") }
+        /// A turtle
+        public static var thingTurtle: String { L10n.string("drawings.thingTurtle", "A turtle") }
+        /// A striped umbrella
+        public static var thingUmbrella: String { L10n.string("drawings.thingUmbrella", "A striped umbrella") }
+        /// A slice of watermelon
+        public static var thingWatermelon: String { L10n.string("drawings.thingWatermelon", "A slice of watermelon") }
+        /// A whale
+        public static var thingWhale: String { L10n.string("drawings.thingWhale", "A whale") }
+        /// A windmill
+        public static var thingWindmill: String { L10n.string("drawings.thingWindmill", "A windmill") }
+        /// Use the acorn
+        public static var useAcorn: String { L10n.string("drawings.useAcorn", "Use the acorn") }
+        /// Use the balloon
+        public static var useBalloon: String { L10n.string("drawings.useBalloon", "Use the balloon") }
+        /// Use the bear
+        public static var useBear: String { L10n.string("drawings.useBear", "Use the bear") }
+        /// Use the bee
+        public static var useBee: String { L10n.string("drawings.useBee", "Use the bee") }
+        /// Use the bicycle
+        public static var useBicycle: String { L10n.string("drawings.useBicycle", "Use the bicycle") }
+        /// Use the butterfly
+        public static var useButterfly: String { L10n.string("drawings.useButterfly", "Use the butterfly") }
+        /// Use the cactus
+        public static var useCactus: String { L10n.string("drawings.useCactus", "Use the cactus") }
+        /// Use the camera
+        public static var useCamera: String { L10n.string("drawings.useCamera", "Use the camera") }
+        /// Use the camper van
+        public static var useCamperVan: String { L10n.string("drawings.useCamperVan", "Use the camper van") }
+        /// Use the campfire
+        public static var useCampfire: String { L10n.string("drawings.useCampfire", "Use the campfire") }
+        /// Use the cat
+        public static var useCat: String { L10n.string("drawings.useCat", "Use the cat") }
+        /// Use the crab
+        public static var useCrab: String { L10n.string("drawings.useCrab", "Use the crab") }
+        /// Use the cupcake
+        public static var useCupcake: String { L10n.string("drawings.useCupcake", "Use the cupcake") }
+        /// Use the desk lamp
+        public static var useDeskLamp: String { L10n.string("drawings.useDeskLamp", "Use the desk lamp") }
+        /// Use the drum
+        public static var useDrum: String { L10n.string("drawings.useDrum", "Use the drum") }
+        /// Use the duck
+        public static var useDuck: String { L10n.string("drawings.useDuck", "Use the duck") }
+        /// Use the elephant
+        public static var useElephant: String { L10n.string("drawings.useElephant", "Use the elephant") }
+        /// Use the fox
+        public static var useFox: String { L10n.string("drawings.useFox", "Use the fox") }
+        /// Use the frog
+        public static var useFrog: String { L10n.string("drawings.useFrog", "Use the frog") }
+        /// Use the guitar
+        public static var useGuitar: String { L10n.string("drawings.useGuitar", "Use the guitar") }
+        /// Use the hedgehog
+        public static var useHedgehog: String { L10n.string("drawings.useHedgehog", "Use the hedgehog") }
+        /// Use the ice cream
+        public static var useIceCream: String { L10n.string("drawings.useIceCream", "Use the ice cream") }
+        /// Use the key
+        public static var useKey: String { L10n.string("drawings.useKey", "Use the key") }
+        /// Use the kite
+        public static var useKite: String { L10n.string("drawings.useKite", "Use the kite") }
+        /// Use the ladybird
+        public static var useLadybird: String { L10n.string("drawings.useLadybird", "Use the ladybird") }
+        /// Use the lantern
+        public static var useLantern: String { L10n.string("drawings.useLantern", "Use the lantern") }
+        /// Use the lighthouse
+        public static var useLighthouse: String { L10n.string("drawings.useLighthouse", "Use the lighthouse") }
+        /// Use the mushroom
+        public static var useMushroom: String { L10n.string("drawings.useMushroom", "Use the mushroom") }
+        /// Use the octopus
+        public static var useOctopus: String { L10n.string("drawings.useOctopus", "Use the octopus") }
+        /// Use the owl
+        public static var useOwl: String { L10n.string("drawings.useOwl", "Use the owl") }
+        /// Use the palm island
+        public static var usePalmIsland: String { L10n.string("drawings.usePalmIsland", "Use the palm island") }
+        /// Use the penguin
+        public static var usePenguin: String { L10n.string("drawings.usePenguin", "Use the penguin") }
+        /// Use the pineapple
+        public static var usePineapple: String { L10n.string("drawings.usePineapple", "Use the pineapple") }
+        /// Use the rabbit
+        public static var useRabbit: String { L10n.string("drawings.useRabbit", "Use the rabbit") }
+        /// Use the radio
+        public static var useRadio: String { L10n.string("drawings.useRadio", "Use the radio") }
+        /// Use the rain boots
+        public static var useRainBoots: String { L10n.string("drawings.useRainBoots", "Use the rain boots") }
+        /// Use the robot
+        public static var useRobot: String { L10n.string("drawings.useRobot", "Use the robot") }
+        /// Use the rocket
+        public static var useRocket: String { L10n.string("drawings.useRocket", "Use the rocket") }
+        /// Use the sailing boat
+        public static var useSailingBoat: String { L10n.string("drawings.useSailingBoat", "Use the sailing boat") }
+        /// Use the snail
+        public static var useSnail: String { L10n.string("drawings.useSnail", "Use the snail") }
+        /// Use the submarine
+        public static var useSubmarine: String { L10n.string("drawings.useSubmarine", "Use the submarine") }
+        /// Use the sunflower
+        public static var useSunflower: String { L10n.string("drawings.useSunflower", "Use the sunflower") }
+        /// Use the teapot
+        public static var useTeapot: String { L10n.string("drawings.useTeapot", "Use the teapot") }
+        /// Use the tent
+        public static var useTent: String { L10n.string("drawings.useTent", "Use the tent") }
+        /// Use this one
+        public static var useThis: String { L10n.string("drawings.useThis", "Use this one") }
+        /// Use the tram
+        public static var useTram: String { L10n.string("drawings.useTram", "Use the tram") }
+        /// Use the turtle
+        public static var useTurtle: String { L10n.string("drawings.useTurtle", "Use the turtle") }
+        /// Use the umbrella
+        public static var useUmbrella: String { L10n.string("drawings.useUmbrella", "Use the umbrella") }
+        /// Use the watermelon
+        public static var useWatermelon: String { L10n.string("drawings.useWatermelon", "Use the watermelon") }
+        /// Use the whale
+        public static var useWhale: String { L10n.string("drawings.useWhale", "Use the whale") }
+        /// Use the windmill
+        public static var useWindmill: String { L10n.string("drawings.useWindmill", "Use the windmill") }
+    }
+
     public enum Emoji {
         /// Emoji categories
         public static var a11yCategories: String { L10n.string("emoji.a11yCategories", "Emoji categories") }

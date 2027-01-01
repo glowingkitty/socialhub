@@ -32,7 +32,7 @@ struct ReadOnlyProfileMediaViewer: View {
     var body: some View {
         FullProfileMediaViewer(title: selection.kind == .picture ? L10n.AddContact.mediaPicture : L10n.AddContact.mediaProfileBackground,
                                picture: true, ai: selection.ai, origin: selection.origin, close: close) {
-            if selection.kind == .picture, let personId = selection.personId, let person = model.person(personId) {
+            if selection.kind == .picture, !selection.path.isEmpty, let personId = selection.personId, let person = model.person(personId) {
                 // Their pictures, current first, with likes and the reply button
                 // (docs/specs/profile-picture-history.md; ProfilePictureCarouselViews.swift).
                 ProfilePictureCarouselView(person: person, shown: selection.path)
@@ -52,6 +52,9 @@ struct ReadOnlyProfileMediaViewer: View {
                     // A real account's picture in its large size (docs/specs/profile-images.md "Sizes").
                     SizedProfileImageFill(live: model.guest.live, person: person, shown: selection.path, size: .large,
                                           contentMode: expanded ? .fit : .fill)
+                } else if selection.path.isEmpty, let person = selection.personId {
+                    // Somebody shown as a drawing.
+                    GeneratedAvatarFill(personId: person).aspectRatio(1, contentMode: .fit)
                 } else if let url = URL(string: selection.path), url.scheme == "https" || url.scheme == "http" {
                     AsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().aspectRatio(contentMode: expanded ? .fit : .fill) }

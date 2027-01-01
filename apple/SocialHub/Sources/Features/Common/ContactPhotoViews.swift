@@ -199,6 +199,6 @@ enum PersonPhotoState {
 enum GeneratedAvatars {
     static func shows(_ personId: String) -> Bool {
         if personId.hasPrefix(PeopleDirectory.contactPrefix) { return false }
-        return personId != "me" || IdentityKeys.shared.has("me")
+        return personId != "me" || IdentityKeys.shared.has("me") || DrawnPictures.shared.own != nil
     }
 }
