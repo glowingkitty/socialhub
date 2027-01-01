@@ -14,7 +14,8 @@ test("the Congress schedule switches days and searches sessions across the progr
     await page.evaluate(() => scrollBy(0, innerHeight * 0.8));
     expect(await meetup.count()).toBe(1);
   }).toPass({ intervals: [50] });
-  await expect(meetup).toContainText("16:00–17:00");
+  await expect(meetup).toContainText("until 17:00");
+  await schedule.getByRole("button", { name: "Search the schedule" }).click();
   await schedule.getByRole("searchbox", { name: "Find a session" }).fill("mental health meetup");
   const session = schedule.getByRole("button", { name: /AI and Mental Health Meetup/ });
   await expect(session).toContainText("17:30–18:30");
@@ -30,20 +31,19 @@ test("the Congress schedule switches days and searches sessions across the progr
   await expect(schedule.getByText("No sessions found.")).toBeVisible();
 });
 
-test("the schedule groups sessions by room, strikes cancelled ones through and flags tickets", async ({ page }) => {
+test("the schedule goes by time with the room in the line, strikes cancelled ones through", async ({ page }) => {
   await preview(page, "EventSchedule", "states");
   const schedule = page.getByRole("region", { name: "Schedule" });
-  // Rooms in order, the unknown room last.
-  const rooms = await schedule.getByRole("heading", { level: 3 }).allTextContents();
-  expect(rooms).toEqual([...rooms].sort((a, b) => (a === "Room to be announced" ? 1 : 0) - (b === "Room to be announced" ? 1 : 0) || a.localeCompare(b)));
-  expect(rooms).toContain("Hall A");
-  expect(rooms.at(-1)).toBe("Room to be announced");
+  const times = await schedule.getByRole("heading", { level: 3 }).allTextContents();
+  expect(times.length).toBeGreaterThan(0);
+  expect(times).toEqual([...new Set(times)].sort());
   const cancelled = schedule.getByRole("listitem").filter({ hasText: "Cancelled sample talk" });
   await expect(cancelled.getByText("Cancelled", { exact: true })).toBeVisible();
   await expect(cancelled.locator("strong")).toHaveCSS("text-decoration-line", "line-through");
-  await expect(cancelled.getByText("Ticket required", { exact: true })).toBeVisible();
+  // The whole conference needs a ticket: its page says so once, not every line.
+  await expect(schedule.getByText("Ticket required")).toHaveCount(0);
   const hallB = schedule.getByRole("listitem").filter({ hasText: "Sample talk in Hall B" });
-  await expect(hallB.getByText("Ticket required")).toHaveCount(0);
+  await expect(hallB).toContainText(/Hall B.* · until \d\d:\d\d/);
   await expect(schedule.getByRole("link", { name: "Schedule data: Chaos Computer Club" })).toHaveAttribute("href", /^https:\/\//);
 });
 
@@ -57,6 +57,7 @@ test("the schedule tells people to mark the conference before starring sessions"
 test("the schedule finds a talk by its words, whatever the hyphens, case, accents and order", async ({ page }) => {
   await preview(page, "EventSchedule", "big");
   const schedule = page.getByRole("region", { name: "Schedule" });
+  await schedule.getByRole("button", { name: "Search the schedule" }).click();
   const field = schedule.getByRole("searchbox", { name: "Find a session" });
   const talk = schedule.getByRole("button", { name: /End-to-End Encryption is not the End of the Story/ });
   for (const words of ["end to end encryption", "ENCRYPTION  end-to-end", "story café zoe"]) {
@@ -66,4 +67,24 @@ test("the schedule finds a talk by its words, whatever the hyphens, case, accent
   }
   await field.fill("end to end knitting");
   await expect(schedule.getByText("No sessions found.")).toBeVisible();
+});
+
+test("during the conference it opens on today without what is over; the search finds that last, as over", async ({ page }) => {
+  // 27 December, 20:02 in Hamburg; the first sessions began at 10:00.
+  await preview(page, "EventSchedule", "evening");
+  const schedule = page.getByRole("region", { name: "Schedule" });
+  await expect(schedule.getByRole("button", { name: "Sun, Dec 27", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const first = schedule.getByRole("heading", { level: 3 }).first();
+  await expect(first).toContainText("Now");
+  const minutes = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
+  // The longest one takes 90 minutes, so nothing from before 18:32 can still run.
+  expect(minutes((await first.textContent())!)).toBeGreaterThanOrEqual(18 * 60 + 32);
+  await expect(schedule.getByText("End-to-End Encryption is not", { exact: false })).toHaveCount(0);
+  await schedule.getByRole("button", { name: "Search the schedule" }).click();
+  await schedule.getByRole("searchbox", { name: "Find a session" }).fill("#41");
+  const found = schedule.getByRole("listitem");
+  await expect(found).toHaveCount(10);
+  await expect(found.last()).toContainText("Over");
+  await expect(found.last()).toContainText("Sun, Dec 27");
+  await expect(found.first().getByText("Over", { exact: true })).toHaveCount(0);
 });

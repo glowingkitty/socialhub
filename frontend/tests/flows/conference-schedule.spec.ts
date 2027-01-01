@@ -23,10 +23,12 @@ test('sessions are starred only after the conference is marked, and the footer n
   await page.goto('/?panel=event:40c3#events');
   await pane.getByRole('button', { name: /^Join event/ }).click();
   await expect(pane.getByRole('button', { name: /Leave event/ })).toBeVisible();
-  await pane.getByRole('button', { name: /Opening Ceremony/ }).click();
+  // One tap in the schedule saves a session; its page then knows it.
+  await pane.getByRole('button', { name: 'Save 40C3: Opening Ceremony', exact: true }).click();
+  await expect(pane.getByRole('button', { name: 'Going to 40C3: Opening Ceremony', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await pane.getByRole('button', { name: /^40C3: Opening Ceremony/ }).click();
   await expect(pane.getByRole('button', { name: 'Interested', exact: true })).toBeEnabled();
   await expect(pane.getByText('Mark 40C3 as Going or Interested first')).toHaveCount(0);
-  await pane.getByRole('button', { name: /^Join event/ }).click();
   await expect(pane.getByRole('button', { name: /Leave event/ })).toBeVisible();
 });
 
@@ -62,7 +64,7 @@ test('a starred session that came back is announced on its page', async ({ page 
   await page.goto('/?panel=event:40c3#events');
   const pane = page.getByRole('region', { name: 'Event details', exact: true });
   await pane.getByRole('button', { name: /^Join event/ }).click();
-  await pane.getByRole('button', { name: /Opening Ceremony/ }).click();
+  await pane.getByRole('button', { name: /^40C3: Opening Ceremony/ }).click();
   await pane.getByRole('button', { name: /^Join event/ }).click();
   await expect(pane.getByRole('region', { name: 'Schedule changes' })).toContainText('Back on the schedule');
   await pane.getByRole('button', { name: 'Got it' }).click();

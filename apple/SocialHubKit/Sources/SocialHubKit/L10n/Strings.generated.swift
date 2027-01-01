@@ -4443,8 +4443,34 @@ extension L10n {
         public static var saving: String { L10n.string("events.saving", "Saving…") }
         /// Schedule
         public static var schedule: String { L10n.string("events.schedule", "Schedule") }
+        /// All
+        public static var scheduleAll: String { L10n.string("events.scheduleAll", "All") }
+        /// Every room
+        public static var scheduleAnyRoom: String { L10n.string("events.scheduleAnyRoom", "Every room") }
         /// Schedule days
         public static var scheduleDays: String { L10n.string("events.scheduleDays", "Schedule days") }
+        /// People you met
+        public static var scheduleMet: String { L10n.string("events.scheduleMet", "People you met") }
+        /// Now
+        public static var scheduleNow: String { L10n.string("events.scheduleNow", "Now") }
+        /// Room
+        public static var scheduleRoom: String { L10n.string("events.scheduleRoom", "Room") }
+        /// Save {title}
+        public static func scheduleSave(title: String) -> String { L10n.format("events.scheduleSave", "Save %1$@", [L10n.Arg.string(title)]) }
+        /// Going to {title}
+        public static func scheduleSaved(title: String) -> String { L10n.format("events.scheduleSaved", "Going to %1$@", [L10n.Arg.string(title)]) }
+        /// Search the schedule
+        public static var scheduleSearch: String { L10n.string("events.scheduleSearch", "Search the schedule") }
+        /// Close search
+        public static var scheduleSearchClose: String { L10n.string("events.scheduleSearchClose", "Close search") }
+        /// Show
+        public static var scheduleShow: String { L10n.string("events.scheduleShow", "Show") }
+        /// Nothing more today.
+        public static var scheduleTodayOver: String { L10n.string("events.scheduleTodayOver", "Nothing more today.") }
+        /// until {time}
+        public static func scheduleUntil(time: String) -> String { L10n.format("events.scheduleUntil", "until %1$@", [L10n.Arg.string(time)]) }
+        /// Yours
+        public static var scheduleYours: String { L10n.string("events.scheduleYours", "Yours") }
         /// This screen is being ported from the web app.
         public static var screenPorting: String { L10n.string("events.screenPorting", "This screen is being ported from the web app.") }
         /// Search events
