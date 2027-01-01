@@ -21,7 +21,7 @@
   "messengerType": "Type",
   "showExisting": "Or show one you already have",
   "a11yShowExisting": "Show {field} {value} to everyone",
-  "settingsUsernameNote": "· everyone can find you by it; it can’t be changed.",
+  "settingsUsernameNote": "· everyone can find you by it.",
   "tabAbout": "About me",
   "tabMutual": "We both have met",
   "tabProjects": "Projects",

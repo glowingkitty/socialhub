@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Download, type Locator, type Page } from '@playwright/test';
 import { inNewLook } from './refined';
 import { openSettings as openRefinedSettings, type SettingsGroup as RefinedGroup } from './refined-settings';
 
@@ -10,7 +10,7 @@ export type SettingsGroup = 'Account and profile' | 'Billing' | 'Privacy and sec
 const REFINED_PAGE: Record<SettingsGroup, RefinedGroup> = {
   'Account and profile': 'Account', Billing: 'Plan and billing', 'Privacy and security': 'Privacy', Security: 'Security',
   'Notifications and reminders': 'Notifications', 'Connected accounts': 'Cross-posting', Appearance: 'Appearance', AI: 'AI',
-  'Storage & data': 'Storage and data', Backups: 'Backups', 'Data: export and import': 'Export and import', Legal: 'Legal',
+  'Storage & data': 'Storage and data', Backups: 'Backups', 'Data: export and import': 'Contacts', Legal: 'Legal',
   'Request removal of content': 'Request removal', About: 'About',
 };
 
@@ -130,10 +130,38 @@ export async function choiceNames(page: Page, choice: Choice): Promise<string[]>
   return all;
 }
 
-/** Settings → Delete account: a row of the menu, or of Account in the refined design. */
+/** Settings → Delete account: a row of the menu, or a page of Account in the refined design. */
 export async function openDeleteAccount(page: Page) {
-  const menu = await openSettings(page, await inNewLook(page) ? 'Account and profile' : undefined);
-  await menu.getByRole('button', { name: 'Delete account', exact: true }).click();
+  if (await inNewLook(page)) return void await (await openSettings(page, 'Account and profile')).getByTestId('account-delete').click();
+  await (await openSettings(page)).getByRole('button', { name: 'Delete account', exact: true }).click();
+}
+
+/** Type DELETE and go on: an account then confirms it's them in the "Delete account" dialog, a guest is done. */
+export async function confirmDeletion(page: Page, kind: 'account' | 'guest') {
+  const refined = await inNewLook(page);
+  await openDeleteAccount(page);
+  const scope = refined ? page.locator('[data-component="DeletePage"]') : page.getByRole('dialog', { name: 'Delete account' });
+  await scope.getByLabel(refined ? 'Type DELETE, so it never happens by accident' : 'Type DELETE to confirm').fill('DELETE');
+  const button = refined ? kind === 'account' ? 'Delete my account' : 'Delete my data' : kind === 'account' ? 'Continue' : 'Delete';
+  await scope.getByRole('button', { name: button, exact: true }).click();
+}
+
+/** Save the export, whichever design the page has: Account → Download my data, or the dialog. */
+export async function exportData(page: Page): Promise<Download> {
+  const download = page.waitForEvent('download');
+  if (await inNewLook(page)) {
+    await (await openSettings(page, 'Account and profile')).getByTestId('menu-export-data').click();
+    const scope = page.locator('[data-component="DownloadPage"]');
+    await scope.getByRole('button', { name: 'Download', exact: true }).click();
+    await expect(scope.getByRole('status')).toContainText('Saved socialhub-export-', { timeout: 30_000 });
+    return download;
+  }
+  await (await openSettings(page, 'Data: export and import')).getByRole('button', { name: 'Export my data' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export my data' });
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(dialog.getByRole('status')).toContainText('Saved socialhub-export-', { timeout: 30_000 });
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  return download;
 }
 
 /** The explainer: the header's info button, or Settings → Help → Learn more in the refined design. */

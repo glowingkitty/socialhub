@@ -190,7 +190,7 @@ export default function AppShell({
   // Signed in to a real account (the account sheet holds sync, passkeys, devices and log out).
   const signedIn = REAL_BACKEND && !guestAccount;
   const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(null);
-  const [privacyDialog, setPrivacyDialog] = useState<"export" | "export-now" | "delete" | null>(null);
+  const [privacyDialog, setPrivacyDialog] = useState<"export" | "export-now" | "delete" | "delete-confirmed" | null>(null);
   /** Own profile and Share: a guest first chooses a username and accepts the terms. */
   async function openOwn(target: Panel, reason: ProfileReason) {
     const ensure = guestAccount ? backend().ensureIdentity : undefined;
@@ -1348,8 +1348,8 @@ export default function AppShell({
         {privacyDialog === "export" || privacyDialog === "export-now" ? (
           <ExportDialog backend={backend().privacy} auto={privacyDialog === "export-now"} onClose={() => setPrivacyDialog(null)} />
         ) : null}
-        {privacyDialog === "delete" ? (
-          <DeleteAccountDialog backend={backend().privacy} onClose={() => setPrivacyDialog(null)} onExport={() => setPrivacyDialog("export-now")} />
+        {privacyDialog === "delete" || privacyDialog === "delete-confirmed" ? (
+          <DeleteAccountDialog confirmed={privacyDialog === "delete-confirmed"} backend={backend().privacy} onClose={() => setPrivacyDialog(null)} onExport={() => setPrivacyDialog("export-now")} />
         ) : null}
         <CalendarPrompt />
         {ui.toast ? (

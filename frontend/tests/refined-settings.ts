@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /** The refined settings (RefinedSettingsMenu.tsx): pages on the menu, and pages one step further in. */
-const INSIDE = { 'Export and import': 'Storage and data', 'Request removal': 'Legal', About: 'Legal' } as const;
+const INSIDE = { Contacts: 'Storage and data', 'Request removal': 'Legal', About: 'Legal' } as const;
 export type SettingsGroup = 'Account' | 'Plan and billing' | 'Cross-posting' | 'Privacy' | 'Security' | 'Notifications' | 'Appearance'
   | 'AI' | 'Storage and data' | 'Backups' | 'Report a problem' | 'Legal' | keyof typeof INSIDE;
 

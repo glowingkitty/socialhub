@@ -560,6 +560,2726 @@
         }
       }
     },
+    "account.allowed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you’ve allowed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was du erlaubt hast"
+          }
+        }
+      }
+    },
+    "account.allowedDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location, camera, notifications"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standort, Kamera, Mitteilungen"
+          }
+        }
+      }
+    },
+    "account.allowedDetailApple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location, contacts, notifications"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standort, Kontakte, Mitteilungen"
+          }
+        }
+      }
+    },
+    "account.allowedIntro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can take anything back. The rest keeps working."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst alles zurücknehmen. Der Rest funktioniert weiter."
+          }
+        }
+      }
+    },
+    "account.appleText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You bought it through Apple, so only you can stop it there."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast es über Apple gekauft. Nur du kannst es dort beenden."
+          }
+        }
+      }
+    },
+    "account.appleTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop your Apple subscription"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beende dein Apple-Abo"
+          }
+        }
+      }
+    },
+    "account.ask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Object, pause or ask"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widersprechen oder fragen"
+          }
+        }
+      }
+    },
+    "account.askAnswer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A person reads it and answers by email, within a month at most."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Mensch liest es und antwortet per E-Mail, spätestens in einem Monat."
+          }
+        }
+      }
+    },
+    "account.askDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A person answers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Mensch antwortet"
+          }
+        }
+      }
+    },
+    "account.askEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your email, for the answer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine E-Mail für die Antwort"
+          }
+        }
+      }
+    },
+    "account.askGuest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You haven’t been online as a guest, so your data is only on this device. Questions? Write to us."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du warst als Gast noch nicht online. Deine Daten sind nur auf diesem Gerät. Fragen? Schreib uns."
+          }
+        }
+      }
+    },
+    "account.askObject": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop using some of my data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas nicht mehr nutzen"
+          }
+        }
+      }
+    },
+    "account.askObjectDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For example for suggestions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel für Vorschläge"
+          }
+        }
+      }
+    },
+    "account.askOther": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another question"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine andere Frage"
+          }
+        }
+      }
+    },
+    "account.askOtherDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About your data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu deinen Daten"
+          }
+        }
+      }
+    },
+    "account.askPause": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause the use of my data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzung meiner Daten pausieren"
+          }
+        }
+      }
+    },
+    "account.askPauseDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is deleted, nothing is used"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts gelöscht, nichts genutzt"
+          }
+        }
+      }
+    },
+    "account.askSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We got it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ist angekommen"
+          }
+        }
+      }
+    },
+    "account.askWhat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What should we do?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was sollen wir tun?"
+          }
+        }
+      }
+    },
+    "account.askWrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something about me is wrong"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas über mich stimmt nicht"
+          }
+        }
+      }
+    },
+    "account.askWrongDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "And I can’t change it myself"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Und ich kann es nicht selbst ändern"
+          }
+        }
+      }
+    },
+    "account.browserAsks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your browser asks each time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Browser fragt jedes Mal"
+          }
+        }
+      }
+    },
+    "account.browserBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your browser blocks this. Allow it in the browser’s settings for this site."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Browser blockiert das. Erlaube es in seinen Einstellungen für diese Seite."
+          }
+        }
+      }
+    },
+    "account.browserOff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only your browser can take this back: open its settings for this site and switch it off there."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das kann nur dein Browser zurücknehmen: Öffne seine Einstellungen für diese Seite und schalte es dort aus."
+          }
+        }
+      }
+    },
+    "account.camera": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera"
+          }
+        }
+      }
+    },
+    "account.cameraWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To scan codes and take photos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Codes und Fotos"
+          }
+        }
+      }
+    },
+    "account.codeSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We sent a code to %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir haben einen Code an %1$@ geschickt."
+          }
+        }
+      }
+    },
+    "account.connected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbunden"
+          }
+        }
+      }
+    },
+    "account.connectedOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connected on %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbunden am %1$@"
+          }
+        }
+      }
+    },
+    "account.contacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte"
+          }
+        }
+      }
+    },
+    "account.contactsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To bring your people along"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um deine Leute mitzubringen"
+          }
+        }
+      }
+    },
+    "account.deleteDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "And your data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Und deine Daten"
+          }
+        }
+      }
+    },
+    "account.deleteNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete my account"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mein Konto löschen"
+          }
+        }
+      }
+    },
+    "account.deleteNowGuest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete my data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Daten löschen"
+          }
+        }
+      }
+    },
+    "account.download": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download my data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Daten laden"
+          }
+        }
+      }
+    },
+    "account.downloadBrowser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It opens in any browser, without SocialHub."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie öffnet sich in jedem Browser, auch ohne SocialHub."
+          }
+        }
+      }
+    },
+    "account.downloadDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your data, in one file"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Daten in einer Datei"
+          }
+        }
+      }
+    },
+    "account.downloadDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your device puts it together, because we can’t read your chats. Keep the file in a safe place."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Gerät stellt sie zusammen, denn wir können deine Chats nicht lesen. Bewahre die Datei sicher auf."
+          }
+        }
+      }
+    },
+    "account.downloadFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download my data first"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst meine Daten laden"
+          }
+        }
+      }
+    },
+    "account.downloadLeftOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file says what it leaves out, and why."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In der Datei steht, was fehlt und warum."
+          }
+        }
+      }
+    },
+    "account.downloadNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herunterladen"
+          }
+        }
+      }
+    },
+    "account.downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Putting it together…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird zusammengestellt…"
+          }
+        }
+      }
+    },
+    "account.email": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail"
+          }
+        }
+      }
+    },
+    "account.emailCheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First we check it’s you, for example with your passkey or a code to your old address."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst prüfen wir, ob du es bist, zum Beispiel mit deinem Passkey oder einem Code an deine alte Adresse."
+          }
+        }
+      }
+    },
+    "account.emailCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Then you get a code at the new address."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dann bekommst du einen Code an die neue Adresse."
+          }
+        }
+      }
+    },
+    "account.emailNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your old address gets a note too, so nobody can do this in secret."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine alte Adresse bekommt auch eine Nachricht. So kann das niemand heimlich tun."
+          }
+        }
+      }
+    },
+    "account.emailNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now: %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt: %1$@"
+          }
+        }
+      }
+    },
+    "account.emailSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your email is now %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine E-Mail ist jetzt %1$@"
+          }
+        }
+      }
+    },
+    "account.errorEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please check the email address."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitte prüfe die E-Mail-Adresse."
+          }
+        }
+      }
+    },
+    "account.errorEmailUsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This address can’t be used. Try another one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Adresse geht nicht. Probier eine andere."
+          }
+        }
+      }
+    },
+    "account.errorSameEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is already your email."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist schon deine E-Mail."
+          }
+        }
+      }
+    },
+    "account.errorSuspended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can’t change this while your account is suspended."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solange dein Konto gesperrt ist, kannst du das nicht ändern."
+          }
+        }
+      }
+    },
+    "account.errorUsernameTaken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This name is taken. Try another one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Name ist vergeben. Probier einen anderen."
+          }
+        }
+      }
+    },
+    "account.errorUsernameWait": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change your username again on %1$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst deinen Benutzernamen am %1$@ wieder ändern."
+          }
+        }
+      }
+    },
+    "account.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frei"
+          }
+        }
+      }
+    },
+    "account.goOn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiter"
+          }
+        }
+      }
+    },
+    "account.goneBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your cloud backup, on all your devices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Cloud-Backup, auf allen Geräten"
+          }
+        }
+      }
+    },
+    "account.goneContent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your chats, posts, photos and files with us"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Chats, Posts, Fotos und Dateien bei uns"
+          }
+        }
+      }
+    },
+    "account.gonePeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your profile, people and notes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Profil, deine Leute und Notizen"
+          }
+        }
+      }
+    },
+    "account.goneTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gone right away"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sofort weg"
+          }
+        }
+      }
+    },
+    "account.inChats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your chats, readable"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Chats, lesbar"
+          }
+        }
+      }
+    },
+    "account.inPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your people and your notes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Leute und deine Notizen"
+          }
+        }
+      }
+    },
+    "account.inPosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your posts, photos and events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Posts, Fotos und Events"
+          }
+        }
+      }
+    },
+    "account.inRest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your plan, settings and more"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Abo, Einstellungen und mehr"
+          }
+        }
+      }
+    },
+    "account.keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What we keep, and why"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was wir speichern, und warum"
+          }
+        }
+      }
+    },
+    "account.keepDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "And for how long"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Und wie lange"
+          }
+        }
+      }
+    },
+    "account.keepPolicy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All the details: Privacy Policy"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Details: Datenschutzerklärung"
+          }
+        }
+      }
+    },
+    "account.keepTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What we keep"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was wir speichern"
+          }
+        }
+      }
+    },
+    "account.keptBackup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your chat backup, if you turned it on"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Chat-Backup, falls eingeschaltet"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptBackupUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you turn it off"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du es ausschaltest"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptBackupWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So you can get your chats back"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit du deine Chats zurückbekommst"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptCalls": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who called whom, and when"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer wen wann angerufen hat"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptCallsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 days"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 Tage"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptCallsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For ringing and missed calls. Never what you said"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fürs Klingeln und verpasste Anrufe. Nie, was du gesagt hast"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptChats": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats and voice messages"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chats und Sprachnachrichten"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptChatsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to 30 days, then only on your devices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu 30 Tage, dann nur auf deinen Geräten"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptChatsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So they arrive when you’re offline"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit sie ankommen, wenn du offline bist"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptConnections": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who you’re connected with"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit wem du verbunden bist"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptConnectionsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you or they delete the account. If you remove someone, we only mark it as ended"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du oder die andere Person das Konto löscht. Entfernst du jemanden, markieren wir es nur als beendet"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptConnectionsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So messages reach the right person"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit Nachrichten bei der richtigen Person ankommen"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptContacts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your contacts, notes and settings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Kontakte, Notizen und Einstellungen"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptContactsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you delete them or your account"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du sie oder dein Konto löschst"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptContactsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So all your devices have them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit alle deine Geräte sie haben"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptCopies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our own safety copies"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsere Sicherheitskopien"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptCopiesUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For a limited time, then they are deleted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für begrenzte Zeit, dann werden sie gelöscht"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptCopiesWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So nothing is lost if something breaks"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit nichts verloren geht, wenn etwas kaputtgeht"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A random number for this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Zufallsnummer für dieses Gerät"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptDeviceUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you delete your data, or after 90 days unused"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du deine Daten löschst oder nach 90 Tagen ohne Nutzung"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptDeviceWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So others can reach you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit andere dich erreichen"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptDevices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your signed-in devices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine angemeldeten Geräte"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptDevicesUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 days after signing out, or 90 days unused"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 Tage nach dem Abmelden oder 90 Tage ohne Nutzung"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptDevicesWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So you can see them and sign them out"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit du sie siehst und abmelden kannst"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email and username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail und Benutzername"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptEmailUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you change them. Your old username stays yours for 90 days, a scrambled old email while your devices still use it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du sie änderst. Dein alter Benutzername bleibt 90 Tage reserviert, eine unlesbare Form der alten E-Mail, solange deine Geräte sie noch nutzen"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptEmailWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So you can log in and be found"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit du dich anmelden kannst und gefunden wirst"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptEvents": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your event sign-ups and likes"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Zusagen zu Events und deine Likes"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptEventsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you take them back, or they end with the event or post"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du sie zurücknimmst oder das Event oder der Post gelöscht wird"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptEventsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So hosts can plan and people see them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit Gastgeber planen können und andere sie sehen"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptFiles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos and files in chats"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos und Dateien in Chats"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptFilesUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until every device has them, at most 30 days"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis jedes Gerät sie hat, höchstens 30 Tage"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptFilesWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So everyone in the chat can load them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit alle im Chat sie laden können"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your plan"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Abo"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPlanUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you delete your account"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du dein Konto löschst"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPlanWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So you get what you paid for. Stripe or Apple keep the invoices"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit du bekommst, was du bezahlt hast. Die Rechnungen haben Stripe oder Apple"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPosts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts for people you’ve met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts für Leute, die du getroffen hast"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPostsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you delete them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du sie löschst"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPostsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So they can see them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit sie sie sehen können"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPublic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public posts and your public profile"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffentliche Posts und dein öffentliches Profil"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPublicUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Until you delete them. A reported post stays hidden until we’ve decided"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis du sie löschst. Ein gemeldeter Post bleibt verborgen, bis wir entschieden haben"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptPublicWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone can see them"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle können sie sehen"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptQuestions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questions you send us about your data"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Fragen an uns zu deinen Daten"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptQuestionsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6 months after our answer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "6 Monate nach unserer Antwort"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptQuestionsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So a person can answer"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit ein Mensch antworten kann"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptReports": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reports and our decisions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldungen und unsere Entscheidungen"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptReportsUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reports 6 months after the decision, the record of our decisions at least a year"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldungen 6 Monate nach der Entscheidung, unsere Entscheidungen mindestens ein Jahr"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptReportsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To stop abuse, and so you can object"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gegen Missbrauch, und damit du widersprechen kannst"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptSecurity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Security events"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sicherheitsereignisse"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptSecurityUntil": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90 days"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "90 Tage"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.keptSecurityWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So we can warn you about a new sign-in"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit wir dich vor neuen Anmeldungen warnen können"
+          }
+        }
+      },
+      "comment": "dynamic: a line of \"What we keep, and why\" (lib/privacy/kept.ts). Must stay true to the server's retention."
+    },
+    "account.leave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gehen"
+          }
+        }
+      }
+    },
+    "account.location": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standort"
+          }
+        }
+      }
+    },
+    "account.locationWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To show what’s near you"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt, was in deiner Nähe ist"
+          }
+        }
+      }
+    },
+    "account.microphone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon"
+          }
+        }
+      }
+    },
+    "account.microphoneWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For calls and voice messages"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für Anrufe und Aufnahmen"
+          }
+        }
+      }
+    },
+    "account.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your name"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Name"
+          }
+        }
+      }
+    },
+    "account.newEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New email"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue E-Mail"
+          }
+        }
+      }
+    },
+    "account.newUsername": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Benutzername"
+          }
+        }
+      }
+    },
+    "account.notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen"
+          }
+        }
+      }
+    },
+    "account.notificationsWhy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When someone writes or calls"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Nachrichten und Anrufen"
+          }
+        }
+      }
+    },
+    "account.onThisDevice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Gerät"
+          }
+        }
+      }
+    },
+    "account.openApple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Apple subscriptions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple-Abos öffnen"
+          }
+        }
+      }
+    },
+    "account.openNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Because it doesn’t work without it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weil es sonst nicht funktioniert"
+          }
+        }
+      }
+    },
+    "account.openTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We can see this"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das können wir sehen"
+          }
+        }
+      }
+    },
+    "account.otherEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use another address"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere Adresse nehmen"
+          }
+        }
+      }
+    },
+    "account.otherNetworks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other networks"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere Netzwerke"
+          }
+        }
+      }
+    },
+    "account.postTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posten auf %1$@"
+          }
+        }
+      }
+    },
+    "account.reaches": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your posts can go to %1$@, when you choose it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Posts können an %1$@ gehen, wenn du es auswählst."
+          }
+        }
+      }
+    },
+    "account.sealedNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypted on your device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf deinem Gerät verschlüsselt"
+          }
+        }
+      }
+    },
+    "account.sealedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We can’t read this"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das können wir nicht lesen"
+          }
+        }
+      }
+    },
+    "account.staysCopies": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our own safety copies, for a limited time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unsere Sicherheitskopien, für begrenzte Zeit"
+          }
+        }
+      }
+    },
+    "account.staysInvoices": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invoices at Stripe or Apple, because the law requires it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechnungen bei Stripe oder Apple, weil das Gesetz es verlangt"
+          }
+        }
+      }
+    },
+    "account.staysMessages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages that others already have"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten, die andere schon haben"
+          }
+        }
+      }
+    },
+    "account.staysNetworks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts you also sent to other networks, such as Mastodon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posts, die du auch an andere Netzwerke geschickt hast, zum Beispiel Mastodon"
+          }
+        }
+      }
+    },
+    "account.staysReports": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reports about you and our decisions, for a limited time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meldungen über dich und unsere Entscheidungen, für begrenzte Zeit"
+          }
+        }
+      }
+    },
+    "account.staysTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What can stay"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was bleiben kann"
+          }
+        }
+      }
+    },
+    "account.stopTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop posting to %1$@?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht mehr auf %1$@ posten?"
+          }
+        }
+      }
+    },
+    "account.subscriptionText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We stop the payments for you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wir beenden die Zahlungen für dich."
+          }
+        }
+      }
+    },
+    "account.subscriptionTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your subscription ends too"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Abo endet auch"
+          }
+        }
+      }
+    },
+    "account.taken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone has this name, or had it recently"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Namen hat jemand oder hatte ihn vor Kurzem"
+          }
+        }
+      }
+    },
+    "account.typeDelete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type DELETE, so it never happens by accident"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe DELETE, damit es nie aus Versehen passiert"
+          }
+        }
+      }
+    },
+    "account.useEmail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this address"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Adresse nehmen"
+          }
+        }
+      }
+    },
+    "account.username": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benutzername"
+          }
+        }
+      }
+    },
+    "account.usernameAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can change it again after 30 days."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach 30 Tagen kannst du ihn wieder ändern."
+          }
+        }
+      }
+    },
+    "account.usernameHeld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody else can take @%1$@ for 90 days, so nobody can pretend to be you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niemand sonst kann @%1$@ 90 Tage lang nehmen. So kann sich niemand für dich ausgeben."
+          }
+        }
+      }
+    },
+    "account.usernameLinks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your link and your codes keep working."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Link und deine Codes funktionieren weiter."
+          }
+        }
+      }
+    },
+    "account.usernamePeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your people stay. They just see the new name."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Leute bleiben. Sie sehen nur den neuen Namen."
+          }
+        }
+      }
+    },
+    "account.usernameSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You are now @%1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist jetzt @%1$@"
+          }
+        }
+      }
+    },
     "addContact.a11yAddManually": {
       "extractionState": "manual",
       "localizations": {
@@ -84570,13 +87290,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Everything our server held for your account is gone, and this device is cleared. We sent a confirmation to your email address."
+            "value": "Your account and your data are deleted from our server, and this device is cleared. We sent a confirmation to your email address."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alles, was unser Server für dein Konto gespeichert hatte, ist weg, und dieses Gerät ist geleert. Wir haben dir eine Bestätigung per E-Mail geschickt."
+            "value": "Dein Konto und deine Daten sind von unserem Server gelöscht, und dieses Gerät ist geleert. Wir haben dir eine Bestätigung per E-Mail geschickt."
           }
         }
       }
@@ -92580,13 +95300,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "· everyone can find you by it; it can’t be changed."
+            "value": "· everyone can find you by it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "· alle können dich darüber finden; er kann nicht geändert werden."
+            "value": "· alle können dich darüber finden."
           }
         }
       },
@@ -103229,23 +105949,6 @@
         }
       }
     },
-    "settings.psUsernameDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your username: public, can’t be changed"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dein Nutzername: öffentlich, fest"
-          }
-        }
-      }
-    },
     "settings.psWhereTheyArrive": {
       "extractionState": "manual",
       "localizations": {
@@ -103413,23 +106116,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Crossposting"
-          }
-        }
-      }
-    },
-    "settings.refinedData": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export and import"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Export und Import"
           }
         }
       }
@@ -105213,13 +107899,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Username <b>%1$@</b><small> · everyone can find you by it; it can’t be changed.</small>"
+            "value": "Username <b>%1$@</b><small> · everyone can find you by it.</small>"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nutzername <b>%1$@</b><small> · alle können dich darüber finden; er lässt sich nicht ändern.</small>"
+            "value": "Nutzername <b>%1$@</b><small> · alle können dich darüber finden.</small>"
           }
         }
       },

@@ -144,7 +144,7 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored var chatScrolls: [String: (top: CGFloat, atBottom: Bool, message: String?)] = [:]
     private(set) var returningToTab = false
     var overlay: ShellOverlay = .none {
-        didSet { if overlay != .menu { settingsGroup = nil; settingsModeration = false } }
+        didSet { if overlay != .menu { settingsGroup = nil; settingsModeration = false; settingsAccountPage = nil } }
     }
     /// The Settings page that is open (Shell/DemoMenu.swift). Kept here, not in the view, so the
     /// menu stays on its page when a language change rebuilds the views (LanguageRoot); closing
@@ -152,6 +152,12 @@ final class AppModel: DemoStateHolder {
     var settingsGroup: SettingsGroup?
     /// Settings → Account and profile → Moderation status is open.
     var settingsModeration = false
+    /// The open page inside Settings → Account (refined design); kept here like `settingsGroup`.
+    var settingsAccountPage: AccountPage?
+    /// A new email address that waits for its code (Features/Settings/AppModel+Account.swift).
+    var emailChange: EmailChange?
+    var demoEmail = "you@example.org" // i18n-ignore: sample address
+    var demoUsername: String?
     /// Map instead of list, per section (the map/list FAB).
     var mapMode: Set<AppSection> = []
     /// Where you are shown to people you've met, on this device (AppModel+Location.swift).

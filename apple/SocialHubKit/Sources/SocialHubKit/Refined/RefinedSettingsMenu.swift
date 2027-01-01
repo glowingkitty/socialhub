@@ -37,6 +37,11 @@ public enum RefinedSettingsMenu {
         SettingsGroup.allCases.filter { parent(of: $0) == group }
     }
 
+    /// The rows shown there. Account lists its pages itself (`AccountPage`), Delete account among them.
+    public static func rows(_ group: SettingsGroup) -> [SettingsGroup] {
+        group == .account ? [] : inside(group)
+    }
+
     /// The part of the menu that gives a page its colour.
     public static func section(of group: SettingsGroup) -> Section {
         let row = parent(of: group) ?? group
@@ -58,7 +63,7 @@ public enum RefinedSettingsMenu {
         case .reportProblem: .lifeBuoy
         case .legal: .scale
         case .delete: .trash2
-        case .data: .arrowUpDown
+        case .data: .contact
         case .removal: .flag
         case .about: .circleHelp
         }
@@ -75,5 +80,24 @@ public enum RefinedSettingsMenu {
         default: L10nFormat.date(date, template: "dMMM", timeZone: calendar.timeZone)
         }
         return text.prefix(1).uppercased() + text.dropFirst()
+    }
+}
+
+/// The pages one step inside Settings → Account (web `RefinedSettings.tsx`, `inside: "account"`).
+public enum AccountPage: String, CaseIterable, Sendable, Identifiable {
+    case username, email, download, keep, allowed, ask, delete
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .username: L10n.Account.username
+        case .email: L10n.Account.email
+        case .download: L10n.Account.download
+        case .keep: L10n.Account.keepTitle
+        case .allowed: L10n.Account.allowed
+        case .ask: L10n.Account.ask
+        case .delete: L10n.Settings.groupDelete
+        }
     }
 }

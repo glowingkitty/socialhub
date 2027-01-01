@@ -6,10 +6,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { readZip } from '../../src/lib/privacy/zip';
-import { MAILBOX, acceptProfileSheet, account, addContact, guestName, opened, signUp, openAccount } from './backend';
+import { MAILBOX, acceptProfileSheet, account, addContact, guestName, mailCode, opened, signUp, openAccount } from './backend';
 import { mockPlaces } from '../contact-helpers';
 import { API_URL } from '../../playwright.real.config';
-import { openDeleteAccount, openSettings } from '../settings';
+import { confirmDeletion, exportData, openSettings } from '../settings';
 
 async function openMenu(page: Page, group?: Parameters<typeof openSettings>[1]) {
   await openSettings(page, group);
@@ -48,13 +48,7 @@ test('an account exports its server data and deletes itself after re-authenticat
   await signUp(page, a);
   await addContact(page, { name: 'Robin Export', phone: '+49 151 7654321', notes: 'Met at the repair café.' });
   // Export: server data decrypted on the device.
-  await openMenu(page, 'Data: export and import');
-  await page.getByRole('button', { name: 'Export my data' }).click();
-  const exporting = page.getByRole('dialog', { name: 'Export my data' });
-  await expect(exporting.getByText(/everything our server holds for your account/)).toBeVisible();
-  const download = page.waitForEvent('download');
-  await exporting.getByRole('button', { name: 'Export', exact: true }).click();
-  const file = await download;
+  const file = await exportData(page);
   const zip = await readZip(new Blob([readFileSync((await file.path())!)]));
   const doc = JSON.parse(new TextDecoder().decode(zip.get('export.json')!));
   expect(doc).toMatchObject({ schema: 'socialhub.export', version: 1, kind: 'account' });
@@ -65,14 +59,10 @@ test('an account exports its server data and deletes itself after re-authenticat
   const accountId: string = doc.server.server.identity.id;
   expect(JSON.stringify(doc.server.decrypted.contacts)).toContain('Robin Export');
   expect(JSON.stringify(doc.server.decrypted.contacts)).toContain('Met at the repair café.');
-  await exporting.getByRole('button', { name: 'Done' }).click();
 
   // Delete: explanation, confirmation, then re-authentication.
-  await openDeleteAccount(page);
+  await confirmDeletion(page, 'account');
   const dialog = page.getByRole('dialog', { name: 'Delete account' });
-  await expect(dialog.getByText('Your account, email address, username, passkeys and sign-ins are deleted from our server.')).toBeVisible();
-  await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
-  await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(dialog.getByText('Confirm it’s you.')).toBeVisible();
   await dialog.getByRole('radio', { name: 'Code by email' }).check();
   const sent = Date.now();
@@ -112,24 +102,76 @@ test('an online guest exports and deletes the identity on the server', async ({ 
   await expect(page.getByRole('img', { name: 'Your SocialHub connection QR code' })).toBeVisible({ timeout: 30_000 });
   await expect.poll(online, { timeout: 30_000 }).toBeGreaterThan(before);
   await page.getByRole('button', { name: 'Close share profile' }).click();
-  await openMenu(page, 'Data: export and import');
-  await page.getByRole('button', { name: 'Export my data' }).click();
-  const exporting = page.getByRole('dialog', { name: 'Export my data' });
-  const download = page.waitForEvent('download');
-  await exporting.getByRole('button', { name: 'Export', exact: true }).click();
-  const zip = await readZip(new Blob([readFileSync((await (await download).path())!)]));
+  const file = await exportData(page);
+  const zip = await readZip(new Blob([readFileSync((await file.path())!)]));
   const doc = JSON.parse(new TextDecoder().decode(zip.get('export.json')!));
   expect(doc).toMatchObject({ schema: 'socialhub.export', version: 1, kind: 'guest' });
   expect(doc.server.server.left_out.length).toBeGreaterThan(0);
   const guestId: string = doc.server.server.identity.id;
   expect(tablesWith(guestId)).toContain('accounts');
-  await exporting.getByRole('button', { name: 'Done' }).click();
-  await openDeleteAccount(page);
-  const dialog = page.getByRole('dialog', { name: 'Delete account' });
-  await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
-  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await confirmDeletion(page, 'guest');
   await expect(page.getByRole('dialog', { name: 'Account deleted' }).getByRole('heading', { name: 'Your data was deleted' })).toBeVisible({ timeout: 20_000 });
   expect(tablesWith(guestId).filter((t) => !KEPT.includes(t))).toEqual([]);
+});
+
+test('username, email and a question: changed in Settings, Account', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('socialhub-design', 'refined'));
+  await mockPlaces(page);
+  const a = account('change');
+  await signUp(page, a);
+  const id = sql(`SELECT id FROM accounts WHERE email='${a.email}'`);
+  const now = (column: 'username' | 'email') => sql(`SELECT ${column} FROM accounts WHERE id='${id}'`);
+  const open = async (row: string) => (await openSettings(page, 'Account and profile')).getByTestId(row).click();
+
+  const username = `n${a.username}`.slice(0, 24);
+  await open('account-username');
+  const names = page.locator('[data-component="UsernamePage"]');
+  await names.getByLabel('New username').fill(username);
+  await expect(names.getByRole('status')).toHaveText('Free', { timeout: 15_000 });
+  await names.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => now('username'), { timeout: 15_000 }).toBe(username);
+  await expect(page.getByTestId('account-username')).toContainText(`@${username}`);
+
+  // The sign-up's own login check is over: the address asks for a new one.
+  sql(`UPDATE account_devices SET reauth_until=NULL WHERE account_id='${id}'`);
+  sql(`UPDATE login_sessions SET reauth_until=NULL WHERE account_id='${id}'`);
+  const email = `new-${a.email}`;
+  const start = Date.now();
+  const seen = () => new Set(readdirSync(MAILBOX));
+  await page.getByTestId('account-email').click();
+  const form = page.locator('[data-component="EmailPage"]');
+  await expect(form.getByText(`Now: ${a.email}`)).toBeVisible();
+  await form.getByLabel('New email').fill(email);
+  await form.getByRole('button', { name: 'Go on' }).click();
+  const check = page.locator('[data-component="ReauthDialog"]');
+  const byEmail = check.getByRole('radio', { name: 'Code by email' });
+  await expect(check.getByRole('button', { name: 'Confirm', exact: true })).toBeVisible();
+  if (await byEmail.count()) await byEmail.check();
+  const before = seen();
+  await check.getByRole('button', { name: /Send a code to/ }).click();
+  await check.getByLabel('Code from the email').fill(await mailCode(a.email, start, before));
+  await check.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(form).toHaveAttribute('data-step', 'code', { timeout: 15_000 });
+  expect(now('email')).toBe(a.email);
+  await form.getByLabel('Code from the email').fill(await mailCode(email, start));
+  await form.getByRole('button', { name: 'Use this address' }).click();
+  await expect.poll(() => now('email'), { timeout: 15_000 }).toBe(email);
+  await expect(page.getByTestId('account-email')).toContainText(email);
+
+  await page.getByTestId('account-ask').click();
+  const ask = page.locator('[data-component="AskPage"]');
+  await ask.getByRole('radio', { name: 'Pause the use of my data' }).check();
+  await ask.getByLabel('What should we do?').fill('Please pause suggestions.');
+  await ask.getByRole('button', { name: 'Send' }).click();
+  await expect(ask.getByText('We got it')).toBeVisible({ timeout: 15_000 });
+  expect(sql(`SELECT kind||':'||status FROM data_requests WHERE account_id='${id}'`)).toBe('pause:open');
+
+  // The device still opens its data after both changes.
+  await page.reload();
+  await opened(page);
+  await openSettings(page, 'Account and profile');
+  await expect(page.getByTestId('account-username')).toContainText(`@${username}`);
+  await expect(page.getByTestId('account-email')).toContainText(email);
 });
 
 test('signing out clears this browser completely', async ({ page }) => {

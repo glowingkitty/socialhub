@@ -41,12 +41,11 @@ function friendly(error: unknown): string {
   return t("privacy.errorDeleteFailed");
 }
 
-/** The export with a progress bar; `auto` starts it at once (the "export first" path). */
-export function ExportDialog({ backend, onClose, auto = false }: PrivacyDialogProps & { auto?: boolean }) {
+/** Builds the export on this device and saves it; for the dialog and Settings → Account. */
+export function useExport(backend?: PrivacyBackend) {
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ name: string; size: number } | null>(null);
-  const online = !!backend?.hasServerIdentity();
   async function run() {
     setError("");
     setDone(null);
@@ -61,11 +60,17 @@ export function ExportDialog({ backend, onClose, auto = false }: PrivacyDialogPr
       setProgress(null);
     }
   }
+  return { run, progress, error, done, busy: !!progress && !done && !error };
+}
+
+/** The export with a progress bar; `auto` starts it at once (the "export first" path). */
+export function ExportDialog({ backend, onClose, auto = false }: PrivacyDialogProps & { auto?: boolean }) {
+  const { run, progress, error, done, busy } = useExport(backend);
+  const online = !!backend?.hasServerIdentity();
   useEffect(() => {
     if (auto) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const busy = !!progress && !done && !error;
   return (
     <Modal className="privacy-dialog" aria-label={t("privacy.exportTitle")} onClose={busy ? undefined : onClose} data-component="ExportDialog">
       <h2>{t("privacy.exportTitle")}</h2>
@@ -86,12 +91,13 @@ export function ExportDialog({ backend, onClose, auto = false }: PrivacyDialogPr
   );
 }
 
-type Step = "explain" | "verify" | "working" | "done";
+type Step = "explain" | "verify" | "working" | "failed" | "done";
 
-export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: PrivacyDialogProps & { onExport: () => void; onDeleted?: () => void }) {
+/** `confirmed`: DELETE was typed on the page before (Settings → Account → Delete account). */
+export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted, confirmed = false }: PrivacyDialogProps & { onExport: () => void; onDeleted?: () => void; confirmed?: boolean }) {
   const online = !!backend?.hasServerIdentity();
   const [options, setOptions] = useState<DeleteOptions | null>(online ? null : { kind: "guest", methods: ["confirm"] });
-  const [step, setStep] = useState<Step>("explain");
+  const [step, setStep] = useState<Step>(confirmed ? "working" : "explain");
   const [method, setMethod] = useState<"passkey" | "authenticator" | "email">("passkey");
   const [code, setCode] = useState("");
   const [verification, setVerification] = useState("");
@@ -107,6 +113,12 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const account = options?.kind === "account";
+  useEffect(() => {
+    if (!confirmed || !options || step !== "working") return;
+    if (account) setStep("verify");
+    else void finish(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options]);
   async function finish(reauth: Parameters<PrivacyBackend["deleteAccount"]>[0]) {
     setError("");
     setStep("working");
@@ -120,7 +132,7 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
     } catch (failure) {
       if (!backend) setDemoPersistenceEnabled(true);
       setError(friendly(failure));
-      setStep(account ? "verify" : "explain");
+      setStep(account ? "verify" : confirmed ? "failed" : "explain");
     }
   }
   function confirm(event: FormEvent) {
@@ -156,9 +168,15 @@ export function DeleteAccountDialog({ backend, onClose, onExport, onDeleted }: P
     );
   }
   return (
-    <Modal className="privacy-dialog danger" aria-label={t("privacy.deleteAccount")} onClose={step === "working" ? undefined : onClose} data-component="DeleteAccountDialog">
+    <Modal className="privacy-dialog danger" aria-label={t("privacy.deleteAccount")} onClose={step === "working" && !error ? undefined : onClose} data-component="DeleteAccountDialog">
       <h2>{account ? t("privacy.deleteAccountTitle") : t("privacy.deleteDataTitle")}</h2>
-      {step === "explain" ? (
+      {confirmed && !account ? <>
+        {error ? <p className="privacy-error" role="alert">{error}</p> : <p role="status">{t(options ? "privacy.deleting" : "common.loading")}</p>}
+        {error ? <div className="privacy-actions">
+          <button type="button" className="button outline" onClick={onClose}>{t("common.cancel")}</button>
+          {options ? <button type="button" className="button danger" onClick={() => void finish(null)}>{t("common.retry")}</button> : null}
+        </div> : null}
+      </> : step === "explain" ? (
         <form onSubmit={confirm} noValidate>
           <ul className="privacy-list">
             {account ? <>

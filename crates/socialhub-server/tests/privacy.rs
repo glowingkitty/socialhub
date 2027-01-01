@@ -39,6 +39,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("events", "owner_id"),
     ("follow_edges", "peer_id"),
     ("login_sessions", "account_id"),
+    ("data_requests", "account_id"),
     ("passkeys", "account_id"),
     ("attachments", "owner_id"),
     ("connections", "owner_id"),
@@ -202,6 +203,7 @@ const KEPT_COLUMNS: &[(&str, &str, &str)] = &[
         "erase deletes it by address; else gone after 10 minutes",
     ),
     ("accounts", "email", "goes with the row"),
+    ("data_requests", "email", "goes with the row"),
     (
         "former_emails",
         "email_key",
@@ -267,6 +269,7 @@ const EXPORTED: &[(&str, &str)] = &[
     ("conversation_members", "conversations"),
     ("conversations", "conversations"),
     ("crossposts", "crossposts"),
+    ("data_requests", "data_requests"),
     ("device_packages", "devices"),
     ("email_settings", "email_settings"),
     ("encrypted_records", "encrypted_records"),
@@ -1280,4 +1283,82 @@ fn approved_retention_limits_and_inactive_guests() {
         )),
         1
     );
+}
+
+/// Settings → Account → "Object, pause or ask" (docs/specs/data-requests-in-app.md): a person
+/// answers by email; the question is in the export and goes with the account.
+#[test]
+fn a_question_about_the_data_reaches_a_person_and_goes_with_the_account() {
+    let s = System::new();
+    let mut alice = s.user("alice_asks", true);
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("cli").unwrap();
+    let ask = |client: &mut Sdk, body: Value| {
+        client.call(
+            "POST",
+            "/me/data-requests",
+            Some(body),
+            std::collections::BTreeMap::new(),
+        )
+    };
+    let pause = json!({"kind":"pause","message":"Please pause suggestions."});
+    fail(
+        ask(&mut alice, json!({"kind":"shout","message":"Hello"})),
+        "invalid_data_request",
+    );
+    fail(
+        ask(&mut alice, json!({"kind":"pause","message":"  "})),
+        "invalid_data_request",
+    );
+    // A guest has no address with us, so the answer needs one.
+    fail(ask(&mut guest, pause.clone()), "invalid_email");
+    let request = id(&ask(&mut alice, pause.clone()).unwrap());
+    let reply_to = email(&s, "guest_reply");
+    ask(
+        &mut guest,
+        json!({"kind":"question","message":"What is stored?","email":reply_to}),
+    )
+    .unwrap();
+
+    let queue = s
+        .runtime
+        .block_on(socialhub_server::reports::queue(&s.state))
+        .unwrap();
+    let open: Vec<&Value> = queue
+        .iter()
+        .filter(|q| q["kind"] == "data_request")
+        .collect();
+    assert_eq!(open.len(), 2, "{queue:?}");
+    assert_eq!(open[0]["id"], request.as_str());
+    assert!(!open[0]["due_at"].is_null());
+    let decide = |id: &str, note: &str| {
+        s.runtime.block_on(socialhub_server::reports::decide(
+            &s.state, id, "allow", note,
+        ))
+    };
+    assert!(decide(&request, "").is_err(), "an answer needs words");
+    let note = format!("We paused suggestions for you ({request}).");
+    decide(&request, &note).unwrap();
+    let address = email(&s, "alice_asks");
+    let mails: Vec<Value> = std::fs::read_dir(mailbox_dir())
+        .unwrap()
+        .flatten()
+        .filter_map(|f| serde_json::from_slice(&std::fs::read(f.path()).ok()?).ok())
+        .filter(|m: &Value| m["body"].as_str().is_some_and(|b| b.contains(&note)))
+        .collect();
+    assert_eq!(mails.len(), 1);
+    assert_eq!(mails[0]["email"], address);
+
+    // Six months after the answer it is gone; an open one stays.
+    s.sql("UPDATE data_requests SET answered_at=now()-interval '184 days' WHERE status='answered'");
+    s.maintain();
+    assert_eq!(s.count("SELECT count(*) FROM data_requests"), 1);
+    s.runtime
+        .block_on(socialhub_server::privacy::erase(
+            &s.state,
+            &id(&guest.account),
+        ))
+        .unwrap();
+    assert_eq!(s.count("SELECT count(*) FROM data_requests"), 0);
 }

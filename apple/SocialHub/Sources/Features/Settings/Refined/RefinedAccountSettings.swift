@@ -5,59 +5,12 @@
 import SwiftUI
 import SocialHubKit
 
-struct RefinedAccountPage: View {
-    @Environment(AppModel.self) private var model
-    let close: () -> Void
-    let openProfile: () -> Void
-    let openModeration: () -> Void
-
-    var body: some View {
-        let signedIn = model.guest.live?.isSignedIn == true
-        RefinedSettingsBlock(title: L10n.Settings.psProfile, identifier: "account-profile") {
-            if model.guest.isLive && !signedIn {
-                RefinedSettingsRow(.signOut, L10n.Settings.logIn, arrow: false, identifier: "menu-log-in") {
-                    close()
-                    model.guest.signupTab = "Log in" // i18n-ignore: tab id
-                    model.guest.signupOpen = true
-                }
-            }
-            RefinedSettingsRow(.edit, L10n.Settings.editProfile, identifier: "menu-edit-profile", action: openProfile)
-            if signedIn, !model.guest.username.isEmpty {
-                RefinedValueRow(tile: .glyph(.person), title: OwnAbout.settingsUsername(model.guest.username),
-                                detail: L10n.Settings.psUsernameDetail, value: "", identifier: "settings-username")
-            }
-        }
-        if signedIn || !model.guest.isLive {
-            RefinedSettingsBlock(title: L10n.Settings.psAccountSection, identifier: "account-account") {
-                if signedIn {
-                    RefinedSettingsRow(.device, L10n.Settings.linkDevice, identifier: "menu-link-device") {
-                        close()
-                        model.deviceApprovalCode = ""
-                    }
-                    RefinedSettingsRow(.signOut, L10n.Settings.logOut, arrow: false, identifier: "menu-sign-out") {
-                        close()
-                        model.requestSignOut()
-                    }
-                }
-                // Only here, never on posts or the profile.
-                RefinedSettingsRow(.flag, L10n.Settings.moderationStatus, identifier: "menu-moderation-status", action: openModeration)
-            }
-        }
-    }
-}
-
 struct RefinedDataPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     let close: () -> Void
 
     var body: some View {
-        RefinedSettingsBlock(title: L10n.Settings.psYourData, identifier: "data-export") {
-            RefinedSettingsRow(.export, L10n.Settings.exportMyData, detail: L10n.Settings.psExportDetail, identifier: "menu-export-data") {
-                close()
-                model.guest.privacySheet = .export(auto: false)
-            }
-        }
         RefinedSettingsBlock(title: L10n.Settings.psContacts, identifier: "data-contacts") {
             RefinedSettingsRow(.plus, L10n.Settings.addContact, identifier: "menu-add-contact") { goToAddContact() }
             if !model.guest.isLive {

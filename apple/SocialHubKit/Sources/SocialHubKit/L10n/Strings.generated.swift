@@ -71,6 +71,323 @@ extension L10n {
         public static var switchSection: String { L10n.string("a11y.switchSection", "Switch section") }
     }
 
+    public enum Account {
+        /// What you’ve allowed
+        public static var allowed: String { L10n.string("account.allowed", "What you’ve allowed") }
+        /// Location, camera, notifications
+        public static var allowedDetail: String { L10n.string("account.allowedDetail", "Location, camera, notifications") }
+        /// Location, contacts, notifications
+        public static var allowedDetailApple: String { L10n.string("account.allowedDetailApple", "Location, contacts, notifications") }
+        /// You can take anything back. The rest keeps working.
+        public static var allowedIntro: String { L10n.string("account.allowedIntro", "You can take anything back. The rest keeps working.") }
+        /// You bought it through Apple, so only you can stop it there.
+        public static var appleText: String { L10n.string("account.appleText", "You bought it through Apple, so only you can stop it there.") }
+        /// Stop your Apple subscription
+        public static var appleTitle: String { L10n.string("account.appleTitle", "Stop your Apple subscription") }
+        /// Object, pause or ask
+        public static var ask: String { L10n.string("account.ask", "Object, pause or ask") }
+        /// A person reads it and answers by email, within a month at most.
+        public static var askAnswer: String { L10n.string("account.askAnswer", "A person reads it and answers by email, within a month at most.") }
+        /// A person answers
+        public static var askDetail: String { L10n.string("account.askDetail", "A person answers") }
+        /// Your email, for the answer
+        public static var askEmail: String { L10n.string("account.askEmail", "Your email, for the answer") }
+        /// You haven’t been online as a guest, so your data is only on this device. Questions? Write to us.
+        public static var askGuest: String { L10n.string("account.askGuest", "You haven’t been online as a guest, so your data is only on this device. Questions? Write to us.") }
+        /// Stop using some of my data
+        public static var askObject: String { L10n.string("account.askObject", "Stop using some of my data") }
+        /// For example for suggestions
+        public static var askObjectDetail: String { L10n.string("account.askObjectDetail", "For example for suggestions") }
+        /// Another question
+        public static var askOther: String { L10n.string("account.askOther", "Another question") }
+        /// About your data
+        public static var askOtherDetail: String { L10n.string("account.askOtherDetail", "About your data") }
+        /// Pause the use of my data
+        public static var askPause: String { L10n.string("account.askPause", "Pause the use of my data") }
+        /// Nothing is deleted, nothing is used
+        public static var askPauseDetail: String { L10n.string("account.askPauseDetail", "Nothing is deleted, nothing is used") }
+        /// We got it
+        public static var askSent: String { L10n.string("account.askSent", "We got it") }
+        /// What should we do?
+        public static var askWhat: String { L10n.string("account.askWhat", "What should we do?") }
+        /// Something about me is wrong
+        public static var askWrong: String { L10n.string("account.askWrong", "Something about me is wrong") }
+        /// And I can’t change it myself
+        public static var askWrongDetail: String { L10n.string("account.askWrongDetail", "And I can’t change it myself") }
+        /// Your browser asks each time
+        public static var browserAsks: String { L10n.string("account.browserAsks", "Your browser asks each time") }
+        /// Your browser blocks this. Allow it in the browser’s settings for this site.
+        public static var browserBlocked: String { L10n.string("account.browserBlocked", "Your browser blocks this. Allow it in the browser’s settings for this site.") }
+        /// Only your browser can take this back: open its settings for this site and switch it off there.
+        public static var browserOff: String { L10n.string("account.browserOff", "Only your browser can take this back: open its settings for this site and switch it off there.") }
+        /// Camera
+        public static var camera: String { L10n.string("account.camera", "Camera") }
+        /// To scan codes and take photos
+        public static var cameraWhy: String { L10n.string("account.cameraWhy", "To scan codes and take photos") }
+        /// We sent a code to {email}.
+        public static func codeSent(email: String) -> String { L10n.format("account.codeSent", "We sent a code to %1$@.", [L10n.Arg.string(email)]) }
+        /// Connected
+        public static var connected: String { L10n.string("account.connected", "Connected") }
+        /// Connected on {date}
+        public static func connectedOn(date: String) -> String { L10n.format("account.connectedOn", "Connected on %1$@", [L10n.Arg.string(date)]) }
+        /// Contacts
+        public static var contacts: String { L10n.string("account.contacts", "Contacts") }
+        /// To bring your people along
+        public static var contactsWhy: String { L10n.string("account.contactsWhy", "To bring your people along") }
+        /// And your data
+        public static var deleteDetail: String { L10n.string("account.deleteDetail", "And your data") }
+        /// Delete my account
+        public static var deleteNow: String { L10n.string("account.deleteNow", "Delete my account") }
+        /// Delete my data
+        public static var deleteNowGuest: String { L10n.string("account.deleteNowGuest", "Delete my data") }
+        /// Download my data
+        public static var download: String { L10n.string("account.download", "Download my data") }
+        /// It opens in any browser, without SocialHub.
+        public static var downloadBrowser: String { L10n.string("account.downloadBrowser", "It opens in any browser, without SocialHub.") }
+        /// Your data, in one file
+        public static var downloadDetail: String { L10n.string("account.downloadDetail", "Your data, in one file") }
+        /// Your device puts it together, because we can’t read your chats. Keep the file in a safe place.
+        public static var downloadDevice: String { L10n.string("account.downloadDevice", "Your device puts it together, because we can’t read your chats. Keep the file in a safe place.") }
+        /// Download my data first
+        public static var downloadFirst: String { L10n.string("account.downloadFirst", "Download my data first") }
+        /// The file says what it leaves out, and why.
+        public static var downloadLeftOut: String { L10n.string("account.downloadLeftOut", "The file says what it leaves out, and why.") }
+        /// Download
+        public static var downloadNow: String { L10n.string("account.downloadNow", "Download") }
+        /// Putting it together…
+        public static var downloading: String { L10n.string("account.downloading", "Putting it together…") }
+        /// Email
+        public static var email: String { L10n.string("account.email", "Email") }
+        /// First we check it’s you, for example with your passkey or a code to your old address.
+        public static var emailCheck: String { L10n.string("account.emailCheck", "First we check it’s you, for example with your passkey or a code to your old address.") }
+        /// Then you get a code at the new address.
+        public static var emailCode: String { L10n.string("account.emailCode", "Then you get a code at the new address.") }
+        /// Your old address gets a note too, so nobody can do this in secret.
+        public static var emailNote: String { L10n.string("account.emailNote", "Your old address gets a note too, so nobody can do this in secret.") }
+        /// Now: {email}
+        public static func emailNow(email: String) -> String { L10n.format("account.emailNow", "Now: %1$@", [L10n.Arg.string(email)]) }
+        /// Your email is now {email}
+        public static func emailSaved(email: String) -> String { L10n.format("account.emailSaved", "Your email is now %1$@", [L10n.Arg.string(email)]) }
+        /// Please check the email address.
+        public static var errorEmail: String { L10n.string("account.errorEmail", "Please check the email address.") }
+        /// This address can’t be used. Try another one.
+        public static var errorEmailUsed: String { L10n.string("account.errorEmailUsed", "This address can’t be used. Try another one.") }
+        /// This is already your email.
+        public static var errorSameEmail: String { L10n.string("account.errorSameEmail", "This is already your email.") }
+        /// You can’t change this while your account is suspended.
+        public static var errorSuspended: String { L10n.string("account.errorSuspended", "You can’t change this while your account is suspended.") }
+        /// This name is taken. Try another one.
+        public static var errorUsernameTaken: String { L10n.string("account.errorUsernameTaken", "This name is taken. Try another one.") }
+        /// You can change your username again on {date}.
+        public static func errorUsernameWait(date: String) -> String { L10n.format("account.errorUsernameWait", "You can change your username again on %1$@.", [L10n.Arg.string(date)]) }
+        /// Free
+        public static var free: String { L10n.string("account.free", "Free") }
+        /// Go on
+        public static var goOn: String { L10n.string("account.goOn", "Go on") }
+        /// Your cloud backup, on all your devices
+        public static var goneBackup: String { L10n.string("account.goneBackup", "Your cloud backup, on all your devices") }
+        /// Your chats, posts, photos and files with us
+        public static var goneContent: String { L10n.string("account.goneContent", "Your chats, posts, photos and files with us") }
+        /// Your profile, people and notes
+        public static var gonePeople: String { L10n.string("account.gonePeople", "Your profile, people and notes") }
+        /// Gone right away
+        public static var goneTitle: String { L10n.string("account.goneTitle", "Gone right away") }
+        /// Your chats, readable
+        public static var inChats: String { L10n.string("account.inChats", "Your chats, readable") }
+        /// Your people and your notes
+        public static var inPeople: String { L10n.string("account.inPeople", "Your people and your notes") }
+        /// Your posts, photos and events
+        public static var inPosts: String { L10n.string("account.inPosts", "Your posts, photos and events") }
+        /// Your plan, settings and more
+        public static var inRest: String { L10n.string("account.inRest", "Your plan, settings and more") }
+        /// What we keep, and why
+        public static var keep: String { L10n.string("account.keep", "What we keep, and why") }
+        /// And for how long
+        public static var keepDetail: String { L10n.string("account.keepDetail", "And for how long") }
+        /// All the details: Privacy Policy
+        public static var keepPolicy: String { L10n.string("account.keepPolicy", "All the details: Privacy Policy") }
+        /// What we keep
+        public static var keepTitle: String { L10n.string("account.keepTitle", "What we keep") }
+        /// Your chat backup, if you turned it on
+        public static var keptBackup: String { L10n.string("account.keptBackup", "Your chat backup, if you turned it on") }
+        /// Until you turn it off
+        public static var keptBackupUntil: String { L10n.string("account.keptBackupUntil", "Until you turn it off") }
+        /// So you can get your chats back
+        public static var keptBackupWhy: String { L10n.string("account.keptBackupWhy", "So you can get your chats back") }
+        /// Who called whom, and when
+        public static var keptCalls: String { L10n.string("account.keptCalls", "Who called whom, and when") }
+        /// 30 days
+        public static var keptCallsUntil: String { L10n.string("account.keptCallsUntil", "30 days") }
+        /// For ringing and missed calls. Never what you said
+        public static var keptCallsWhy: String { L10n.string("account.keptCallsWhy", "For ringing and missed calls. Never what you said") }
+        /// Chats and voice messages
+        public static var keptChats: String { L10n.string("account.keptChats", "Chats and voice messages") }
+        /// Up to 30 days, then only on your devices
+        public static var keptChatsUntil: String { L10n.string("account.keptChatsUntil", "Up to 30 days, then only on your devices") }
+        /// So they arrive when you’re offline
+        public static var keptChatsWhy: String { L10n.string("account.keptChatsWhy", "So they arrive when you’re offline") }
+        /// Who you’re connected with
+        public static var keptConnections: String { L10n.string("account.keptConnections", "Who you’re connected with") }
+        /// Until you or they delete the account. If you remove someone, we only mark it as ended
+        public static var keptConnectionsUntil: String { L10n.string("account.keptConnectionsUntil", "Until you or they delete the account. If you remove someone, we only mark it as ended") }
+        /// So messages reach the right person
+        public static var keptConnectionsWhy: String { L10n.string("account.keptConnectionsWhy", "So messages reach the right person") }
+        /// Your contacts, notes and settings
+        public static var keptContacts: String { L10n.string("account.keptContacts", "Your contacts, notes and settings") }
+        /// Until you delete them or your account
+        public static var keptContactsUntil: String { L10n.string("account.keptContactsUntil", "Until you delete them or your account") }
+        /// So all your devices have them
+        public static var keptContactsWhy: String { L10n.string("account.keptContactsWhy", "So all your devices have them") }
+        /// Our own safety copies
+        public static var keptCopies: String { L10n.string("account.keptCopies", "Our own safety copies") }
+        /// For a limited time, then they are deleted
+        public static var keptCopiesUntil: String { L10n.string("account.keptCopiesUntil", "For a limited time, then they are deleted") }
+        /// So nothing is lost if something breaks
+        public static var keptCopiesWhy: String { L10n.string("account.keptCopiesWhy", "So nothing is lost if something breaks") }
+        /// A random number for this device
+        public static var keptDevice: String { L10n.string("account.keptDevice", "A random number for this device") }
+        /// Until you delete your data, or after 90 days unused
+        public static var keptDeviceUntil: String { L10n.string("account.keptDeviceUntil", "Until you delete your data, or after 90 days unused") }
+        /// So others can reach you
+        public static var keptDeviceWhy: String { L10n.string("account.keptDeviceWhy", "So others can reach you") }
+        /// Your signed-in devices
+        public static var keptDevices: String { L10n.string("account.keptDevices", "Your signed-in devices") }
+        /// 30 days after signing out, or 90 days unused
+        public static var keptDevicesUntil: String { L10n.string("account.keptDevicesUntil", "30 days after signing out, or 90 days unused") }
+        /// So you can see them and sign them out
+        public static var keptDevicesWhy: String { L10n.string("account.keptDevicesWhy", "So you can see them and sign them out") }
+        /// Email and username
+        public static var keptEmail: String { L10n.string("account.keptEmail", "Email and username") }
+        /// Until you change them. Your old username stays yours for 90 days, a scrambled old email while your devices still use it
+        public static var keptEmailUntil: String { L10n.string("account.keptEmailUntil", "Until you change them. Your old username stays yours for 90 days, a scrambled old email while your devices still use it") }
+        /// So you can log in and be found
+        public static var keptEmailWhy: String { L10n.string("account.keptEmailWhy", "So you can log in and be found") }
+        /// Your event sign-ups and likes
+        public static var keptEvents: String { L10n.string("account.keptEvents", "Your event sign-ups and likes") }
+        /// Until you take them back, or they end with the event or post
+        public static var keptEventsUntil: String { L10n.string("account.keptEventsUntil", "Until you take them back, or they end with the event or post") }
+        /// So hosts can plan and people see them
+        public static var keptEventsWhy: String { L10n.string("account.keptEventsWhy", "So hosts can plan and people see them") }
+        /// Photos and files in chats
+        public static var keptFiles: String { L10n.string("account.keptFiles", "Photos and files in chats") }
+        /// Until every device has them, at most 30 days
+        public static var keptFilesUntil: String { L10n.string("account.keptFilesUntil", "Until every device has them, at most 30 days") }
+        /// So everyone in the chat can load them
+        public static var keptFilesWhy: String { L10n.string("account.keptFilesWhy", "So everyone in the chat can load them") }
+        /// Your plan
+        public static var keptPlan: String { L10n.string("account.keptPlan", "Your plan") }
+        /// Until you delete your account
+        public static var keptPlanUntil: String { L10n.string("account.keptPlanUntil", "Until you delete your account") }
+        /// So you get what you paid for. Stripe or Apple keep the invoices
+        public static var keptPlanWhy: String { L10n.string("account.keptPlanWhy", "So you get what you paid for. Stripe or Apple keep the invoices") }
+        /// Posts for people you’ve met
+        public static var keptPosts: String { L10n.string("account.keptPosts", "Posts for people you’ve met") }
+        /// Until you delete them
+        public static var keptPostsUntil: String { L10n.string("account.keptPostsUntil", "Until you delete them") }
+        /// So they can see them
+        public static var keptPostsWhy: String { L10n.string("account.keptPostsWhy", "So they can see them") }
+        /// Public posts and your public profile
+        public static var keptPublic: String { L10n.string("account.keptPublic", "Public posts and your public profile") }
+        /// Until you delete them. A reported post stays hidden until we’ve decided
+        public static var keptPublicUntil: String { L10n.string("account.keptPublicUntil", "Until you delete them. A reported post stays hidden until we’ve decided") }
+        /// Everyone can see them
+        public static var keptPublicWhy: String { L10n.string("account.keptPublicWhy", "Everyone can see them") }
+        /// Questions you send us about your data
+        public static var keptQuestions: String { L10n.string("account.keptQuestions", "Questions you send us about your data") }
+        /// 6 months after our answer
+        public static var keptQuestionsUntil: String { L10n.string("account.keptQuestionsUntil", "6 months after our answer") }
+        /// So a person can answer
+        public static var keptQuestionsWhy: String { L10n.string("account.keptQuestionsWhy", "So a person can answer") }
+        /// Reports and our decisions
+        public static var keptReports: String { L10n.string("account.keptReports", "Reports and our decisions") }
+        /// Reports 6 months after the decision, the record of our decisions at least a year
+        public static var keptReportsUntil: String { L10n.string("account.keptReportsUntil", "Reports 6 months after the decision, the record of our decisions at least a year") }
+        /// To stop abuse, and so you can object
+        public static var keptReportsWhy: String { L10n.string("account.keptReportsWhy", "To stop abuse, and so you can object") }
+        /// Security events
+        public static var keptSecurity: String { L10n.string("account.keptSecurity", "Security events") }
+        /// 90 days
+        public static var keptSecurityUntil: String { L10n.string("account.keptSecurityUntil", "90 days") }
+        /// So we can warn you about a new sign-in
+        public static var keptSecurityWhy: String { L10n.string("account.keptSecurityWhy", "So we can warn you about a new sign-in") }
+        /// Leave
+        public static var leave: String { L10n.string("account.leave", "Leave") }
+        /// Location
+        public static var location: String { L10n.string("account.location", "Location") }
+        /// To show what’s near you
+        public static var locationWhy: String { L10n.string("account.locationWhy", "To show what’s near you") }
+        /// Microphone
+        public static var microphone: String { L10n.string("account.microphone", "Microphone") }
+        /// For calls and voice messages
+        public static var microphoneWhy: String { L10n.string("account.microphoneWhy", "For calls and voice messages") }
+        /// Your name
+        public static var name: String { L10n.string("account.name", "Your name") }
+        /// New email
+        public static var newEmail: String { L10n.string("account.newEmail", "New email") }
+        /// New username
+        public static var newUsername: String { L10n.string("account.newUsername", "New username") }
+        /// Notifications
+        public static var notifications: String { L10n.string("account.notifications", "Notifications") }
+        /// When someone writes or calls
+        public static var notificationsWhy: String { L10n.string("account.notificationsWhy", "When someone writes or calls") }
+        /// On this device
+        public static var onThisDevice: String { L10n.string("account.onThisDevice", "On this device") }
+        /// Open Apple subscriptions
+        public static var openApple: String { L10n.string("account.openApple", "Open Apple subscriptions") }
+        /// Because it doesn’t work without it
+        public static var openNote: String { L10n.string("account.openNote", "Because it doesn’t work without it") }
+        /// We can see this
+        public static var openTitle: String { L10n.string("account.openTitle", "We can see this") }
+        /// Use another address
+        public static var otherEmail: String { L10n.string("account.otherEmail", "Use another address") }
+        /// Other networks
+        public static var otherNetworks: String { L10n.string("account.otherNetworks", "Other networks") }
+        /// Post to {network}
+        public static func postTo(network: String) -> String { L10n.format("account.postTo", "Post to %1$@", [L10n.Arg.string(network)]) }
+        /// Your posts can go to {networks}, when you choose it.
+        public static func reaches(networks: String) -> String { L10n.format("account.reaches", "Your posts can go to %1$@, when you choose it.", [L10n.Arg.string(networks)]) }
+        /// Encrypted on your device
+        public static var sealedNote: String { L10n.string("account.sealedNote", "Encrypted on your device") }
+        /// We can’t read this
+        public static var sealedTitle: String { L10n.string("account.sealedTitle", "We can’t read this") }
+        /// Our own safety copies, for a limited time
+        public static var staysCopies: String { L10n.string("account.staysCopies", "Our own safety copies, for a limited time") }
+        /// Invoices at Stripe or Apple, because the law requires it
+        public static var staysInvoices: String { L10n.string("account.staysInvoices", "Invoices at Stripe or Apple, because the law requires it") }
+        /// Messages that others already have
+        public static var staysMessages: String { L10n.string("account.staysMessages", "Messages that others already have") }
+        /// Posts you also sent to other networks, such as Mastodon
+        public static var staysNetworks: String { L10n.string("account.staysNetworks", "Posts you also sent to other networks, such as Mastodon") }
+        /// Reports about you and our decisions, for a limited time
+        public static var staysReports: String { L10n.string("account.staysReports", "Reports about you and our decisions, for a limited time") }
+        /// What can stay
+        public static var staysTitle: String { L10n.string("account.staysTitle", "What can stay") }
+        /// Stop posting to {network}?
+        public static func stopTitle(network: String) -> String { L10n.format("account.stopTitle", "Stop posting to %1$@?", [L10n.Arg.string(network)]) }
+        /// We stop the payments for you.
+        public static var subscriptionText: String { L10n.string("account.subscriptionText", "We stop the payments for you.") }
+        /// Your subscription ends too
+        public static var subscriptionTitle: String { L10n.string("account.subscriptionTitle", "Your subscription ends too") }
+        /// Someone has this name, or had it recently
+        public static var taken: String { L10n.string("account.taken", "Someone has this name, or had it recently") }
+        /// Type DELETE, so it never happens by accident
+        public static var typeDelete: String { L10n.string("account.typeDelete", "Type DELETE, so it never happens by accident") }
+        /// Use this address
+        public static var useEmail: String { L10n.string("account.useEmail", "Use this address") }
+        /// Username
+        public static var username: String { L10n.string("account.username", "Username") }
+        /// You can change it again after 30 days.
+        public static var usernameAgain: String { L10n.string("account.usernameAgain", "You can change it again after 30 days.") }
+        /// Nobody else can take @{username} for 90 days, so nobody can pretend to be you.
+        public static func usernameHeld(username: String) -> String { L10n.format("account.usernameHeld", "Nobody else can take @%1$@ for 90 days, so nobody can pretend to be you.", [L10n.Arg.string(username)]) }
+        /// Your link and your codes keep working.
+        public static var usernameLinks: String { L10n.string("account.usernameLinks", "Your link and your codes keep working.") }
+        /// Your people stay. They just see the new name.
+        public static var usernamePeople: String { L10n.string("account.usernamePeople", "Your people stay. They just see the new name.") }
+        /// You are now @{username}
+        public static func usernameSaved(username: String) -> String { L10n.format("account.usernameSaved", "You are now @%1$@", [L10n.Arg.string(username)]) }
+    }
+
     public enum AddContact {
         /// Add a contact manually
         public static var a11yAddManually: String { L10n.string("addContact.a11yAddManually", "Add a contact manually") }
@@ -9559,8 +9876,8 @@ extension L10n {
         public static var deleteAccountTitle: String { L10n.string("privacy.deleteAccountTitle", "Delete your account") }
         /// Delete your data
         public static var deleteDataTitle: String { L10n.string("privacy.deleteDataTitle", "Delete your data") }
-        /// Everything our server held for your account is gone, and this device is cleared. We sent a confirmation to your email address.
-        public static var deletedAccountBody: String { L10n.string("privacy.deletedAccountBody", "Everything our server held for your account is gone, and this device is cleared. We sent a confirmation to your email address.") }
+        /// Your account and your data are deleted from our server, and this device is cleared. We sent a confirmation to your email address.
+        public static var deletedAccountBody: String { L10n.string("privacy.deletedAccountBody", "Your account and your data are deleted from our server, and this device is cleared. We sent a confirmation to your email address.") }
         /// Your account was deleted
         public static var deletedAccountTitle: String { L10n.string("privacy.deletedAccountTitle", "Your account was deleted") }
         /// Everything SocialHub kept on this device is gone.
@@ -10490,8 +10807,8 @@ extension L10n {
         public static var selectWhatToShare: String { L10n.string("profile.selectWhatToShare", "Select what to share") }
         /// Sending…
         public static var sending: String { L10n.string("profile.sending", "Sending…") }
-        /// · everyone can find you by it; it can’t be changed.
-        public static var settingsUsernameNote: String { L10n.string("profile.settingsUsernameNote", "· everyone can find you by it; it can’t be changed.") }
+        /// · everyone can find you by it.
+        public static var settingsUsernameNote: String { L10n.string("profile.settingsUsernameNote", "· everyone can find you by it.") }
         /// People card
         public static var shapeCard: String { L10n.string("profile.shapeCard", "People card") }
         /// Profile header
@@ -11725,8 +12042,6 @@ extension L10n {
         public static var psTheme: String { L10n.string("settings.psTheme", "Light or dark") }
         /// This device
         public static var psThisDevice: String { L10n.string("settings.psThisDevice", "This device") }
-        /// Your username: public, can’t be changed
-        public static var psUsernameDetail: String { L10n.string("settings.psUsernameDetail", "Your username: public, can’t be changed") }
         /// Where they arrive
         public static var psWhereTheyArrive: String { L10n.string("settings.psWhereTheyArrive", "Where they arrive") }
         /// Your data
@@ -11747,8 +12062,6 @@ extension L10n {
         public static var refinedCallsNote: String { L10n.string("settings.refinedCallsNote", "One-to-one calls are only possible between people who’ve met in person.") }
         /// Cross-posting
         public static var refinedCrossPosting: String { L10n.string("settings.refinedCrossPosting", "Cross-posting") }
-        /// Export and import
-        public static var refinedData: String { L10n.string("settings.refinedData", "Export and import") }
         /// Help
         public static var refinedHelp: String { L10n.string("settings.refinedHelp", "Help") }
         /// More
@@ -11949,8 +12262,8 @@ extension L10n {
         public static var unlockReason: String { L10n.string("settings.unlockReason", "Unlock SocialHub") }
         /// Use {name} palette
         public static func usePalette(name: String) -> String { L10n.format("settings.usePalette", "Use %1$@ palette", [L10n.Arg.string(name)]) }
-        /// Username <b>{handle}</b><small> · everyone can find you by it; it can’t be changed.</small>
-        public static func usernameNote(handle: String) -> String { L10n.format("settings.usernameNote", "Username <b>%1$@</b><small> · everyone can find you by it; it can’t be changed.</small>", [L10n.Arg.string(handle)]) }
+        /// Username <b>{handle}</b><small> · everyone can find you by it.</small>
+        public static func usernameNote(handle: String) -> String { L10n.format("settings.usernameNote", "Username <b>%1$@</b><small> · everyone can find you by it.</small>", [L10n.Arg.string(handle)]) }
         /// Verify your profile
         public static var verifyProfile: String { L10n.string("settings.verifyProfile", "Verify your profile") }
         /// Watch UI walkthroughs

@@ -24,6 +24,9 @@ enum SecurityAction: Equatable {
     /// From the "Protect your account" dialog (the same changes, its own wording after).
     case protectWithPasskey
     case protectWithRecoveryKey
+    /// Settings → Account → Email: a code to the new address, then the change.
+    case sendEmailCode(String)
+    case changeEmail(String, verificationId: String, code: String)
 }
 
 /// The dialogs of Settings → Security (shown over the settings menu).
@@ -179,6 +182,12 @@ extension AppModel {
                     notify(ProtectAccountPolicy.passkeyAdded)
                 case .protectWithRecoveryKey:
                     securitySheet = .protectRecoveryKey(try await live.createRecoveryKey())
+                case .sendEmailCode(let email):
+                    emailChange = EmailChange(email: email, verificationId: try await live.sendEmailChangeCode(email))
+                    securitySheet = nil
+                case .changeEmail(let email, let id, let code):
+                    try await live.changeEmail(email, verificationId: id, code: code)
+                    emailChanged(to: email)
                 }
             } else if Self.demoNeedsReauth(action), Date() > demoReauthUntil {
                 securitySheet = .reauth(action)
@@ -195,6 +204,7 @@ extension AppModel {
             }
             if action == .addPasskey { return CoreErrors.accountMessage(error) }
             switch action {
+            case .sendEmailCode, .changeEmail: return AccountCopy.errorText(error)
             case .setSecondFactor, .protectWithPasskey, .protectWithRecoveryKey: return ProtectionCopy.errorText(error)
             default: return SecurityCopy.friendly(error)
             }
@@ -209,6 +219,13 @@ extension AppModel {
 
     private func runDemoSecurity(_ action: SecurityAction) throws {
         switch action {
+        case .sendEmailCode(let email):
+            emailChange = EmailChange(email: email, verificationId: "demo")
+            securitySheet = nil
+        case .changeEmail(let email, _, let code):
+            guard code.count == 6 else { throw CoreError("403: invalid_verification") }
+            demoEmail = email
+            emailChanged(to: email)
         case .changePassword:
             securitySheet = nil
             notify(SecurityCopy.passwordChanged)

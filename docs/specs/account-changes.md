@@ -2,7 +2,8 @@
 
 Code: `crates/socialhub-server/src/account_changes.rs`, core `account_security.rs`
 (`change_username`, `email_change_code`, `change_email`), ops `username_change`,
-`email_change_code`, `email_change`. Test: `tests/account_security.rs`. No screens yet.
+`email_change_code`, `email_change`. Test: `tests/account_security.rs`. Screens:
+[account-page.md](account-page.md).
 
 An account is its random id and its keys. Nothing is encrypted for, signed over or addressed by
 the username or the email, so contacts, groups, links, codes, passkeys and backups keep working.
@@ -17,7 +18,7 @@ the username or the email, so contacts, groups, links, codes, passkeys and backu
 - Connections see the new name at their next sync. Names already written into messages and posts
   as text don't change, and a name stored with an old chat message on a device stays there.
 
-Both limits are proposals of 1 January 2027; the owner decides.
+Both limits were decided by the owner on 1 January 2027.
 
 ## Email address
 

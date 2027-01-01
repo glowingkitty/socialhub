@@ -20,6 +20,8 @@ const state = {
   backupCount: 0,
   factor: "email" as SecondFactor, authenticator: false, pendingAuthenticator: false,
 };
+/** Throws until "Confirm it’s you" was done in this page. */
+export const demoConfirmed = () => confirmed();
 const confirmed = () => {
   if (Date.now() > state.confirmedUntil) throw new Error("403: reauthentication_required");
 };

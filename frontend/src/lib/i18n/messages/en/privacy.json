@@ -14,7 +14,7 @@
   "accountDeleted": "Account deleted",
   "deletedAccountTitle": "Your account was deleted",
   "deletedDataTitle": "Your data was deleted",
-  "deletedAccountBody": "Everything our server held for your account is gone, and this device is cleared. We sent a confirmation to your email address.",
+  "deletedAccountBody": "Your account and your data are deleted from our server, and this device is cleared. We sent a confirmation to your email address.",
   "deletedDataBody": "Everything SocialHub kept on this device is gone.",
   "deleteAccountTitle": "Delete your account",
   "deleteDataTitle": "Delete your data",

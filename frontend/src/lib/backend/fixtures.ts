@@ -32,11 +32,12 @@ function hideTarget(id: string, parent?: string) {
 
 import { fixtureEvents, fixtureProjects } from "../gatherings";
 import { demoCheckins } from "../demo-checkins";
-import { demoAppLockPin, demoSecurity } from "../demo-security";
+import { demoAppLockPin, demoConfirmed, demoSecurity } from "../demo-security";
 import { demoHistory } from "../demo-history";
 import { fixtureProfilePictures } from "../profile-pictures";
 
 /** The demo's invite link version and email setting (this page only). */
+let demoEmail = "you@example.org";
 const demoInvite = { version: 1, email: true };
 export const fixtureBackend: Backend = {
   mode: "fixtures",
@@ -50,6 +51,28 @@ export const fixtureBackend: Backend = {
     welcomeSeen: async () => {},
   },
   security: demoSecurity,
+  // Changes only this page's state; the login check is the demo's own (any six digits).
+  account: {
+    email: async () => demoEmail,
+    async checkUsername(name) {
+      const available = !demo.people.some((person) => person.handle.replace(/^@/, "") === name);
+      return { valid: true, available, suggestions: available ? [] : [`${name}_2`] };
+    },
+    async changeUsername(name) { demo.me.handle = `@${name}`; },
+    async sendEmailCode() {
+      demoConfirmed();
+      return { verification_id: "demo" };
+    },
+    async changeEmail(email, _id, code) {
+      demoConfirmed();
+      if (!/^\d{6}$/.test(code)) throw new Error("403: invalid_verification");
+      demoEmail = email;
+    },
+    async ask() {
+      await checking();
+      return { id: crypto.randomUUID() };
+    },
+  },
   history: demoHistory,
   appLockPin: demoAppLockPin,
   // Test builds only: specs may stand in for the real profile picture and background uploads.

@@ -161,7 +161,7 @@ struct DemoMenu: View {
         let danger = item == .delete
         return Button {
             if item.actsAtOnce {
-                close(); model.guest.privacySheet = .delete
+                close(); model.guest.privacySheet = .delete(confirmed: false)
             } else {
                 show(item)
             }
@@ -405,7 +405,7 @@ struct DemoMenu: View {
 }
 
 extension DemoMenu {
-    /// "Username @name · everyone can find you by it; it can’t be changed." (web `data-settings-username`).
+    /// "Username @name · everyone can find you by it." (web `data-settings-username`).
     fileprivate func usernameNote(_ handle: String) -> Text {
         L10n.segments(L10n.Settings.usernameNote(handle: handle)).reduce(Text(verbatim: "")) { text, segment in
             switch segment.tag {

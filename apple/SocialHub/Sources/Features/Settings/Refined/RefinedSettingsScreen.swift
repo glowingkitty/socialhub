@@ -75,6 +75,7 @@ struct RefinedSettingsScreen: View {
         animate(reduced, Motion.page(reduced:)) {
             model.settingsGroup = next
             model.settingsModeration = false
+            model.settingsAccountPage = nil
             diagnosticsOpen = false
         }
         backFocused = next != nil
@@ -83,7 +84,7 @@ struct RefinedSettingsScreen: View {
     /// From a subpage to its page, from a page inside another one to that, else to the menu.
     private func back() {
         guard let group else { return }
-        if model.settingsModeration || diagnosticsOpen {
+        if model.settingsModeration || diagnosticsOpen || model.settingsAccountPage != nil {
             show(group)
         } else {
             show(RefinedSettingsMenu.parent(of: group))
@@ -91,12 +92,12 @@ struct RefinedSettingsScreen: View {
     }
 
     private func open(_ item: SettingsGroup) {
-        if item == .delete {
-            close()
-            model.guest.privacySheet = .delete
-        } else {
-            show(item)
-        }
+        show(item)
+    }
+
+    private func open(_ page: AccountPage) {
+        animate(reduced, Motion.page(reduced:)) { model.settingsAccountPage = page }
+        backFocused = true
     }
 
     private func openProfile() {
@@ -105,7 +106,7 @@ struct RefinedSettingsScreen: View {
     }
 
     private func pageID(_ group: SettingsGroup) -> String {
-        "\(group.rawValue)-\(model.settingsModeration)-\(diagnosticsOpen)"
+        "\(group.rawValue)-\(model.settingsModeration)-\(diagnosticsOpen)-\(model.settingsAccountPage?.rawValue ?? "")"
     }
 
     // MARK: The menu
@@ -155,9 +156,7 @@ struct RefinedSettingsScreen: View {
 
     @ViewBuilder private func row(_ item: SettingsGroup) -> some View {
         let icon = RefinedSettingsMenu.icon(item)
-        if item == .delete {
-            RefinedCommandRow(icon: icon, title: item.refinedTitle, hue: .danger, identifier: "menu-delete-account") { open(item) }
-        } else if item == .connected, !values.networks.isEmpty {
+        if item == .connected, !values.networks.isEmpty {
             RefinedNetworksRow(icon: icon, title: item.refinedTitle, networks: values.networks,
                                identifier: "settings-group-\(item.rawValue)") { open(item) }
         } else {
@@ -192,12 +191,12 @@ struct RefinedSettingsScreen: View {
                 }
                 VStack(alignment: .leading, spacing: 22) {
                     content(group)
-                    let inside = RefinedSettingsMenu.inside(group)
+                    let inside = RefinedSettingsMenu.rows(group)
                     if !inside.isEmpty, !model.settingsModeration { rows(inside) }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(pageTitle(group))
-                .accessibilityIdentifier(model.settingsModeration ? "settings-subpage-moderation" : "settings-page-\(group.rawValue)")
+                .accessibilityIdentifier(contentID(group))
             }
             .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 32)
             .frame(maxWidth: inPane ? 600 : 560)
@@ -213,14 +212,21 @@ struct RefinedSettingsScreen: View {
         .padding(.trailing, inPane ? 16 : 0)
     }
 
+    private func contentID(_ group: SettingsGroup) -> String {
+        if model.settingsModeration { return "settings-subpage-moderation" }
+        if let page = model.settingsAccountPage { return "account-page-\(page.rawValue)" }
+        return "settings-page-\(group.rawValue)"
+    }
+
     private func pageTitle(_ group: SettingsGroup) -> String {
         if model.settingsModeration { return L10n.Settings.moderationStatus }
+        if let page = model.settingsAccountPage { return page.title }
         return diagnosticsOpen ? L10n.Settings.diagnostics : group.refinedTitle
     }
 
     private func backLabel(_ group: SettingsGroup) -> String {
         if model.settingsModeration { return L10n.Settings.backToAccount }
-        if diagnosticsOpen { return L10n.A11y.backTo(label: group.refinedTitle) }
+        if diagnosticsOpen || model.settingsAccountPage != nil { return L10n.A11y.backTo(label: group.refinedTitle) }
         if let parent = RefinedSettingsMenu.parent(of: group) { return L10n.A11y.backTo(label: parent.refinedTitle) }
         return L10n.Settings.backToSettings
     }
@@ -230,8 +236,10 @@ struct RefinedSettingsScreen: View {
         case .account:
             if model.settingsModeration {
                 ModerationStatusView(onNavigate: close)
+            } else if let page = model.settingsAccountPage {
+                RefinedAccountSubpage(page: page, close: close, open: open)
             } else {
-                RefinedAccountPage(close: close, openProfile: openProfile) {
+                RefinedAccountPage(close: close, openProfile: openProfile, open: open) {
                     animate(reduced, Motion.page(reduced:)) { model.settingsModeration = true }
                 }
             }
@@ -258,7 +266,7 @@ struct RefinedSettingsScreen: View {
             RefinedRemovalRequestFormView()
             RefinedSettingsNote(RemovalRequestCopy.publicNote())
         case .about: RefinedAboutPage(close: close)
-        // Opens its confirmation instead of a page (`open`).
+        // A page of Account (`AccountPage.delete`), never a group of its own here.
         case .delete: EmptyView()
         }
     }
@@ -282,7 +290,7 @@ extension SettingsGroup {
         case .backups: L10n.Settings.backups
         case .reportProblem: L10n.Settings.reportProblem
         case .legal: L10n.Settings.groupLegal
-        case .data: L10n.Settings.refinedData
+        case .data: L10n.Settings.psContacts
         case .removal: L10n.Settings.refinedRemoval
         case .about: L10n.Settings.groupAbout
         case .delete: L10n.Settings.groupDelete

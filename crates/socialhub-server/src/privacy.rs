@@ -146,6 +146,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("encrypted_records", "SELECT id, purpose, revision, seq, deleted, updated_at, envelope FROM encrypted_records WHERE owner_id=$1 ORDER BY seq"),
         ("connections", "SELECT c.peer_id, p.username AS peer_username, c.active, c.min_met_version, c.min_close_version, c.request_id FROM connections c LEFT JOIN accounts p ON p.id=c.peer_id WHERE c.owner_id=$1"),
         ("connection_requests", "SELECT id, sender_id, recipient_id, CASE WHEN state='rejected' AND sender_id=$1 THEN 'pending' ELSE state END AS state, CASE WHEN state='rejected' AND sender_id=$1 THEN NULL ELSE decided_at END AS decided_at, created_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1"),
+        ("data_requests", "SELECT id, kind, message, email, status, answer, created_at, answered_at FROM data_requests WHERE account_id=$1 ORDER BY created_at"),
         ("connection_codes", "SELECT expires_at, one_use, uses FROM connection_codes WHERE issuer_id=$1"),
         ("qr_signing_keys", "SELECT key_id, device_id, public_key, created_at, expires_at, revoked_at FROM qr_signing_keys WHERE account_id=$1 ORDER BY created_at"),
         ("qr_redemptions", "SELECT code_expires_at, one_use, uses FROM qr_redemptions WHERE issuer_id=$1"),
@@ -986,6 +987,14 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     step(
         c,
         &mut counts,
+        "data_requests",
+        "DELETE FROM data_requests WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
         "peer_cards",
         "DELETE FROM peer_cards WHERE owner_id=$1 OR peer_id=$1",
         id,
@@ -1330,6 +1339,8 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         // Removal requests from anyone (DSA Art. 16): like reports, 183 days after the decision
         // (or after they were sent, if still open).
         ("removal_notices", format!("DELETE FROM removal_notices WHERE coalesce(decided_at, created_at) < now() - interval '{REPORT_DAYS} days'")),
+        // Only answered ones: an open request still needs its answer.
+        ("data_requests", format!("DELETE FROM data_requests WHERE answered_at < now() - interval '{REPORT_DAYS} days' AND account_id NOT IN ({H})")),
         // Owner decisions 28 Nov 2026: strikes 90 days after they end, image checks after a day
         // unless a profile image uses them, reported CSAM records after their retention date.
         ("strikes", format!("DELETE FROM strikes WHERE coalesce(revoked_at, expires_at) < now() - interval '90 days' AND account_id NOT IN ({H})")),

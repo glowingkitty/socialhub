@@ -15,7 +15,8 @@ import AppKit
 
 enum PrivacySheetKind: Equatable {
     case export(auto: Bool)
-    case delete
+    /// `confirmed`: DELETE was typed on the page before (Settings → Account → Delete account).
+    case delete(confirmed: Bool)
 }
 
 struct ExportSheet: View {
@@ -92,6 +93,7 @@ struct ExportSheet: View {
 struct DeleteAccountSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    var confirmed = false
     let close: () -> Void
     let exportFirst: () -> Void
 
@@ -110,6 +112,7 @@ struct DeleteAccountSheet: View {
         CompactSheet(label: step == .done ? L10n.Privacy.accountDeleted : L10n.Privacy.deleteAccount, maxWidth: 520, onClose: { if step == .done { model.finishDeletion() } else if step != .working { close() } }) {
             switch step {
             case .done: doneView
+            case .explain where confirmed, .working where confirmed && !account: startingView
             case .explain: explainView
             case .verify, .working: verifyView
             }
@@ -120,8 +123,26 @@ struct DeleteAccountSheet: View {
                 let next = try await model.deleteOptions()
                 options = next
                 if let first = next.methods.first(where: { $0 != .confirm }) { method = first }
+                if confirmed { if next.account { step = .verify } else { finish(nil) } }
             } catch {
                 self.error = PrivacyText.friendly(error)
+            }
+        }
+    }
+
+    /// Confirmed before: a guest's deletion runs at once, an account's check follows when its ways are known.
+    @ViewBuilder private var startingView: some View {
+        if error.isEmpty {
+            Text(options == nil ? L10n.Common.loading : L10n.Privacy.deleting).font(.lexend(14.4)).foregroundStyle(theme.ink)
+                .accessibilityIdentifier("delete-working")
+        } else {
+            errorText
+            HStack(spacing: 10) {
+                Spacer(minLength: 0)
+                ProfileButton(title: L10n.Common.cancel, kind: .outline, identifier: "delete-cancel", action: close)
+                if options != nil {
+                    ProfileButton(title: L10n.Common.retry, kind: .danger, identifier: "delete-retry") { finish(nil) }
+                }
             }
         }
     }

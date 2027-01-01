@@ -27,6 +27,7 @@ mod contact_discovery;
 pub mod crosspost;
 pub mod csam;
 mod csam_video;
+pub mod data_requests;
 pub mod diagnostic_reports;
 pub mod directory;
 pub mod email;
@@ -131,6 +132,7 @@ pub fn app(state: AppState) -> Router {
         .merge(catalog_map_images::router())
         .merge(reports::router())
         .merge(notices::router())
+        .merge(data_requests::router())
         .merge(strikes::router())
         .merge(quota::router())
         .merge(profile_images::router())

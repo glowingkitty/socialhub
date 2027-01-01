@@ -2672,6 +2672,7 @@ const realBackend: Backend = {
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   get privacy() { return privacy; },
   get security() { return security; },
+  get account() { return ownAccount; },
   get history() { return session.phase === "signed_in" && !session.status?.anonymous ? history : undefined; },
   get appLockPin() { return appLockPin; },
   contacts: {
@@ -3865,6 +3866,26 @@ const history: import("./types").HistoryBackend = {
 };
 
 let securityPasskey: Options | null = null;
+/** Settings → Account through the core (docs/specs/account-changes.md). */
+const ownAccount: NonNullable<Backend["account"]> = {
+  email: async () => session.status?.email ?? null,
+  checkUsername: (username) => core("username_check", { username }),
+  async changeUsername(username) {
+    await core("username_change", { username });
+    const status = await core<CoreStatus>("status");
+    session.status = status;
+    const shown = status.account?.username ?? username;
+    // The username stands in for the name only while there is no private name.
+    if (demo.me.name === demo.me.handle.replace(/^@/, "")) demo.me.name = shown;
+    demo.me.handle = `@${shown}`;
+  },
+  sendEmailCode: (email) => core("email_change_code", { email }),
+  async changeEmail(email, verificationId, code) {
+    await core("email_change", { email, verification_id: verificationId, code });
+    session.status = await core<CoreStatus>("status");
+  },
+  ask: ({ kind, message, email }) => core("data_request", { kind, message, email }),
+};
 /** Settings → Security through the core (docs/specs/account-security.md). */
 const security: NonNullable<Backend["security"]> = {
   mode: () => (session.phase === "signed_in" && !session.status?.anonymous ? "account" : "guest"),

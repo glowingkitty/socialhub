@@ -1110,6 +1110,7 @@ pub async fn queue(state: &AppState) -> anyhow::Result<Vec<Value>> {
         .fetch_all(&state.pool)
         .await?;
     let notices = crate::notices::open(state).await?;
+    let data_requests = crate::data_requests::open(state).await?;
     let (urgent_reports, reports): (Vec<Value>, Vec<Value>) =
         reports.into_iter().partition(|r| r["priority"] == true);
     let (urgent_notices, notices): (Vec<Value>, Vec<Value>) =
@@ -1122,6 +1123,7 @@ pub async fn queue(state: &AppState) -> anyhow::Result<Vec<Value>> {
         .chain(posts)
         .chain(reports)
         .chain(notices)
+        .chain(data_requests)
         .collect())
 }
 
@@ -1163,6 +1165,9 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
             }
             changed["post"] = decide_post(state, &post, "allow", note, None).await?;
         }
+        return Ok(changed);
+    }
+    if let Some(changed) = crate::data_requests::answer(state, id, note).await? {
         return Ok(changed);
     }
     // A structured listing notice acts on its target in the same transaction.

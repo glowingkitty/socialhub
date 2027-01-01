@@ -130,6 +130,10 @@ pub fn people(
             "notice-decision",
             crate::notices::decision_email(lang, product, ID, true, "Example note."),
         ),
+        (
+            "data-request-answer",
+            crate::data_requests::answer_email(lang, product, ID, "Example answer."),
+        ),
     ]
 }
 
@@ -153,6 +157,10 @@ pub fn admin(s: &Settings) -> Vec<(&'static str, Email)> {
         (
             "admin-removal-request",
             crate::notices::admin_text(product, ID, "privacy"),
+        ),
+        (
+            "admin-data-request",
+            crate::data_requests::admin_text(product, ID, "question"),
         ),
         (
             "admin-suspension",

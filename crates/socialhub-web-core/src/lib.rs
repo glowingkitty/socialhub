@@ -942,6 +942,11 @@ impl<T: Transport + Clone> Session<T> {
             "security_reauth_options" => self.authed(|c| c.reauth_options())?,
             "security_reauth_email_code" => self.authed(|c| c.reauth_email_code())?,
             "security_reauth" => self.authed(|c| c.reauthenticate(args))?,
+            // "Object, pause or ask" (docs/specs/data-requests-in-app.md); `email` for guests only.
+            "data_request" => {
+                let body = json!({"kind": arg(args, "kind")?, "message": arg(args, "message")?, "email": args["email"]});
+                self.authed(|c| c.post_json("/me/data-requests", body.clone()))?
+            }
             "username_change" => {
                 let username = arg(args, "username")?.to_owned();
                 self.authed(|c| c.change_username(&username))?

@@ -43,6 +43,7 @@ const ITEMS: [SettingsGroup, string, string][] = [
 const REFINED_GROUPS = ['Account', 'Plan and billing', 'Cross-posting', 'Privacy', 'Security', 'Notifications', 'Appearance', 'AI', 'Storage and data', 'Backups',
   'Learn more', 'Report a problem', 'Legal'];
 const REFINED_ITEMS: Record<string, [string, string] | undefined> = {
+  'Edit profile': ['button', 'Your name'], 'Export my data': ['button', 'Download my data'],
   'Reply reminders': ['button', 'Reply reminders'], Appearance: ['button', 'Light or dark'], 'Color palette': ['button', 'Color palette'],
   // Each type is a row; its two networks open in a sheet (flows/refined-settings/media-sync.spec.ts).
   'Videos on mobile data': ['button', 'Videos'],
@@ -59,7 +60,8 @@ test('groups with icons, one back button, and every former item reachable', asyn
   await expect(menu.locator(refined ? '.settings-row-icon svg' : '.settings-row .settings-icon')).toHaveCount(groups.length);
   for (const [group, was, before] of ITEMS) {
     const [role, name] = (refined && REFINED_ITEMS[before]) || [was, before];
-    const page_ = await openSettings(page, group);
+    // The export moved to the account page (docs/specs/account-page.md).
+    const page_ = await openSettings(page, refined && before === 'Export my data' ? 'Account and profile' : group);
     const item = page_.getByRole(role as 'button', { name: new RegExp(`^${name}`) }).first();
     await item.scrollIntoViewIfNeeded();
     await expect(item, `${name} in ${group}`).toBeVisible();
@@ -84,6 +86,7 @@ test('Delete account opens its confirmation directly', async ({ page }) => {
   const menu = await openSettings(page);
   if (!(await inNewLook(page))) await expect(menu.locator('.settings-row .settings-label').last()).toHaveText('Delete account');
   await openDeleteAccount(page);
+  if (await inNewLook(page)) return void await expect(menu.getByRole('group', { name: 'Delete account' })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Delete account' })).toBeVisible();
   await expect(menu).toHaveCount(0);
 });
