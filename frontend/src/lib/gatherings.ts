@@ -148,11 +148,25 @@ export function fromRfc3339(value: string | undefined): { date: string; time: st
 }
 /** English keeps its day-month order ("Sat 14 Dec", "19:00"); other languages use their own. */
 const dateLocale = () => (language() === "en" ? "en-GB" : locale());
-export function eventDateLabel(startsAt: string) {
-  return new Date(startsAt).toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric" });
+const DAY_MS = 86_400_000;
+/** Midnight to midnight, in the event's own time zone when it has one: whole days, so no clock times. */
+function wholeDays(startsAt: string, endsAt: string, timeZone?: string): boolean {
+  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
+  return Date.parse(endsAt) > Date.parse(startsAt) && [startsAt, endsAt].every((at) => clock.format(new Date(at)) === "00:00");
 }
-export function eventTimeLabel(startsAt: string, endsAt: string) {
+/** "Sat 14 Dec"; an event over several days "27–30 Dec" (an end at midnight belongs to the day before). */
+export function eventDateLabel(startsAt: string, endsAt?: string, timeZone?: string) {
+  const start = new Date(startsAt), end = new Date(endsAt ? Date.parse(endsAt) - 1 : startsAt);
+  if (endsAt && end.getTime() - start.getTime() >= DAY_MS)
+    return new Intl.DateTimeFormat(dateLocale(), { month: "short", day: "numeric", timeZone: wholeDays(startsAt, endsAt, timeZone) ? timeZone : undefined }).formatRange(start, end);
+  return start.toLocaleDateString(dateLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: endsAt && wholeDays(startsAt, endsAt, timeZone) ? timeZone : undefined });
+}
+/** "19:00–22:00", past midnight "22:00 – Sun 6 Dec 02:00", over days "Fri 18:00 – Sun 14:00", and nothing for whole days. */
+export function eventTimeLabel(startsAt: string, endsAt: string, timeZone?: string) {
+  if (wholeDays(startsAt, endsAt, timeZone)) return "";
   const time = (value: string) => new Date(value).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+  const weekday = (value: string) => new Date(value).toLocaleDateString(dateLocale(), { weekday: "short" });
+  if (Date.parse(endsAt) - 1 - Date.parse(startsAt) >= DAY_MS) return `${weekday(startsAt)} ${time(startsAt)} – ${weekday(endsAt)} ${time(endsAt)}`;
   const sameDay = new Date(startsAt).toDateString() === new Date(endsAt).toDateString();
   return sameDay ? `${time(startsAt)}–${time(endsAt)}` : `${time(startsAt)} – ${eventDateLabel(endsAt)} ${time(endsAt)}`;
 }
@@ -242,8 +256,8 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     description: body.text,
     startsAt: body.starts_at,
     endsAt: body.ends_at,
-    date: eventDateLabel(body.starts_at),
-    time: eventTimeLabel(body.starts_at, body.ends_at),
+    date: eventDateLabel(body.starts_at, body.ends_at, view.conference?.timezone),
+    time: eventTimeLabel(body.starts_at, body.ends_at, view.conference?.timezone),
     externalUrl: body.external?.url,
     venue: hidden ? "" : body.place?.label ?? "",
     address: hidden ? "" : body.place?.address ?? "",
@@ -401,7 +415,7 @@ export const fixtureEvents: EventsBackend = {
       description: body.text,
       startsAt: body.starts_at,
       endsAt: body.ends_at,
-      date: eventDateLabel(body.starts_at),
+      date: eventDateLabel(body.starts_at, body.ends_at),
       time: eventTimeLabel(body.starts_at, body.ends_at),
       address: body.place?.address ?? "",
       venue: body.place?.label ?? "",

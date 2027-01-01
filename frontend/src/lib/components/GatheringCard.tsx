@@ -97,7 +97,7 @@ export default function GatheringCard(props: Props) {
           : rating ? { small: <Lucide name="star" size={17} filled />, large: rating, label: item.rating } : { small: <Lucide name="map-pin" size={24} /> }}
         meta={isEvent(item)
           ? item.cancelled ? <span className="event-cancelled">{t("events.cancelled")}</span>
-            : [start && item.startsAt ? formatTime(start) : item.time.split("–")[0], item.parentEventId && item.conference ? item.conference.shortName : item.venue].filter(Boolean).join(" · ")
+            : [!item.time ? item.date : start && item.startsAt ? formatTime(start) : item.time.split("–")[0], item.parentEventId && item.conference ? item.conference.shortName : item.venue].filter(Boolean).join(" · ")
           : [spaceTypeLabel(item.category), distanceOf(item) ?? item.distance].filter(Boolean).join(" · ")}
         faces={item.listingSource ? [] : familiar.map(avatarSrc)}
         people={item.listingSource ? kind === "space" ? t("places.spaceListing") : item.listingSource.name
