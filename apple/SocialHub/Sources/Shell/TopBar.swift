@@ -16,6 +16,8 @@ struct TopBar: View {
     var showsProfileUtilities = true
     /// Off on phone detail screens, where the back button takes the top-left spot.
     var showsMenu = true
+    /// Posts has no tab of its own once Home is there: this leads back to it.
+    var back: (() -> Void)? = nil
 
     private var showsShare: Bool {
         switch model.topRoute {
@@ -37,6 +39,23 @@ struct TopBar: View {
                 .accessibilityLabel(L10n.A11y.openMenu)
                 .accessibilityIdentifier("open-menu")
                 .padding(.top, 16)
+            }
+            if let back {
+                Button(action: back) {
+                    HStack(spacing: 6) {
+                        RefinedIcon(.chevronLeft, size: 20, lineWidth: 2.4)
+                        Text(L10n.Common.home).font(.lexend(16, .semibold))
+                    }
+                    .foregroundStyle(theme.accent)
+                    .padding(.leading, 12).padding(.trailing, 18)
+                    .frame(height: 48)
+                    .background(theme.surfaceStrong, in: Capsule())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(L10n.Common.home)
+                .accessibilityIdentifier("back-home")
+                .padding(.top, 16)
+                .padding(.leading, showsMenu ? 8 : 0)
             }
 
             Spacer(minLength: 0)

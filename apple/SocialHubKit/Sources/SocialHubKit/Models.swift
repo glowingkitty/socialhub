@@ -1013,14 +1013,22 @@ public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
 
 /// Top-level sections, in the bottom bar order, plus the two full-screen routes.
 public enum AppSection: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
-    case people, posts, events, spaces, chats
+    case home, people, posts, events, spaces, chats
     case addContact = "add_contact"
     case profile
     public var id: String { rawValue }
-    /// The five bottom-bar sections, in order (web `sectionOrder`).
-    public static let tabs: [AppSection] = [.people, .posts, .events, .spaces, .chats]
+    /// The five bottom-bar sections, first one first (web `TABS`). With Home, all posts are one tap away from it.
+    public static let tabs: [AppSection] = HomeSwitch.isOn ? [.home, .people, .events, .spaces, .chats] : [.people, .posts, .events, .spaces, .chats]
+    /// Where the app starts.
+    public static var start: AppSection { tabs[0] }
+    /// A section of its own with the bar below it: every tab, and Posts also when it has none.
+    public var isOverview: Bool { Self.tabs.contains(self) || self == .posts }
+    /// The tab that is lit while this section shows.
+    public var tab: AppSection { self == .posts && HomeSwitch.isOn ? .home : self }
+    private static let order: [AppSection] = [.home, .people, .posts, .events, .spaces, .chats]
     public var title: String {
         switch self {
+        case .home: L10n.Common.home
         case .people: L10n.Common.people
         case .posts: L10n.Common.posts
         case .events: L10n.Common.events
@@ -1032,7 +1040,7 @@ public enum AppSection: String, Codable, Hashable, Sendable, CaseIterable, Ident
     }
     /// +1 when `to` is to the right of `self` in the bottom bar, -1 when left, 0 otherwise (web `sectionDirection`).
     public func direction(to other: AppSection) -> Int {
-        guard let a = Self.tabs.firstIndex(of: self), let b = Self.tabs.firstIndex(of: other), a != b else { return 0 }
+        guard let a = Self.order.firstIndex(of: self), let b = Self.order.firstIndex(of: other), a != b else { return 0 }
         return b > a ? 1 : -1
     }
 }

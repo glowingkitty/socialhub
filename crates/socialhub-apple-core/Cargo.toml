@@ -13,6 +13,8 @@ anyhow = "1"
 base64 = "0.22"
 serde_json = "1"
 socialhub-client-core = { path = "../socialhub-client-core" }
+# What Home shows (same crate as the web WASM).
+socialhub-home = { path = "../socialhub-home" }
 socialhub-web-core = { path = "../socialhub-web-core" }
 
 [target.'cfg(target_os = "watchos")'.dependencies]

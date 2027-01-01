@@ -2,7 +2,7 @@
 
 Owner request (Marco, 1 January 2027): "it adapts basically during the day … a reason why I should
 check out the home screen multiple times a day". Status: the picking logic exists
-(`crates/socialhub-home`, tests on a fixed clock). Web and Apple screens, and the switch, follow.
+(`crates/socialhub-home`, tests on a fixed clock). Web (`?home=on`) and Apple (`-SHHome on`) screens are behind a switch.
 
 Home is the first tab: Home, People, Events, Spaces, Chats. Posts keeps its screen and links
 (`#posts`, `/profile/own/posts/…`, post pushes, widget) without a tab, reached through "More posts".

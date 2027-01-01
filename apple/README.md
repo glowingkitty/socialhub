@@ -3,6 +3,17 @@
 SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) screen for
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
+## Home (behind `-SHHome on`, off until web and Apple go live together)
+
+Spec: `docs/specs/home.md`. Kit: `SocialHubKit/Home` (input, picks, words, switch); app: `Features/Home`; the
+choosing is the shared `socialhub-home` crate through `sh_home`. Tests: `HomeTests`, `HomeUITests` (screenshots
+`home`, `home-more`, `home-start`, `home-start-filtered`).
+
+Differences from the web: the first visit opens with today's Apple introduction (`GuestIntro`) in place of the
+web's new header, and "What stays private" opens the privacy policy, until Apple has the "Learn more" page
+(defect, follow-up with that page). Allowed: a card's menu is the system's long-press menu, and the event
+pictures show Apple's own map image credit in the same place.
+
 ## Learn more page: Apple pending (24 Dec 2026)
 
 Owner (23 Dec 2026): the Learn more explainer (docs/specs/learn-more.md) ships on production web

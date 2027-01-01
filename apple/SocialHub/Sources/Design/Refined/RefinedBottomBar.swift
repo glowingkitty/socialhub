@@ -12,6 +12,8 @@ struct RefinedBarItem: Identifiable {
     let id: String
     let icon: ShIcon
     let title: String
+    /// Drawn instead of `icon`.
+    var lucide: LucideIcon? = nil
     /// The count over the icon, and how VoiceOver says it.
     var badge: String? = nil
     var badgeLabel: String? = nil
@@ -54,7 +56,7 @@ struct RefinedBottomBar: View {
 
     private func tab(_ item: RefinedBarItem, on: Bool) -> some View {
         VStack(spacing: 4) {
-            IconView(item.icon, size: 22)
+            if let lucide = item.lucide { RefinedIcon(lucide, size: 22, lineWidth: 2.4) } else { IconView(item.icon, size: 22) }
             Text(item.title)
                 .font(.lexendFixed(RefinedTokens.fontNavLabel, on ? .semibold : .medium))
                 .lineLimit(1)

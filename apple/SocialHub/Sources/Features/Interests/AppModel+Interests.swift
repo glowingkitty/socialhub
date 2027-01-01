@@ -61,6 +61,7 @@ extension AppModel {
     /// not All, plus each selected interest; Chats count who and unread.
     func filterCount(for section: AppSection) -> Int {
         switch section {
+        case .home: HomePicks.count(home.picks)
         case .chats: chatFilter.activeCount
         case .people: Interests.filterCount(sectionFilterOn: peopleFilter != .all, interests: activePeopleInterests) + activePeopleFilters.count
         case .events, .spaces:
@@ -73,6 +74,7 @@ extension AppModel {
     /// Reset filters (the section's own filter and its interests).
     func resetSectionFilters(_ section: AppSection) {
         if section == .people { peopleFilterPreferences = PeopleFilterPreferences() }
+        if section == .home { home.setPicks([]) }
         onlyMine.remove(section)
         sectionInterests[section] = nil
         if section == .events { narrowing.events = EventNarrowing() }

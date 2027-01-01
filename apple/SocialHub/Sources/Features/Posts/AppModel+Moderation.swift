@@ -94,7 +94,7 @@ extension AppModel {
         switch ModerationLink(link) {
         case .ownPost(let id, let fromNotice)?:
             overlay = .none
-            if !AppSection.tabs.contains(section) { select(.posts) }
+            if !section.isOverview { select(.posts) }
             openOwnPost(OwnPostDestination(id: id, comments: false, notice: fromNotice ?? notice))
         case .status?, nil:
             openModerationStatus()

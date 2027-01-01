@@ -5973,6 +5973,7 @@ dependencies = [
  "serde_json",
  "socialhub-client-core",
  "socialhub-face",
+ "socialhub-home",
  "socialhub-signal-import-bridge",
  "socialhub-vad",
  "socialhub-web-core",

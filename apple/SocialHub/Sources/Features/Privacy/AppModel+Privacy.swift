@@ -101,6 +101,7 @@ extension AppModel {
         NameCorrections.shared.clear()
         clearChatListCache()
         peopleDiscovery.forget()
+        home.forget()
         // The People list in memory; its files and the remembered city go with DeviceWipe below.
         resetDirectory()
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first

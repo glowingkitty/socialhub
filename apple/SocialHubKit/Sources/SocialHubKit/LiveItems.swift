@@ -213,7 +213,7 @@ extension LiveSession {
         var args: [String: JSONValue] = ["id": .string(id), "accounts": .array(accounts.map { .string($0) }),
                                          "decision": .string(accepted ? "accepted" : "declined")]
         if let who { args["who"] = .string(who.rawValue) }
-        let result = try await call("event_decide_all", args)
+        let result = try await call("event_decide_all", .object(args))
         try? await refreshEvents()
         return EventJoining(result)
     }

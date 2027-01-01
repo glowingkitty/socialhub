@@ -67,6 +67,11 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         throw CoreError(envelope["error"].string ?? "core_failed")
     }
 
+    /// What Home shows (crates/socialhub-home through `sh_home`; docs/specs/home.md). Pure and quick.
+    static func home(_ op: String, _ input: JSONValue) throws -> JSONValue {
+        try op.withCString { op in try input.jsonText.withCString { try unwrap(sh_home(op, $0)) } }
+    }
+
     #if !os(watchOS)
     /// Where nobody speaks in 16 kHz mono `samples` (crates/socialhub-vad through `sh_voice_pause_cuts`;
     /// docs/specs/chat-files.md "Pauses"). Runs on the calling thread: call it off the main actor.

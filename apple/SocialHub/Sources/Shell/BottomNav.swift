@@ -35,10 +35,10 @@ struct BottomNav: View {
         let requests = model.guest.requests.count
         let items = AppSection.tabs.map { item in
             let count = item == .people ? requests : 0
-            return RefinedBarItem(id: item.rawValue, icon: icon(for: item), title: item.title, badge: PendingRequest.badge(count),
+            return RefinedBarItem(id: item.rawValue, icon: icon(for: item), title: item.title, lucide: item == .home ? .house : nil, badge: PendingRequest.badge(count),
                                   badgeLabel: count > 0 ? PendingRequest.badgeAccessibility(count) : nil)
         }
-        return RefinedBottomBar(items: items, current: active.rawValue, widthLimit: widthLimit) { id in
+        return RefinedBottomBar(items: items, current: active.tab.rawValue, widthLimit: widthLimit) { id in
             if let section = AppSection(rawValue: id) { select(section) }
         }
         .accessibilityHidden(obscured)

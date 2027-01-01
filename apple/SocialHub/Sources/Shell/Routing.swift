@@ -9,6 +9,7 @@ struct SectionRoot: View {
     let section: AppSection
     var body: some View {
         switch section {
+        case .home: HomeScreen()
         case .people: PeopleScreen()
         case .posts: PostsScreen()
         case .events: EventsScreen()

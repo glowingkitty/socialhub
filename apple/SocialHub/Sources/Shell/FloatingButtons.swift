@@ -82,7 +82,7 @@ struct FloatingButtons: View {
 
     private var addLabel: String {
         switch section {
-        case .people: L10n.Settings.addContact
+        case .people, .home: L10n.Settings.addContact
         case .posts: L10n.Shell.writePost
         case .events: L10n.Shell.addEvent
         case .spaces: L10n.Shell.addSpace

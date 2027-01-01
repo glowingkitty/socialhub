@@ -72,6 +72,7 @@ struct FilterPanel<Options: View>: View {
     /// "Search people" (web FilterPanel `SEARCH_KEYS`).
     private var searchLabel: String {
         switch section {
+        case .home: L10n.Home.search
         case .people: L10n.Shell.searchPeople
         case .posts: L10n.Shell.searchPosts
         case .events: L10n.Shell.searchEvents
@@ -84,6 +85,7 @@ struct FilterPanel<Options: View>: View {
     /// "Filter people" (web FilterPanel `FILTER_KEYS`).
     private var filterLabel: String {
         switch section {
+        case .home: L10n.Home.filter
         case .people: L10n.Shell.filterPeople
         case .posts: L10n.Shell.filterPosts
         case .events: L10n.Shell.filterEvents
