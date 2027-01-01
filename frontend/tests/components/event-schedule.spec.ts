@@ -8,7 +8,13 @@ test("the Congress schedule switches days and searches sessions across the progr
   const schedule = page.getByRole("region", { name: "Schedule" });
   await expect(schedule.getByRole("button", { name: "Sun, Dec 27", exact: true })).toHaveAttribute("aria-pressed", "true");
   await schedule.getByRole("button", { name: "Tue, Dec 29", exact: true }).click();
-  await expect(schedule.getByRole("button", { name: /Onesie Makers Meetup/ })).toContainText("16:00–17:00");
+  // Only what is near the screen is drawn: scroll until the session is there.
+  const meetup = schedule.getByRole("button", { name: /Onesie Makers Meetup/ });
+  await expect(async () => {
+    await page.evaluate(() => scrollBy(0, innerHeight * 0.8));
+    expect(await meetup.count()).toBe(1);
+  }).toPass({ intervals: [50] });
+  await expect(meetup).toContainText("16:00–17:00");
   await schedule.getByRole("searchbox", { name: "Find a session" }).fill("mental health meetup");
   const session = schedule.getByRole("button", { name: /AI and Mental Health Meetup/ });
   await expect(session).toContainText("17:30–18:30");
@@ -46,4 +52,18 @@ test("the schedule tells people to mark the conference before starring sessions"
   await expect(page.getByRole("note")).toHaveText("Mark 40C3 as Going or Interested first to star sessions");
   await preview(page, "EventSchedule");
   await expect(page.getByRole("note")).toHaveCount(0);
+});
+
+test("the schedule finds a talk by its words, whatever the hyphens, case, accents and order", async ({ page }) => {
+  await preview(page, "EventSchedule", "big");
+  const schedule = page.getByRole("region", { name: "Schedule" });
+  const field = schedule.getByRole("searchbox", { name: "Find a session" });
+  const talk = schedule.getByRole("button", { name: /End-to-End Encryption is not the End of the Story/ });
+  for (const words of ["end to end encryption", "ENCRYPTION  end-to-end", "story café zoe"]) {
+    await field.fill(words);
+    await expect(talk).toBeVisible();
+    await expect(schedule.getByRole("listitem")).toHaveCount(1);
+  }
+  await field.fill("end to end knitting");
+  await expect(schedule.getByText("No sessions found.")).toBeVisible();
 });
