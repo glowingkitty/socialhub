@@ -73,6 +73,7 @@ final class PlanStore {
             case "event": .event
             case "project": .project
             case "community": .community
+            case "message": .message
             case "horizon": .horizon(days: UpgradeReason.plusHorizonDays)
             case "general": .general
             default: .post

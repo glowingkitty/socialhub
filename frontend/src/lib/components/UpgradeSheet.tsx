@@ -43,6 +43,7 @@ const REASON_TITLE: Record<UpgradeReason, () => string> = {
   event: () => t("billing.upgradeReasonEvent"),
   project: () => t("billing.upgradeReasonProject"),
   community: () => t("billing.upgradeReasonCommunity"),
+  message: () => t("billing.upgradeReasonMessage"),
 };
 
 /** The pre-selected plan: Plus (recommended) to publish, Pro to plan events further ahead. */
@@ -86,7 +87,7 @@ export default function UpgradeSheet({ request, catalog, interval, onInterval, p
       {request.kind === "horizon" ? (
         request.days ? <p className="upgrade-lead">{t("billing.horizonBody", { days: request.days })}</p> : null
       ) : <>
-        <p className="upgrade-lead">{t("billing.upgradeLead")}</p>
+        <p className="upgrade-lead">{request.reason === "message" ? t("billing.upgradeMessageLead") : t("billing.upgradeLead")}</p>
         <p className="upgrade-every"><span className="upgrade-glyph"><ActionIcon name="calendar" /></span>{t("billing.upgradeEveryPlan")}</p>
       </>}
       {plans.length ? <>

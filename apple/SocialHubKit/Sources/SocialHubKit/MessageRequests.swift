@@ -238,6 +238,7 @@ public enum MessageRequestCopy {
         if message.contains("rate_limited") || message.contains("429") { return L10n.Requests.errRateLimited }
         if message.contains("message_request_waiting") { return L10n.Requests.errWaiting }
         if message.contains("already_connected") { return L10n.Requests.errConnected }
+        if message.contains("plan_required") { return L10n.Chats.requestsPlan }
         if message.contains("signup_required") { return L10n.Requests.errSignup }
         return L10n.Requests.errSend
     }

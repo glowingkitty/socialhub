@@ -897,6 +897,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   const country = countryLocation(state.place?.country) ?? (state.place?.country ? undefined : countryLocation(choices.country?.label));
   const suspended = future(state.standing?.suspended_until) || !!state.standing?.suspended;
   const paused = !suspended && future(state.standing?.public_posts_until);
+  // Public posts wait for one connection in person (docs/specs/posting.md).
+  const needsMeeting = !suspended && !paused && !!state.quota?.needs_meeting;
+  const publicBlocked = paused || needsMeeting;
   const working = state.publishing || !!state.preparing.length;
   const locked = state.publishing || suspended;
   const audiences = ALL_AUDIENCES.filter(([value]) => value !== "public" || REAL_BACKEND || preview?.publicAudience || state.poll);
@@ -1335,6 +1338,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     if (!REAL_BACKEND) return t("composer.errorSaveLocal");
     if (REFINED && /scheduled_/.test(message)) return friendlyError(error, t("schedule.saveError"));
     if (/public_posting_paused/.test(message)) return t("composer.errorPublicPaused");
+    if (/public_needs_meeting/.test(message)) return t("errors.publicNeedsMeeting");
     if (/account_suspended/.test(message)) return "";
     if (/post_rate_limited|429/.test(message)) return t("composer.errorRateLimited");
     if (/unsupported_public_document/.test(message)) return publicDocumentError();
@@ -1397,6 +1401,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       state.error = t("composer.errorPublicPausedUntil", { date: formatDate(state.standing?.public_posts_until) });
       return;
     }
+    if (state.audience === "public" && needsMeeting) return;
     if (guestAccount) {
       // Posts are shared from an account; the draft stays here meanwhile.
       state.error = t("composer.errorGuest");
@@ -1509,6 +1514,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     } catch (error) {
       if (!mounted.current) return;
       if (/account_suspended|public_posting_paused/.test(String((error as Error)?.message))) void loadStanding();
+      if (/public_needs_meeting/.test(String((error as Error)?.message))) void loadQuota();
       if (upgradeFromError(error, "post")) return;
       const quota = quotaError(error);
       if (quota) {
@@ -1534,6 +1540,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     : "composer.blockedHint");
   // Strikes stay private (owner decision, 30 Nov 2026): only an active restriction shows here.
   const restriction = !suspended ? ""
+    : state.standing?.freeze ? t("composer.restrictionReview")
     : state.standing?.review_pending
       ? future(state.standing?.suspended_until) ? t("composer.restrictionReviewNotBefore", { date: formatDate(state.standing?.suspended_until) }) : t("composer.restrictionReview")
       : t("composer.restrictionUntil", { date: formatDate(state.standing?.suspended_until) });
@@ -1543,7 +1550,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
   // text-only draft collapses to the one-line field when the composer is left (the text stays).
   const expanded = !!(state.textEngaged || state.picker === "audio" || state.audio || state.poll || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
   // Only near the limit (2 or fewer left); the server enforces it in the background.
-  const quotaText = engaged && !suspended && !state.blocked && !(paused && state.audience === "public")
+  const quotaText = engaged && !suspended && !state.blocked && !(publicBlocked && state.audience === "public")
     ? quotaNote(state.quota, state.audience) : "";
   // Text limit (owner decision, 29 Nov 2026): 2,200 characters like Instagram; the counter shows
   // from 2,000 and posting is blocked above the limit (the server refuses longer text too).
@@ -1596,9 +1603,9 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
     files.current.accept = accept;
     files.current.click();
   };
-  const boxAudiences = audiences.map(([value, label]) => ({ value, label: value === "met" ? t("composer.audienceMetShort") : t(label), paused: value === "public" && paused }));
+  const boxAudiences = audiences.map(([value, label]) => ({ value, label: value === "met" ? t("composer.audienceMetShort") : t(label), paused: value === "public" && publicBlocked }));
   const canPost = hasDraft && !pollBlocked && state.picker !== "audio" && !overText && !crossTextIssue && !state.publishing && !state.paidQuestion
-    && !state.locating && !suspended && !flaggedMedia && !textFlagged && !(paused && state.audience === "public") && !overQuota;
+    && !state.locating && !suspended && !flaggedMedia && !textFlagged && !(publicBlocked && state.audience === "public") && !overQuota;
   /** My own posts near a chosen time: the ones waiting, and today's from this device's list. */
   const nearbyPosts = (): NearbyPost[] => [
     ...displayedSchedules.items.filter(({ status }) => status !== "sent").map((item) => ({ id: item.id, at: item.due_at, text: item.body?.text ?? "" })),
@@ -1649,7 +1656,8 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       { icon: "clock", label: t("shell.later"), run: addable("scheduled") },
     ]} more={draftsApi ? [{ icon: "pencil", label: t("composer.drafts"), run: () => { state.draftsOpen = true; } }] : []} />}
     {state.picker === "audience" && <PostBoxAudienceSheet audiences={boxAudiences} audience={state.audience} onAudience={chooseAudience} onClose={() => { state.picker = ""; }}
-      note={paused ? t("composer.publicPausedDetails", { date: formatDate(state.standing?.public_posts_until) }) : undefined} />}
+      note={paused ? t("composer.publicPausedDetails", { date: formatDate(state.standing?.public_posts_until) })
+        : needsMeeting ? `${t("composer.needsMeeting")} ${t("composer.needsMeetingDetails")}` : undefined} />}
     <PlaceChooser open={state.picker === "location"} purpose="post" city={cityPlace} country={country?.label} photoPosition={photoPosition} onPick={pickPlace} onClose={() => { state.picker = ""; }} />
     <PlaceChooser open={state.picker === "event"} purpose="post" allow={["event"]} heading={t("places.kindEvent")}
       onPick={(choice) => { if (choice.kind === "event") setProject(choice.mention); }} onClose={() => { state.picker = ""; }} />
@@ -1857,7 +1865,7 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
               onClick={() => { state.picker = state.picker === "audio" ? "" : "audio"; }}><ComposerActionIcon icon="microphone" /></button>
           {hasDraft && !pollBlocked && state.picker !== "audio" && !overText && !crossTextIssue
             && !state.publishing && !state.paidQuestion && !state.locating && !suspended && !flaggedMedia && !textFlagged
-            && !(paused && state.audience === "public") && !overQuota &&
+            && !(publicBlocked && state.audience === "public") && !overQuota &&
               <button type="submit" {...holdToSchedule} className="button primary composer-submit">{t("composer.post")}</button>}
         </ComposerActionRow>
       </div>}
@@ -1890,11 +1898,12 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
         footer={<button type="button" className="button primary" onClick={() => { state.picker = ""; }}>{t("common.done")}</button>}>
         <div className="composer-audience-options">
           {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
-            disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-audience-paused" : undefined}
+            disabled={value === "public" && publicBlocked} aria-describedby={value === "public" && publicBlocked ? id + "-audience-paused" : undefined}
             onClick={() => { chooseAudience(value); if (value !== "public" || !crossOn) state.picker = ""; }}>
             <AudienceIcon kind={value} />{t(label)}
           </button>)}
         </div>
+        {needsMeeting && <p id={id + "-audience-paused"} className="composer-status">{t("composer.needsMeeting")} {t("composer.needsMeetingDetails")}</p>}
         {paused && <p id={id + "-audience-paused"} className="composer-status">{t("composer.publicPausedDetails", { date: formatDate(state.standing?.public_posts_until) })}</p>}
         {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} mode={crossMode} selected={crossSelected}
           kinds={state.media.map((item) => item.kind)} problems={state.crossProblems}
@@ -1915,6 +1924,10 @@ export default function PostComposer({ onPublished, preview, shareReference, sha
       {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status" data-paused-notice>
         <p><strong>{t("composer.publicPaused", { date: formatDate(state.standing?.public_posts_until) })}</strong></p>
         <p>{t("composer.publicPausedPrivateOk")}</p>
+      </div>}
+      {needsMeeting && state.audience === "public" && !state.blocked && <div className="composer-notice" role="status" data-needs-meeting>
+        <p><strong>{t("composer.needsMeeting")}</strong></p>
+        <p>{t("composer.needsMeetingDetails")}</p>
       </div>}
       {state.picker === "project" && <BottomSheet heading={t("composer.yourProjects")} onClose={() => { state.picker = ""; }}>
         <div className="composer-picker">

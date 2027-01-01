@@ -1,5 +1,5 @@
 /**
- * Priority report reasons (owner decision 6 Dec 2026, fix 7; docs/specs/report-evidence.md
+ * More priority report reasons, next to threats and hate (owner decision 6 Dec 2026, fix 7; docs/specs/report-evidence.md
  * "Priority reports"): intimate-image abuse, fake images, impersonation and child safety. A
  * person reviews them first. The same words are used in the report dialog, the post report
  * sheet and the removal request form; the Apple app mirrors them in `ReportReasons.swift`.
@@ -14,7 +14,7 @@ export const IMPERSONATION: PlainKey = "moderation.reasonImpersonation";
 export const CHILD_SAFETY: PlainKey = "moderation.reasonChildSafety";
 
 /** The priority reasons in the order they are shown (labels are message keys: `t(label)`). */
-export const PRIORITY_REASONS: [Exclude<ReportCategory, "harassment" | "hate" | "violence" | "sexual" | "spam" | "other">, PlainKey][] = [
+export const PRIORITY_REASONS: [Exclude<ReportCategory, "harassment" | "hate" | "threat" | "violence" | "sexual" | "spam" | "other">, PlainKey][] = [
   ["intimate_image", INTIMATE_IMAGE],
   ["sextortion", SEXTORTION],
   ["fake_image", FAKE_IMAGE],

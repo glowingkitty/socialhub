@@ -5,6 +5,8 @@
   "upgradeReasonEvent": "Creating events needs a subscription",
   "upgradeReasonProject": "Creating projects needs a subscription",
   "upgradeReasonCommunity": "Hosting a community needs a subscription",
+  "upgradeReasonMessage": "Message requests need a subscription",
+  "upgradeMessageLead": "This keeps spam and threats out of people’s requests. Chats with people you’ve met stay free.",
   "upgradeLead": "Free accounts chat, read and join. Publishing is part of every plan.",
   "upgradeEveryPlan": "Every plan: unlimited events and projects, and your own communities",
   "upgradeChoose": "Choose a plan",

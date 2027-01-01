@@ -814,6 +814,8 @@ struct RequestComposer: View {
                 Haptics.success()
                 AccessibilityNotification.Announcement(MessageRequestCopy.requestWaiting(chat.title)).post()
             } catch {
+                // No plan: the upgrade sheet opens over the chat.
+                if PlanStore.shared.handle(error, reason: .message) != nil { return }
                 let message = MessageRequestCopy.error((error as? CoreError)?.raw ?? String(describing: error))
                 model.notify(message)
             }

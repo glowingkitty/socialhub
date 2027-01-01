@@ -412,6 +412,7 @@
   "requestsWaiting": "Diese Person hat dir schon eine Anfrage geschickt. Schau unter Leute.",
   "requestsConnected": "Ihr seid schon verbunden. Öffne stattdessen euren Chat.",
   "requestsSignup": "Registrier dich, um Nachrichtenanfragen zu senden.",
+  "requestsPlan": "Nachrichtenanfragen brauchen ein Abo.",
   "requestsTooLong": "Bitte unter {max} Zeichen bleiben.",
   "requestsSendError": "Senden hat nicht geklappt. Versuch es noch mal.",
   "youMetAt": "Ihr habt euch bei {place} getroffen",

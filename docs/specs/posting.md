@@ -417,8 +417,8 @@ published, so:
 - **Only repeated attempts count:** the third attempt not yet counted within 7 days gives one
   strike and those three count towards it (`rejected_attempts.strike_id`), so attempts 4–6 give
   the second, and so on. `moderation.attempt.strike` says whether this attempt gave one.
-- **Exception: credible threats of violence** (category `threat`) give a strike at once, even as
-  an attempt. Other categories (graphic violence, nudity, spam, …) stay lenient. Known CSAM is
+- **Exception: credible threats of violence** (category `threat`) give a strike and freeze the
+  account at once, even as an attempt (see "Freeze"). Other categories (graphic violence, nudity, spam, …) stay lenient. Known CSAM is
   unchanged (immediate suspension, csam.rs).
 - Attempts are stored minimally in `rejected_attempts` (account, time, category, the attempted
   post's opaque id; kept 30 days). The content stays only in the admin-only `rejected_posts`
@@ -461,6 +461,31 @@ strike**, however many people report it; an edited version is a new version.
 
 `next_step` in `GET /me/moderation` says this in plain words for the account's active strikes
 (the email and the pinned hidden post use the same text).
+
+### Freeze
+
+Owner decision, 1 Jan 2027: a **verified** credible threat freezes the account at once, without
+waiting for a third strike or for a person (`strikes.rs` `freeze`, table `account_freezes`).
+
+- **Verified** means the server checked the content itself: a rejected attempt to publish a threat,
+  or a reported public post or comment, or a private post whose disclosed key opens the signed post
+  ([report-evidence.md](report-evidence.md)). Reports of chats, profiles and message requests are
+  unverified: they go to a person and **never** freeze, strike or suspend anyone. A single word in
+  an interest tag gives a strike, never a freeze.
+- **Frozen** is what suspended means: no posts, comments, message requests or new connections;
+  reading and existing chats go on. It has no end date: only a person lifts it. Removing other
+  strikes, the strike's 30 days and the retention jobs leave it in place. A frozen account that is
+  deleted leaves the usual hold on its email for at least 30 days.
+- **The person is told** at once by email, push and a notice (`kind: account_frozen`), with the
+  category and never who reported it. Settings → Moderation status shows it first.
+- **"This is wrong"** asks for a human review, **once per freeze** (`POST /me/moderation/freeze/review
+  {note}`, web-core op `moderation_freeze_review`). Asking again, also through the post's appeal,
+  returns the same request. Upheld, the freeze and its strikes go and the post comes back; rejected,
+  the account stays frozen until a person lifts it. A later freeze has its own request.
+- `GET /me/moderation` → `freeze: {id, category, created_at, review: null|open|rejected,
+  can_request_review}` or `null`.
+- **The admin** is emailed with ids only (no content, no name). `moderation lift <account>` ends the
+  freeze and removes its strikes.
 
 Nothing deletes an account for moderation, not even a third strike. Only a person decides, after
 the review; the inactive-guest cleanup skips any account that is suspended, waiting for review or
@@ -514,6 +539,17 @@ revoke  @bob                  spam            2026-11-24  strike 9a1e…  (count
 keep    @bob                  hate            2026-11-28  strike c33d…  (3 rejected attempts within 7 days: one strike)
 2 revoked, 1 kept, 2 accounts (dry run: nothing changed)
 ```
+
+## Public posting after one meeting
+
+Owner decision, 1 Jan 2027 (`public_access.rs`): besides the plan, public posts, events and projects
+(also a post changed to public) need **one connection made in person by a scanned code**. The other
+person must have, or have had, a plan (a gift month counts), so a second free account of one's own
+does not open it. "We've met" in a chat does not count. Once earned it stays
+(`accounts.public_unlocked_at`), also after disconnecting; accounts that had published publicly
+before keep it (migration 0139). Public comments, Met and Close friends posts need no meeting.
+Refusal: `403 public_needs_meeting`; `GET /me/quota` has `needs_meeting`, so the composer says up front
+what is missing and how to get it.
 
 ## Reports
 

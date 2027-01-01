@@ -47,7 +47,7 @@ test('report sheet: the categories, picking one sends it, and the answer comes a
   await seed(page, [spam]);
   await page.goto('/#posts');
   const { sheet } = await report(page, 'seed-spam');
-  await expect(sheet.locator('.report-sheet-category')).toHaveText(['Harassment', 'Hate', 'Violence', 'Sexual content', 'Intimate image shared without consent', 'Threatening to share intimate images (sextortion)', 'Fake or AI image of me', 'Child safety', 'Spam or ads', 'Other']);
+  await expect(sheet.locator('.report-sheet-category')).toHaveText(['Harassment', 'Hate', 'Threat of violence', 'Violence', 'Sexual content', 'Intimate image shared without consent', 'Threatening to share intimate images (sextortion)', 'Fake or AI image of me', 'Child safety', 'Spam or ads', 'Other']);
   await expect(sheet.getByRole('button', { name: 'Send report' })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Spam or ads' }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Checking…' })).toBeVisible();
@@ -140,7 +140,7 @@ test('editing: an edited mark, and a blocked public edit keeps the old text with
   await expect(menu.locator('[data-no-strikes]')).toHaveText('No active strikes.');
 });
 
-test('stopped attempts: one gives no strike, three within 7 days give one, a threat counts at once (Settings only)', async ({ page }) => {
+test('stopped attempts: one gives no strike, three within 7 days give one, a threat freezes at once (Settings only)', async ({ page }) => {
   await seed(page, [own]);
   await page.goto('/#posts');
   const dialog = page.getByRole('dialog', { name: 'Edit post' });
@@ -175,7 +175,12 @@ test('stopped attempts: one gives no strike, three within 7 days give one, a thr
   await menu.getByRole('button', { name: 'Moderation status' }).click();
   await expect(menu).toContainText('3 posts stopped before publishing within 7 days.');
   await expect(menu).toContainText('Threat of violence');
-  await expect(menu.locator('[data-restriction]')).toContainText(/Public posting is paused until/);
+  const freeze = menu.locator('[data-freeze]');
+  await expect(freeze).toContainText('Your account is frozen');
+  await freeze.getByRole('button', { name: 'This is wrong' }).click();
+  await freeze.getByRole('button', { name: 'Ask a person to review it' }).click();
+  await expect(freeze).toContainText('You asked for a review.');
+  await expect(freeze.getByRole('button')).toHaveCount(0);
 });
 
 test('comments: the post author deletes any comment, links from people who have not met them stay plain, public comments are checked first', async ({ page }) => {

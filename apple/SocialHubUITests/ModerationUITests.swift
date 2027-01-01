@@ -233,7 +233,15 @@ final class ModerationUITests: SocialHubUITestCase {
         openModerationStatus(app)
         waitFor(app.staticTexts["3 posts stopped before publishing within 7 days."])
         XCTAssertTrue(text(app, containing: "Threat of violence").exists)
-        XCTAssertTrue(element(app, "moderation-restriction-text").label.hasPrefix("Public posting is paused until"))
+        // A threat freezes at once, with one request for a human review.
+        waitFor(element(app, "freeze-title"))
+        XCTAssertFalse(element(app, "moderation-restriction").exists)
+        app.buttons["freeze-wrong"].tap()
+        waitFor(app.buttons["freeze-send"])
+        app.buttons["freeze-send"].tap()
+        waitFor(element(app, "freeze-review-state"))
+        XCTAssertEqual(element(app, "freeze-review-state").label, "You asked for a review. A person will look at it.")
+        XCTAssertFalse(app.buttons["freeze-wrong"].exists)
     }
 
     /// Settings → Moderation status: strikes with when they end and Appeal, the next step, hidden
@@ -267,6 +275,12 @@ final class ModerationUITests: SocialHubUITestCase {
         waitFor(paused.staticTexts["3 posts stopped before publishing within 7 days."])
         snapshot(paused, "\(device)-light-moderation-status-paused")
         paused.terminate()
+
+        let frozen = seeded("statusFrozen")
+        openModerationStatus(frozen)
+        waitFor(frozen.buttons["freeze-wrong"])
+        snapshot(frozen, "\(device)-light-moderation-status-frozen")
+        frozen.terminate()
 
         let none = launch(section: "posts")
         openModerationStatus(none)

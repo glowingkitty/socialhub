@@ -454,8 +454,10 @@ export interface MessageParams {
   "billing.upgradeEveryPlan": undefined;
   "billing.upgradeFreeStays": undefined;
   "billing.upgradeLead": undefined;
+  "billing.upgradeMessageLead": undefined;
   "billing.upgradeReasonCommunity": undefined;
   "billing.upgradeReasonEvent": undefined;
+  "billing.upgradeReasonMessage": undefined;
   "billing.upgradeReasonPost": undefined;
   "billing.upgradeReasonProject": undefined;
   "billing.upgradeTitle": undefined;
@@ -1136,6 +1138,7 @@ export interface MessageParams {
   "chats.requestWaiting": { "name": string | number };
   "chats.requestsConnected": undefined;
   "chats.requestsOff": undefined;
+  "chats.requestsPlan": undefined;
   "chats.requestsRateLimited": undefined;
   "chats.requestsSendError": undefined;
   "chats.requestsSignup": undefined;
@@ -1457,6 +1460,8 @@ export interface MessageParams {
   "composer.mediaFlaggedFix": { "count": number };
   "composer.namingPlace": undefined;
   "composer.nearCity": { "city": string | number };
+  "composer.needsMeeting": undefined;
+  "composer.needsMeetingDetails": undefined;
   "composer.oneCover": undefined;
   "composer.openProfile": { "name": string | number; "service": string | number };
   "composer.osmNote": undefined;
@@ -1752,6 +1757,12 @@ export interface MessageParams {
   "drawing.tools": undefined;
   "drawing.unavailable": undefined;
   "drawing.undo": undefined;
+  "email.accountFrozenButton": undefined;
+  "email.accountFrozenFooter": undefined;
+  "email.accountFrozenHeading": undefined;
+  "email.accountFrozenReview": undefined;
+  "email.accountFrozenSubject": { "product": string | number };
+  "email.accountFrozenText": { "category": string | number };
   "email.alertBackupCodeUsed": undefined;
   "email.alertBackupCodeUsedText": undefined;
   "email.alertBackupCodesChanged": undefined;
@@ -1969,6 +1980,7 @@ export interface MessageParams {
   "errors.profileRequired": undefined;
   "errors.publicInterestsNeedAccount": undefined;
   "errors.publicListingsUnavailable": undefined;
+  "errors.publicNeedsMeeting": undefined;
   "errors.publicPostingPaused": undefined;
   "errors.publicPostsUnavailable": undefined;
   "errors.qrClockSkew": undefined;
@@ -3614,6 +3626,15 @@ export interface MessageParams {
   "moderation.encryptedProfile": undefined;
   "moderation.encryptedProject": undefined;
   "moderation.encryptedSticker": undefined;
+  "moderation.frozenAskOnce": undefined;
+  "moderation.frozenAsked": undefined;
+  "moderation.frozenBody": undefined;
+  "moderation.frozenKept": undefined;
+  "moderation.frozenNote": undefined;
+  "moderation.frozenSend": undefined;
+  "moderation.frozenSendError": undefined;
+  "moderation.frozenTitle": undefined;
+  "moderation.frozenWrong": undefined;
   "moderation.hiddenForYou": undefined;
   "moderation.hiddenPosts": undefined;
   "moderation.hiddenRemoved": undefined;
@@ -3648,6 +3669,7 @@ export interface MessageParams {
   "moderation.nextStepSuspended": undefined;
   "moderation.noStrikes": undefined;
   "moderation.noticeCommentHidden": undefined;
+  "moderation.noticeFrozen": undefined;
   "moderation.noticePostHidden": undefined;
   "moderation.noticeReported": { "category": string | number };
   "moderation.personBlocked": { "name": string | number };
@@ -3711,6 +3733,7 @@ export interface MessageParams {
   "moderation.reviewRequested": undefined;
   "moderation.reviewSent": undefined;
   "moderation.ruleAttempts": undefined;
+  "moderation.ruleFreeze": undefined;
   "moderation.ruleSecond": undefined;
   "moderation.ruleThird": undefined;
   "moderation.ruleWarning": undefined;
@@ -3845,6 +3868,8 @@ export interface MessageParams {
   "notifications.moderationBody": undefined;
   "notifications.moderationBodyPush": undefined;
   "notifications.moderationCommentHidden": undefined;
+  "notifications.moderationFrozen": undefined;
+  "notifications.moderationFrozenBody": undefined;
   "notifications.moderationPostHidden": undefined;
   "notifications.newMessage": undefined;
   "notifications.newMessageGroup": undefined;
@@ -5686,6 +5711,9 @@ export interface MessageParams {
   "server.monthShort8": undefined;
   "server.monthShort9": undefined;
   "server.nextStepFirst": undefined;
+  "server.nextStepFrozen": undefined;
+  "server.nextStepFrozenAsked": undefined;
+  "server.nextStepFrozenKept": undefined;
   "server.nextStepSecond": undefined;
   "server.nextStepSecondUntil": { "date": string | number };
   "server.nextStepThird": undefined;
@@ -5703,6 +5731,7 @@ export interface MessageParams {
   "server.reportRemoved": undefined;
   "server.reportReview": undefined;
   "server.reportUnavailable": undefined;
+  "server.restrictionFrozen": undefined;
   "server.restrictionPublicPause": undefined;
   "server.restrictionReview": undefined;
   "server.restrictionSuspended": undefined;

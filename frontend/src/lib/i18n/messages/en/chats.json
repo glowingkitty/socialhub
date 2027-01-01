@@ -412,6 +412,7 @@
   "requestsWaiting": "They already sent you a request. Look in People.",
   "requestsConnected": "You’re already connected. Open your chat instead.",
   "requestsSignup": "Sign up to send message requests.",
+  "requestsPlan": "Message requests need a subscription.",
   "requestsTooLong": "Keep it under {max} characters.",
   "requestsSendError": "Couldn’t send it. Try again.",
   "youMetAt": "You met at {place}",

@@ -1,7 +1,8 @@
 /**
  * The account's billing status for the whole app, and the upgrade sheet's request
  * (docs/specs/subscriptions.md "Owner decisions, 14 Dec 2026"): a Free account chats, reads and
- * joins; publishing (root posts, events, projects, communities) needs Plus. The server enforces
+ * joins; publishing (root posts, events, projects, communities) and message requests (owner,
+ * 1 Jan 2027) need Plus. The server enforces
  * it (402 `plan_required`, `plan_horizon`); this only opens the upgrade sheet in context, where
  * someone tries to publish, instead of the creation flow. No banners.
  */
@@ -10,7 +11,7 @@ import { backend } from "./backend";
 import { errorCode, horizonDays } from "./backend/errors";
 import type { BillingStatus } from "./billing";
 
-export type UpgradeReason = "post" | "event" | "project" | "community";
+export type UpgradeReason = "post" | "event" | "project" | "community" | "message";
 export type UpgradeRequest =
   | { kind: "plan"; reason?: UpgradeReason }
   /** An event starts later than the plan's horizon allows; `days` once known. */

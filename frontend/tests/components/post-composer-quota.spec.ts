@@ -63,3 +63,11 @@ test('a public video counts as 5 photo units; Met and Close friends can still ha
   await expect(note).toHaveCount(0);
   await expect(form.getByRole('button', { name: 'Post', exact: true })).toBeEnabled();
 });
+
+test('public posts wait for one connection in person; other audiences post right away', async ({ page }) => {
+  const form = await open(page, 'needsMeeting');
+  const note = form.locator('[data-needs-meeting]');
+  await expect(note).toContainText('To post publicly, connect with one person in person first.');
+  await expect(note).toContainText('scan each other’s code');
+  await expect(form.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
+});

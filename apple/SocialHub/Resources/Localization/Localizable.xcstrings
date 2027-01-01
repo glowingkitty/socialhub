@@ -8038,6 +8038,23 @@
         }
       }
     },
+    "billing.upgradeMessageLead": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This keeps spam and threats out of people’s requests. Chats with people you’ve met stay free."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "So bleiben Spam und Drohungen aus den Anfragen anderer heraus. Chats mit Leuten, die du getroffen hast, bleiben kostenlos."
+          }
+        }
+      }
+    },
     "billing.upgradeReasonCommunity": {
       "extractionState": "manual",
       "localizations": {
@@ -8068,6 +8085,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Events erstellen braucht ein Abo"
+          }
+        }
+      }
+    },
+    "billing.upgradeReasonMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message requests need a subscription"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenanfragen brauchen ein Abo"
           }
         }
       }
@@ -20139,6 +20173,23 @@
         }
       }
     },
+    "chats.requestsPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message requests need a subscription."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenanfragen brauchen ein Abo."
+          }
+        }
+      }
+    },
     "chats.requestsRateLimited": {
       "extractionState": "manual",
       "localizations": {
@@ -25905,6 +25956,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "In der Nähe von %1$@"
+          }
+        }
+      }
+    },
+    "composer.needsMeeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To post publicly, connect with one person in person first."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um öffentlich zu posten, verbinde dich zuerst mit einer Person vor Ort."
+          }
+        }
+      }
+    },
+    "composer.needsMeetingDetails": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meet someone and scan each other’s code, once. They need a plan, or must have had one. Met and Close friends posts work right away."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triff jemanden und scannt einmal euren Code. Die Person braucht ein Abo oder muss schon eins gehabt haben. Beiträge für „Getroffen“ und „Enge Freunde“ gehen sofort."
           }
         }
       }
@@ -33209,6 +33294,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die öffentlichen Einträge konnten nicht geladen werden."
+          }
+        }
+      }
+    },
+    "errors.publicNeedsMeeting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To publish publicly, first connect with one person in person by scanning a code. They need a plan, or must have had one."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um öffentlich zu veröffentlichen, verbinde dich zuerst vor Ort mit einer Person, indem ihr einen Code scannt. Die Person braucht ein Abo oder muss schon eins gehabt haben."
           }
         }
       }
@@ -62309,6 +62411,159 @@
       },
       "comment": "moderation/legal wording (what leaves the device)"
     },
+    "moderation.frozenAskOnce": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can ask once for a person to review this."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst einmal um eine Prüfung durch eine Person bitten."
+          }
+        }
+      }
+    },
+    "moderation.frozenAsked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You asked for a review. A person will look at it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast um eine Prüfung gebeten. Eine Person sieht es sich an."
+          }
+        }
+      }
+    },
+    "moderation.frozenBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something you wrote was found to be a threat of violence. You can’t post, comment, send message requests or make new connections. You can still read and chat with the people you know."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwas, das du geschrieben hast, wurde als Gewaltandrohung eingestuft. Du kannst nichts posten, nicht kommentieren, keine Nachrichtenanfragen senden und keine neuen Verbindungen knüpfen. Lesen und mit Leuten chatten, die du kennst, geht weiter."
+          }
+        }
+      }
+    },
+    "moderation.frozenKept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A person reviewed it, and your account stays frozen."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Person hat es geprüft. Dein Konto bleibt eingefroren."
+          }
+        }
+      }
+    },
+    "moderation.frozenNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why is this wrong? (optional)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warum stimmt es nicht? (optional)"
+          }
+        }
+      }
+    },
+    "moderation.frozenSend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask a person to review it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um Prüfung durch eine Person bitten"
+          }
+        }
+      }
+    },
+    "moderation.frozenSendError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your request could not be sent. Please try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Bitte konnte nicht gesendet werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "moderation.frozenTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account is frozen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto ist eingefroren"
+          }
+        }
+      }
+    },
+    "moderation.frozenWrong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is wrong"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das stimmt nicht"
+          }
+        }
+      }
+    },
     "moderation.hiddenForYou": {
       "extractionState": "manual",
       "localizations": {
@@ -62918,6 +63173,23 @@
         }
       },
       "comment": "moderation/legal wording"
+    },
+    "moderation.noticeFrozen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account was frozen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto wurde eingefroren"
+          }
+        }
+      }
     },
     "moderation.noticePostHidden": {
       "extractionState": "manual",
@@ -64028,6 +64300,23 @@
         }
       },
       "comment": "moderation/legal wording"
+    },
+    "moderation.ruleFreeze": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A credible threat of violence freezes your account at once, until a person lifts it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine glaubhafte Gewaltandrohung friert dein Konto sofort ein, bis eine Person es freigibt."
+          }
+        }
+      }
     },
     "moderation.ruleSecond": {
       "extractionState": "manual",
@@ -66608,6 +66897,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Kommentar wurde ausgeblendet"
+          }
+        }
+      }
+    },
+    "notifications.moderationFrozen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account is frozen"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto ist eingefroren"
+          }
+        }
+      }
+    },
+    "notifications.moderationFrozenBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See why, and what you can do."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieh dir den Grund an und was du tun kannst."
           }
         }
       }

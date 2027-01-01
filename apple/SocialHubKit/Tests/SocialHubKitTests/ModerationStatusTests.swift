@@ -106,6 +106,31 @@ final class ModerationStatusTests: XCTestCase {
                        "A post stopped before publishing (a threat of violence).")
     }
 
+    /// A threat freezes at once, with one review request and no pause or next-step text beside it.
+    func testAThreatFreezesWithOneReviewRequest() {
+        var store = DemoModerationStore()
+        store.attempt(postId: "t", category: "threat", reason: "r", now: now)
+        let frozen = store.standing(now: now)
+        XCTAssertTrue(frozen.suspended(now: now))
+        XCTAssertNotNil(frozen.freeze)
+        XCTAssertNil(frozen.freeze?.review)
+        XCTAssertEqual(ModerationCopy.nextStep(frozen), "")
+        XCTAssertEqual(ModerationCopy.restriction(frozen, now: now), "")
+        XCTAssertEqual(ComposerCopy.restriction(frozen, now: now), L10n.Composer.restrictionReview)
+        store.freezeReview()
+        XCTAssertEqual(store.standing(now: now).freeze?.review, "open")
+    }
+
+    func testFreezeParsesFromTheServer() {
+        let standing = ModerationStanding(["active_strikes": 1, "suspended": true, "freeze": ["id": "f", "category": "threat", "review": .null],
+                                           "notices": [["id": "n", "kind": "account_frozen", "post_id": "p", "category": "threat", "link": "/?moderation=status"]]])
+        XCTAssertEqual(standing?.freeze, AccountFreeze(id: "f"))
+        let notice = standing?.notices.first
+        XCTAssertEqual(notice.map(ModerationCopy.noticeTitle), "Your account was frozen")
+        XCTAssertEqual(notice.map(ModerationCopy.bannerTitle), "Your account is frozen")
+        XCTAssertNil(ModerationStanding(["active_strikes": 0, "freeze": .null])?.freeze)
+    }
+
     func testOldStoresWithoutAttemptsStillLoad() throws {
         let old = Data(#"{"answers":{},"strikes":[],"reviews":["r1"]}"#.utf8)
         let store = try JSONDecoder().decode(DemoModerationStore.self, from: old)

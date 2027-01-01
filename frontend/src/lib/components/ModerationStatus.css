@@ -13,3 +13,6 @@
 .moderation-rules { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 4px; }
 .moderation-status-empty { color: var(--muted, var(--ink)); }
 .moderation-notices .button { justify-self: start; min-height: 44px; box-shadow: var(--shadow); }
+.moderation-freeze { padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-soft); }
+.moderation-freeze .button { justify-self: start; min-height: 44px; }
+.moderation-freeze textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; }

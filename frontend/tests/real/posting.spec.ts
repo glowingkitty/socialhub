@@ -145,32 +145,32 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(article(c, closeText)).toHaveCount(0);
     captions.endStep('Alice deletes her close-friends post; it is gone for Carol too.');
 
-    await publish(page, 'I know where you live.', 'public', undefined, 'blocked');
+    await publish(page, 'Buy now: limited offer!', 'public', undefined, 'blocked');
     // Never stored as a post: it stays in the composer with the reason and the flagged text
     // highlighted. Strikes are private: the composer never mentions them (Settings only).
     const composer = page.getByRole('form', { name: 'Create a post' });
     const warning = composer.getByRole('alert').filter({ hasText: 'This post violates the community guidelines' });
-    await expect(warning).toContainText('This post violates the community guidelines: threat of violence');
+    await expect(warning).toContainText('This post violates the community guidelines: spam or advertising');
     await expect(warning).toContainText('Change the highlighted text');
     await expect(composer).not.toContainText(/strike|warning|violation within/i);
     const field = composer.getByRole('textbox', { name: 'Your post' });
-    await expect(field).toHaveValue('I know where you live.');
+    await expect(field).toHaveValue('Buy now: limited offer!');
     await expect(field).toHaveAttribute('data-flagged', 'true');
-    await expect(composer.locator('[data-flag-note="text"]')).toContainText('threat of violence');
+    await expect(composer.locator('[data-flag-note="text"]')).toContainText('spam or advertising');
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await expect(composer.getByRole('link', { name: 'Community Guidelines' })).toBeVisible();
     await expect(composer.getByRole('button', { name: 'Edit and try again' })).toBeVisible();
-    await expect(page.locator('[data-pinned-post]')).not.toContainText('I know where you live.');
-    await expect(article(page, 'I know where you live.')).toHaveCount(0);
+    await expect(page.locator('[data-pinned-post]')).not.toContainText('Buy now: limited offer!');
+    await expect(article(page, 'Buy now: limited offer!')).toHaveCount(0);
     await composer.scrollIntoViewIfNeeded();
     await settled(page);
     await page.screenshot({ path: info.outputPath('blocked-public-post.png'), scale: 'css' });
     await b.reload();
     await expect(article(b, metText)).toBeVisible();
-    await expect(article(b, 'I know where you live.')).toHaveCount(0);
+    await expect(article(b, 'Buy now: limited offer!')).toHaveCount(0);
     await composer.getByRole('button', { name: 'Discard post' }).click();
     await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('');
-    captions.endStep('A threatening public post is checked before anyone sees it: it stays in Alice’s composer with the text highlighted and the reason, without any strike talk.');
+    captions.endStep('An advertising public post is checked before anyone sees it: it stays in Alice’s composer with the text highlighted and the reason, without any strike talk.');
 
     // A flagged image (the mock blocks a mostly magenta picture as graphic violence): marked
     // "Remove this image", Post waits, and the same image attached again is caught here.
@@ -200,6 +200,9 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(composer.getByRole('button', { name: 'Post', exact: true })).toHaveCount(0);
     await composer.getByRole('button', { name: 'Discard post' }).click();
     await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('');
+    // A threat is never published either, and freezes the account at once.
+    await publish(page, 'I know where you live.', 'public', undefined, 'blocked');
+    await expect(composer.locator('[data-suspended-notice]')).toContainText('once a person has reviewed it');
     // On a wide screen the composer is also inline in the feed; close the sheet if it is open.
     const sheet = page.getByRole('dialog', { name: 'Create post' });
     if (await sheet.isVisible()) {
@@ -211,7 +214,7 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     // On a phone the open box hides the top bar: close it first (refined design).
     const closeBox = composer.getByRole('button', { name: 'Close, keep as draft' });
     if (await closeBox.isVisible()) await closeBox.click();
-    // The threat counted at once (a credible threat of violence); details only in Settings.
+    // Frozen: why, and the one request for a human review, only in Settings.
     await openSettings(page, 'Account and profile');
     const settingsMenu = page.getByRole('dialog', { name: 'Settings' });
     await settingsMenu.getByRole('button', { name: 'Moderation status' }).click();
@@ -219,7 +222,13 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(strikes).toHaveCount(1);
     await expect(strikes.first()).toContainText('Threat of violence');
     await expect(strikes.first()).toContainText(/Counts until \d+ \w+ 20\d\d/);
-    await expect(strikes.first().getByRole('button', { name: 'Appeal' })).toBeVisible();
+    const freeze = settingsMenu.locator('[data-freeze]');
+    await expect(freeze).toContainText('Your account is frozen');
+    await freeze.getByRole('button', { name: 'This is wrong' }).click();
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('account-frozen.png'), scale: 'css' });
+    await freeze.getByRole('button', { name: 'Ask a person to review it' }).click();
+    await expect(freeze).toContainText('You asked for a review. A person will look at it.');
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
 

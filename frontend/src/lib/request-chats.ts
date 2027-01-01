@@ -31,6 +31,7 @@ export function messageRequestError(message: string) {
   if (/rate_limited|429/.test(message)) return t("chats.requestsRateLimited");
   if (/message_request_waiting/.test(message)) return t("chats.requestsWaiting");
   if (/already_connected/.test(message)) return t("chats.requestsConnected");
+  if (/plan_required/.test(message)) return t("chats.requestsPlan");
   if (/signup_required/.test(message)) return t("chats.requestsSignup");
   if (/too_long|invalid_text/.test(message)) return t("chats.requestsTooLong", { max: MESSAGE_REQUEST_CHARS });
   return t("chats.requestsSendError");

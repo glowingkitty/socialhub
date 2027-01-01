@@ -28,6 +28,8 @@ export interface PostQuota {
   quotas: Record<QuotaName, QuotaMetric> & { profile_checks?: QuotaMetric };
   /** The plan may publish (Plus and higher); missing from older servers. */
   publishes?: boolean;
+  /** Public posts wait for one connection in person by a scanned code (owner, 1 Jan 2027). */
+  needs_meeting?: boolean;
   /** Everything stored at once (bytes); `limit` null means no cap. */
   storage?: { limit: number | null; used: number; left: number | null };
   /** How far ahead an event may start under this plan, in days. */

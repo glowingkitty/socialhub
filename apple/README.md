@@ -3,6 +3,14 @@
 SwiftUI app matching the web UI demo (`frontend/`, deployed at the Vercel demo) screen for
 screen, with native-only extras. Rules for agents: [AGENTS.md](AGENTS.md).
 
+## Protect people from threats (1 Jan 2027)
+
+Web and Apple have the same states: Moderation status while frozen (`AccountFreezeView`, web
+`AccountFreeze.tsx`; `moderation-status-frozen`), "This is wrong" with one review request, the
+composer's note before the first meeting (`needsMeeting`), the upgrade sheet for message requests
+and "Threat of violence" in the report sheet. Legal versions `2027-01-01-draft`: everyone accepts
+again once. No differences besides the local notification instead of the web push.
+
 ## Learn more page: Apple pending (24 Dec 2026)
 
 Owner (23 Dec 2026): the Learn more explainer (docs/specs/learn-more.md) ships on production web

@@ -67,7 +67,7 @@ struct UpgradeSheet: View {
                 if case .horizon(let days) = reason {
                     paragraph(L10n.Billing.horizonBody(days: days)).accessibilityIdentifier("upgrade-horizon")
                 } else {
-                    paragraph(L10n.Billing.upgradeLead).accessibilityIdentifier("upgrade-lead")
+                    paragraph(reason.lead).accessibilityIdentifier("upgrade-lead")
                     include("calendar", L10n.Billing.upgradeEveryPlan).accessibilityIdentifier("upgrade-every-plan")
                 }
                 if status?.paidOnWeb != true {

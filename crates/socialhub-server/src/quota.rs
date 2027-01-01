@@ -402,6 +402,9 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
     Ok(json!({
         "plan": plan.name(),
         "publishes": plan.publishes(),
+        // Public posts wait for one connection in person (public_access.rs).
+        "needs_meeting": s.settings.limits.public_needs_meeting
+            && !crate::public_access::unlocked(c, &a.id).await?,
         "storage": {"limit": quota.storage_bytes, "used": stored,
                     "left": quota.storage_bytes.map(|l| l.saturating_sub(stored))},
         "event_days": quota.event_days,

@@ -2868,6 +2868,11 @@ impl<T: Transport + Clone> Session<T> {
             // Strikes, restrictions and hidden-post notices (Settings → Moderation status; the
             // composer uses only the restriction dates).
             "moderation_status" => self.authed(|c| c.get("/me/moderation"))?,
+            // "This is wrong": one request per freeze for a human review: `{note}`.
+            "moderation_freeze_review" => {
+                let note = args["note"].as_str().unwrap_or_default();
+                self.authed(|c| c.post_json("/me/moderation/freeze/review", json!({"note":note})))?
+            }
             // The author has seen these hidden-post notices: `{ids}`.
             "moderation_notices_seen" => {
                 let ids = args["ids"].clone();

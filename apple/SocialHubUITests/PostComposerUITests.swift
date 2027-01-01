@@ -553,6 +553,16 @@ final class PostComposerUITests: SocialHubUITestCase {
         XCTAssertFalse(element(app, "post-quota").exists, "plenty of posts to Met and Close friends: no note")
     }
 
+    /// Public posts wait for one connection in person; the note says what to do.
+    func testPublicPostsWaitForOneMeeting() {
+        snapshots("needsMeeting") { app in
+            let note = element(app, "post-paused-note")
+            waitFor(note)
+            XCTAssertTrue(note.label.contains("connect with one person in person first") || app.staticTexts["To post publicly, connect with one person in person first."].exists)
+            XCTAssertFalse(app.buttons["share-post"].isEnabled)
+        }
+    }
+
     func testTooManyPublicPhotosNameWhatIsLeft() {
         snapshots("quotaMediaReached") { app in
             let note = element(app, "post-quota-reached")

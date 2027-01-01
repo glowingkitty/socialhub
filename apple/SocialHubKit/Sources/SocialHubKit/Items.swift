@@ -196,6 +196,7 @@ public enum ItemCopy {
         ("item_edit_rate_limited", L10n.Events.errorEditRateLimited),
         ("rsvp_rate_limited", L10n.Events.errorRsvpRateLimited),
         ("public_posting_paused", L10n.Events.errorPublicPaused),
+        ("public_needs_meeting", L10n.Errors.publicNeedsMeeting),
         ("account_suspended", L10n.Events.errorSuspended),
         ("account_required", L10n.Events.errorAccountRequired),
         ("event_over", L10n.Events.errorEventOver),

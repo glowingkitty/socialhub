@@ -2840,6 +2840,9 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in") return null;
       return core<ModerationStanding>("moderation_status");
     },
+    async freezeReview(note) {
+      await core("moderation_freeze_review", { note });
+    },
     async noticesSeen(ids) {
       if (session.phase !== "signed_in" || !ids.length) return;
       await core("moderation_notices_seen", { ids });

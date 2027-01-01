@@ -82,6 +82,11 @@ extension LiveSession {
         return status
     }
 
+    /// "This is wrong": asks for a human review of the account's freeze, once per freeze.
+    public func requestFreezeReview(note: String) async throws {
+        _ = try await call("moderation_freeze_review", ["note": .string(note)])
+    }
+
     /// Sets or clears the paid partnership label (also the answer a waiting post needs; it is then
     /// published or held). Returns the post's status.
     @discardableResult

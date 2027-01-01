@@ -917,10 +917,14 @@ extension L10n {
         public static var upgradeFreeStays: String { L10n.string("billing.upgradeFreeStays", "Chats, contacts, reading and joining stay free.") }
         /// Free accounts chat, read and join. Publishing is part of every plan.
         public static var upgradeLead: String { L10n.string("billing.upgradeLead", "Free accounts chat, read and join. Publishing is part of every plan.") }
+        /// This keeps spam and threats out of people’s requests. Chats with people you’ve met stay free.
+        public static var upgradeMessageLead: String { L10n.string("billing.upgradeMessageLead", "This keeps spam and threats out of people’s requests. Chats with people you’ve met stay free.") }
         /// Hosting a community needs a subscription
         public static var upgradeReasonCommunity: String { L10n.string("billing.upgradeReasonCommunity", "Hosting a community needs a subscription") }
         /// Creating events needs a subscription
         public static var upgradeReasonEvent: String { L10n.string("billing.upgradeReasonEvent", "Creating events needs a subscription") }
+        /// Message requests need a subscription
+        public static var upgradeReasonMessage: String { L10n.string("billing.upgradeReasonMessage", "Message requests need a subscription") }
         /// Posting needs a subscription
         public static var upgradeReasonPost: String { L10n.string("billing.upgradeReasonPost", "Posting needs a subscription") }
         /// Creating projects needs a subscription
@@ -2287,6 +2291,8 @@ extension L10n {
         public static var requestsConnected: String { L10n.string("chats.requestsConnected", "You’re already connected. Open your chat instead.") }
         /// They don’t take message requests right now.
         public static var requestsOff: String { L10n.string("chats.requestsOff", "They don’t take message requests right now.") }
+        /// Message requests need a subscription.
+        public static var requestsPlan: String { L10n.string("chats.requestsPlan", "Message requests need a subscription.") }
         /// You sent many message requests today. Try again tomorrow.
         public static var requestsRateLimited: String { L10n.string("chats.requestsRateLimited", "You sent many message requests today. Try again tomorrow.") }
         /// Couldn’t send it. Try again.
@@ -2938,6 +2944,10 @@ extension L10n {
         public static var namingPlace: String { L10n.string("composer.namingPlace", "Naming the place…") }
         /// Near {city}
         public static func nearCity(city: String) -> String { L10n.format("composer.nearCity", "Near %1$@", [L10n.Arg.string(city)]) }
+        /// To post publicly, connect with one person in person first.
+        public static var needsMeeting: String { L10n.string("composer.needsMeeting", "To post publicly, connect with one person in person first.") }
+        /// Meet someone and scan each other’s code, once. They need a plan, or must have had one. Met and Close friends posts work right away.
+        public static var needsMeetingDetails: String { L10n.string("composer.needsMeetingDetails", "Meet someone and scan each other’s code, once. They need a plan, or must have had one. Met and Close friends posts work right away.") }
         /// An event has one cover photo or video.
         public static var oneCover: String { L10n.string("composer.oneCover", "An event has one cover photo or video.") }
         /// Open {name} on {service}
@@ -3748,6 +3758,8 @@ extension L10n {
         public static var publicInterestsNeedAccount: String { L10n.string("errors.publicInterestsNeedAccount", "Public interests need an account. Make them private or sign up.") }
         /// Couldn’t load the public listings.
         public static var publicListingsUnavailable: String { L10n.string("errors.publicListingsUnavailable", "Couldn’t load the public listings.") }
+        /// To publish publicly, first connect with one person in person by scanning a code. They need a plan, or must have had one.
+        public static var publicNeedsMeeting: String { L10n.string("errors.publicNeedsMeeting", "To publish publicly, first connect with one person in person by scanning a code. They need a plan, or must have had one.") }
         /// You can’t add public tags while public posting is paused. Keep them private for now.
         public static var publicPostingPaused: String { L10n.string("errors.publicPostingPaused", "You can’t add public tags while public posting is paused. Keep them private for now.") }
         /// Public posts couldn’t load.
@@ -7077,6 +7089,24 @@ extension L10n {
         public static var encryptedProject: String { L10n.string("moderation.encryptedProject", "This project is end-to-end encrypted. To report it, your device sends this project’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
         /// This sticker is end-to-end encrypted. To report it, your device sends this sticker’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
         public static var encryptedSticker: String { L10n.string("moderation.encryptedSticker", "This sticker is end-to-end encrypted. To report it, your device sends this sticker’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// You can ask once for a person to review this.
+        public static var frozenAskOnce: String { L10n.string("moderation.frozenAskOnce", "You can ask once for a person to review this.") }
+        /// You asked for a review. A person will look at it.
+        public static var frozenAsked: String { L10n.string("moderation.frozenAsked", "You asked for a review. A person will look at it.") }
+        /// Something you wrote was found to be a threat of violence. You can’t post, comment, send message requests or make new connections. You can still read and chat with the people you know.
+        public static var frozenBody: String { L10n.string("moderation.frozenBody", "Something you wrote was found to be a threat of violence. You can’t post, comment, send message requests or make new connections. You can still read and chat with the people you know.") }
+        /// A person reviewed it, and your account stays frozen.
+        public static var frozenKept: String { L10n.string("moderation.frozenKept", "A person reviewed it, and your account stays frozen.") }
+        /// Why is this wrong? (optional)
+        public static var frozenNote: String { L10n.string("moderation.frozenNote", "Why is this wrong? (optional)") }
+        /// Ask a person to review it
+        public static var frozenSend: String { L10n.string("moderation.frozenSend", "Ask a person to review it") }
+        /// Your request could not be sent. Please try again.
+        public static var frozenSendError: String { L10n.string("moderation.frozenSendError", "Your request could not be sent. Please try again.") }
+        /// Your account is frozen
+        public static var frozenTitle: String { L10n.string("moderation.frozenTitle", "Your account is frozen") }
+        /// This is wrong
+        public static var frozenWrong: String { L10n.string("moderation.frozenWrong", "This is wrong") }
         /// It’s hidden for you straight away.
         public static var hiddenForYou: String { L10n.string("moderation.hiddenForYou", "It’s hidden for you straight away.") }
         /// Hidden posts
@@ -7145,6 +7175,8 @@ extension L10n {
         public static var noStrikes: String { L10n.string("moderation.noStrikes", "No active strikes.") }
         /// A comment of yours was hidden
         public static var noticeCommentHidden: String { L10n.string("moderation.noticeCommentHidden", "A comment of yours was hidden") }
+        /// Your account was frozen
+        public static var noticeFrozen: String { L10n.string("moderation.noticeFrozen", "Your account was frozen") }
         /// A post of yours was hidden
         public static var noticePostHidden: String { L10n.string("moderation.noticePostHidden", "A post of yours was hidden") }
         /// It was reported and breaks the community guidelines: {category}.
@@ -7271,6 +7303,8 @@ extension L10n {
         public static var reviewSent: String { L10n.string("moderation.reviewSent", "Sent. A person will look at it and decide.") }
         /// A post the check stops before publishing gives no strike on its own. Three stopped posts within 7 days count as one strike; a credible threat of violence counts at once.
         public static var ruleAttempts: String { L10n.string("moderation.ruleAttempts", "A post the check stops before publishing gives no strike on its own. Three stopped posts within 7 days count as one strike; a credible threat of violence counts at once.") }
+        /// A credible threat of violence freezes your account at once, until a person lifts it.
+        public static var ruleFreeze: String { L10n.string("moderation.ruleFreeze", "A credible threat of violence freezes your account at once, until a person lifts it.") }
         /// A second strike within 30 days means 7 days without public posting.
         public static var ruleSecond: String { L10n.string("moderation.ruleSecond", "A second strike within 30 days means 7 days without public posting.") }
         /// A third strike suspends your account until a person has reviewed it. Your account is never deleted automatically.
@@ -7545,6 +7579,10 @@ extension L10n {
         public static var moderationBodyPush: String { L10n.string("notifications.moderationBodyPush", "It breaks the community guidelines. Tap to see why and to appeal.") }
         /// Your comment was hidden
         public static var moderationCommentHidden: String { L10n.string("notifications.moderationCommentHidden", "Your comment was hidden") }
+        /// Your account is frozen
+        public static var moderationFrozen: String { L10n.string("notifications.moderationFrozen", "Your account is frozen") }
+        /// See why, and what you can do.
+        public static var moderationFrozenBody: String { L10n.string("notifications.moderationFrozenBody", "See why, and what you can do.") }
         /// Your post was hidden
         public static var moderationPostHidden: String { L10n.string("notifications.moderationPostHidden", "Your post was hidden") }
         /// New message

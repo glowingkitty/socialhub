@@ -9,6 +9,7 @@ import { backend } from "#lib/backend";
 import type { ModerationNotice, ModerationStanding } from "#lib/backend/types";
 import { goto } from "#lib/router";
 import { MODERATION_RULES, nextStepText, strikeSource } from "#lib/moderation-copy";
+import AccountFreeze from "./AccountFreeze";
 import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
 import { t } from "#lib/i18n";
 import { longDate } from "#lib/moderation-copy";
@@ -47,7 +48,9 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
   const suspended = !!standing && (standing.suspended || future(standing.suspended_until));
   const paused = !!standing && !suspended && future(standing.public_posts_until);
   const notices = standing?.notices ?? [];
-  const next = nextStepText(standing);
+  const freeze = standing?.freeze;
+  // The freeze says what happens next itself.
+  const next = freeze ? "" : nextStepText(standing);
   const open = (notice: ModerationNotice) => {
     if (!notice.seen) void backend().posts.noticesSeen?.([notice.id]).catch(() => {});
     onNavigate?.();
@@ -56,6 +59,8 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
 
   return (
     <div className="moderation-status" data-component="ModerationStatus">
+      {freeze ? <AccountFreeze freeze={freeze}
+        onReview={fixed === undefined && backend().posts.freezeReview ? async (note) => { await backend().posts.freezeReview!(note); void load(); } : async () => {}} /> : null}
       <section aria-labelledby="moderation-strikes-title">
         <h3 id="moderation-strikes-title">{t("moderation.strikes")}</h3>
         {!strikes.length ? <p className="moderation-status-empty" data-no-strikes>{t("moderation.noStrikes")}</p> : <>
@@ -69,14 +74,14 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
               {strikeSource(strike.source, strike.attempts_counted) ? <p className="moderation-strike-source">{strikeSource(strike.source, strike.attempts_counted)}</p> : null}
               {strike.statement
                 ? <StatementOfReasons statement={strike.statement} noun="account" appeal={strike.appeal} appealDecidedAt={strike.appeal_decided_at} title={t("moderation.why")}
-                  onAppeal={strike.post_id && backend().posts.appeal ? async () => { await backend().posts.appeal!(strike.post_id!); void load(); } : undefined} />
+                  onAppeal={strike.post_id && !(freeze && strike.category === "threat") && backend().posts.appeal ? async () => { await backend().posts.appeal!(strike.post_id!); void load(); } : undefined} />
                 : <p>{strike.reason}</p>}
             </li>)}
           </ul>
         </>}
         {next ? <p className="moderation-next" data-next-step>{next}</p> : null}
       </section>
-      {suspended || paused ? <section aria-labelledby="moderation-restrictions-title" data-restriction>
+      {(suspended && !freeze) || paused ? <section aria-labelledby="moderation-restrictions-title" data-restriction>
         <h3 id="moderation-restrictions-title">{t("moderation.restrictions")}</h3>
         {suspended
           ? <p>{standing?.review_pending
@@ -89,8 +94,9 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
         <h3 id="moderation-notices-title">{t("moderation.hiddenPosts")}</h3>
         <ul className="moderation-notices" aria-label={t("moderation.a11yHiddenPostsComments")}>
           {notices.map((notice) => <li key={notice.id} data-notice={notice.id}>
-            <p><strong>{t(notice.kind === "comment_hidden" ? "moderation.noticeCommentHidden" : "moderation.noticePostHidden")}</strong> · {formatDate(notice.created_at)}</p>
-            <p>{t("moderation.noticeReported", { category: categoryLabel(notice.category) })}</p>
+            <p><strong>{t(notice.kind === "account_frozen" ? "moderation.noticeFrozen" : notice.kind === "comment_hidden" ? "moderation.noticeCommentHidden" : "moderation.noticePostHidden")}</strong> · {formatDate(notice.created_at)}</p>
+            {notice.kind === "account_frozen" ? <p>{t("moderation.categorySentence", { category: categoryLabel(notice.category) })}</p>
+              : <p>{t("moderation.noticeReported", { category: categoryLabel(notice.category) })}</p>}
             {notice.kind === "post_hidden" ? <button type="button" className="button" onClick={() => open(notice)}>{t("moderation.seePostAppeal")}</button> : null}
           </li>)}
         </ul>

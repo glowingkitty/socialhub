@@ -12,7 +12,7 @@ import { demoRejected, rejectDemoRequest, restoreDemoRequest } from "../demo-req
 import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
 import { demoResolveShortLink, demoShortCode } from "../short-link";
-import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoReportReceipt, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
+import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoReportReceipt, demoAttempt, demoFreezeReview, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
 import { t } from "#lib/i18n";
 import type { Backend } from "./types";
 import { testProfileBackgrounds, testProfileImages, testProfileMediaEnabled } from "./test-profile-media";
@@ -190,6 +190,7 @@ export const fixtureBackend: Backend = {
     // The sheet stays open after "Hide": the card leaves the list when it closes (PostCard, PostComments).
     async hide() {},
     async moderation() { return demoStanding(); },
+    async freezeReview() { demoFreezeReview(); },
     async noticesSeen(ids) { demoNoticesSeen(ids); },
     async editHistory(post) { return post.previousVersions ?? []; },
     async edit(post, changes) {

@@ -63,6 +63,7 @@ export const MODERATION_RULES: PlainKey[] = [
   "moderation.ruleSecond",
   "moderation.ruleThird",
   "moderation.ruleAttempts",
+  "moderation.ruleFreeze",
 ];
 
 /** Where a strike came from, in plain words. */

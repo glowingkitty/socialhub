@@ -259,6 +259,18 @@ extension AppModel {
         standingRevision += 1
     }
 
+    /// "This is wrong" on a frozen account: one request per freeze for a human review.
+    func requestFreezeReview(note: String) async throws {
+        if livePostsActive, let live = guest.live {
+            try await live.requestFreezeReview(note: note)
+        } else {
+            var store = demoModeration
+            store.freezeReview()
+            demoModeration = store
+        }
+        standingRevision += 1
+    }
+
     private func updatePost(_ id: String, _ change: (inout Post) -> Void) {
         if let index = state.posts.firstIndex(where: { $0.id == id }) { change(&state.posts[index]) }
         for key in authorPosts.keys {
@@ -384,7 +396,7 @@ enum ModerationNotifications {
     static func post(_ notice: ModerationNotice) {
         let content = UNMutableNotificationContent()
         content.title = ModerationCopy.bannerTitle(notice)
-        content.body = ModerationCopy.bannerBody
+        content.body = ModerationCopy.bannerBody(notice)
         content.threadIdentifier = "moderation"
         content.userInfo = [linkKey: notice.link, noticeKey: notice.id]
         let request = UNNotificationRequest(identifier: "moderation-\(notice.id)", content: content, trigger: nil)

@@ -1,8 +1,8 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-30-r2-draft
+Version: 2027-01-01-draft
 
-Last updated: 30 November 2026
+Last updated: 1 January 2027
 
 # Community Guidelines
 
@@ -135,7 +135,9 @@ Where strikes come from:
 
 - **A post that was published, or reported, and breaks the guidelines** gives a strike at once. It is hidden for everyone else. You get an email and a notice in the app that take you to the post, shown only to you at the top of your profile and marked as hidden, with the reason and an Appeal button. We never tell you who reported it.
 - **A public post that is checked before publishing and not published** gives no strike the first time. Nothing was shown to anyone, so the app simply shows you what to change: a picture that breaks the rules is marked "Remove this image", and text that breaks them is highlighted, each with the reason. The same picture can't be sent again. Only repeated attempts count: three posts that aren't published within 7 days give one strike, and the next three another one. This also applies to comments, edits and public interest tags.
-- **Credible threats of violence** give a strike at once, even if the post was never published.
+- **Credible threats of violence** give a strike and freeze your account at once, even if the post was never published (see below).
+
+A freeze means you can't post, comment, send message requests or make new connections. You can still read and chat with the people you know. We tell you why. If it is wrong, tap "This is wrong" in Settings, under Account, Moderation status: you can ask once, and a person reviews it. Only a person lifts a freeze. Reports we can't verify never freeze an account.
 
 One post (or one version of it, after an edit) gives at most one strike, even if it breaks several rules or is reported many times. Content held for review, and a check that couldn't run, never give a strike.
 
@@ -148,6 +150,7 @@ Some steps happen automatically, so harmful content doesn't stay up while we wai
 - A public post or comment that breaks these guidelines is not published (a single one gives no strike).
 - Reported content that the check confirms as a violation is hidden for everyone at once, and its author is told.
 - A third strike within 30 days suspends the account until a person reviews it. It never deletes the account.
+- A confirmed credible threat of violence freezes the account until a person lifts it.
 - Known child sexual abuse material is removed at once, the account is closed and it is reported to the authorities.
 
 No account is ever deleted by a machine alone: a person always decides.

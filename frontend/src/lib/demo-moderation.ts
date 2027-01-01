@@ -105,7 +105,7 @@ export function demoReport(target: { id: string; text: string; revision?: number
   const key = `${target.id}:${target.revision ?? 0}`;
   const known = savedReport(data, key);
   if (known) return known;
-  const priority = PRIORITY_REASONS.some(([value]) => value === category);
+  const priority = category === "threat" || category === "hate" || PRIORITY_REASONS.some(([value]) => value === category);
   const check = demoCheck(target.text);
   const result: ReportAnswer["result"] = check.breaks ? "removed" : category === "other" ? "review" : "allowed";
   const answer = { id: `demo-report-${crypto.randomUUID()}`, result,
@@ -174,18 +174,27 @@ export function demoNoticesSeen(ids: string[]) {
   save(data);
 }
 
+/** The demo's one review request for a freeze: kept on the threat's strikes. */
+export function demoFreezeReview() {
+  const data = load();
+  for (const strike of data.strikes) if (strike.category === "threat") strike.appeal ??= "pending";
+  save(data);
+}
+
 export function demoAppeal(postId: string) {
   const data = load();
   for (const strike of data.strikes) if (strike.post_id === postId && !strike.appeal) strike.appeal = "pending";
   save(data);
 }
 
-/** Strikes and restrictions, computed like strikes.rs `standing` (30-day strikes; 2 pause; 3 suspend). */
+/** Strikes and restrictions, computed like strikes.rs `standing` (30-day strikes; 2 pause; 3 suspend; a threat freezes). */
 export function demoStanding(): ModerationStanding {
   const now = Date.now();
   const strikes = load().strikes.filter((strike) => new Date(strike.expires_at).getTime() > now);
   const n = strikes.length;
-  const suspended = n >= 3;
+  // A threat freezes at once, whatever the count (strikes.rs `freeze`).
+  const threat = strikes.find((strike) => strike.category === "threat");
+  const suspended = n >= 3 || !!threat;
   const last = strikes.at(-1);
   const pauseUntil = n === 2 && last ? new Date(new Date(last.created_at).getTime() + 7 * DAY).toISOString() : null;
   const restrictions: ModerationStatement[] = suspended
@@ -198,6 +207,8 @@ export function demoStanding(): ModerationStanding {
     suspended_until: suspended ? new Date(now + 30 * DAY).toISOString() : null,
     suspended,
     review_pending: suspended,
+    freeze: threat ? { id: `demo-freeze-${threat.id}`, category: "threat", created_at: threat.created_at ?? "",
+      review: threat.appeal ? "open" : null, can_request_review: !threat.appeal } : null,
     restrictions,
     next: n === 0 ? "warning" : n === 1 ? "public_pause" : "suspension",
     notices: load().notices.filter((notice) => now - new Date(notice.created_at).getTime() <= 30 * DAY),

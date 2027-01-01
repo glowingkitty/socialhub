@@ -131,6 +131,11 @@ extension AppModel {
                                               createdAt: now.addingTimeInterval(-2 * day), seen: true,
                                               link: "/profile/own/posts/post-reported?notice=notice-1#posts")]
             demoModeration = store
+        // Frozen for a stopped threat (web ModerationStatus.preview.ts `frozen`).
+        case "statusFrozen":
+            var store = DemoModerationStore()
+            store.attempt(postId: "post-threat", category: "threat", reason: "It looks like a threat of violence.", now: now)
+            demoModeration = store
         case "previousVersions", "guestHistory", "sharedHistory":
             let publicReader = variant == "guestHistory"
             let author = publicReader ? PublicPreviewAPI.authorPrefix + "lena" : "lena"

@@ -12,8 +12,8 @@ import Foundation
 
 /// Bump a version when the document changes; an older stored version asks again.
 public enum LegalVersions {
-    public static let terms = "2026-12-07-draft"
-    public static let privacy = "2026-12-07-draft"
+    public static let terms = "2027-01-01-draft"
+    public static let privacy = "2027-01-01-draft"
 }
 
 /// The consent checkbox (web `LocalProfileForm`, `GroupJoinPanel`, `ProfileLinkPanel`). Ticking

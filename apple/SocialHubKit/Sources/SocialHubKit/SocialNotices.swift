@@ -70,8 +70,8 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
     /// Your post or comment was hidden (a confirmed report): no content of the post, never who
     /// reported it (web moderation-notices.ts `announce`).
     public static func moderation(_ notice: ModerationNotice) -> InAppBanner {
-        InAppBanner(id: "moderation-\(notice.id)", kind: .moderation, title: notice.isComment ? L10n.Notifications.moderationCommentHidden : L10n.Notifications.moderationPostHidden,
-                    body: L10n.Notifications.moderationBody, target: .moderation(link: notice.link, notice: notice.id))
+        InAppBanner(id: "moderation-\(notice.id)", kind: .moderation, title: notice.isFreeze ? L10n.Notifications.moderationFrozen : notice.isComment ? L10n.Notifications.moderationCommentHidden : L10n.Notifications.moderationPostHidden,
+                    body: notice.isFreeze ? L10n.Notifications.moderationFrozenBody : L10n.Notifications.moderationBody, target: .moderation(link: notice.link, notice: notice.id))
     }
 
     /// What the banner's button and the VoiceOver announcement say.

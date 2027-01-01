@@ -32,8 +32,8 @@ final class LocalProfileTests: XCTestCase {
         XCTAssertEqual(store.username, "", "guests have no username")
         let raw = try XCTUnwrap(defaults.string(forKey: "socialhub-consent"))
         let decoded = try JSONDecoder().decode(LocalConsent.self, from: Data(raw.utf8))
-        XCTAssertEqual(decoded.terms, "2026-12-07-draft")
-        XCTAssertEqual(decoded.privacy, "2026-12-07-draft")
+        XCTAssertEqual(decoded.terms, "2027-01-01-draft")
+        XCTAssertEqual(decoded.privacy, "2027-01-01-draft")
         // The private name is in the sealed private settings, never in UserDefaults.
         XCTAssertTrue(try XCTUnwrap(PrivatePrefs.for(defaults).string(forKey: "socialhub-local-profile")).contains("\"name\":\"Mika\""))
         XCTAssertNil(defaults.object(forKey: "socialhub-local-profile"))

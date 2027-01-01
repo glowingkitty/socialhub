@@ -124,12 +124,15 @@ public enum ModerationCopy {
 
     /// The rules in a few lines.
     public static var rules: [String] {
-        [L10n.Moderation.ruleWarning, L10n.Moderation.ruleSecond, L10n.Moderation.ruleThird, L10n.Moderation.ruleAttempts]
+        [L10n.Moderation.ruleWarning, L10n.Moderation.ruleSecond, L10n.Moderation.ruleThird, L10n.Moderation.ruleAttempts,
+         L10n.Moderation.ruleFreeze]
     }
 
     /// What the account's active strikes lead to next (the server's `next_step`, else the same rule).
     public static func nextStep(_ standing: ModerationStanding?) -> String {
         guard let standing else { return "" }
+        // The freeze says what happens next itself.
+        if standing.freeze != nil { return "" }
         if let text = standing.nextStep { return text }
         let count = standing.activeStrikes
         if count <= 0 { return "" }
@@ -162,7 +165,7 @@ public enum ModerationCopy {
 
     /// The restriction sentence ("" without one).
     public static func restriction(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
-        guard let standing else { return "" }
+        guard let standing, standing.freeze == nil else { return "" }
         if standing.suspended(now: now) {
             let until = ComposerCopy.date(standing.suspendedUntil, timeZone: timeZone)
             if standing.reviewPending {
@@ -179,16 +182,23 @@ public enum ModerationCopy {
 
     /// A notice's bold line ("A post of yours was hidden").
     public static func noticeTitle(_ notice: ModerationNotice) -> String {
-        notice.isComment ? L10n.Moderation.noticeCommentHidden : L10n.Moderation.noticePostHidden
+        if notice.isFreeze { return L10n.Moderation.noticeFrozen }
+        return notice.isComment ? L10n.Moderation.noticeCommentHidden : L10n.Moderation.noticePostHidden
     }
 
     public static func noticeDetail(_ notice: ModerationNotice) -> String {
-        L10n.Moderation.noticeReported(category: StatementCopy.categoryLabel(notice.category))
+        let category = StatementCopy.categoryLabel(notice.category)
+        return notice.isFreeze ? L10n.Moderation.categorySentence(category: category) : L10n.Moderation.noticeReported(category: category)
     }
 
     /// The in-app banner's title.
     public static func bannerTitle(_ notice: ModerationNotice) -> String {
-        notice.isComment ? L10n.Moderation.bannerCommentHidden : L10n.Moderation.bannerPostHidden
+        if notice.isFreeze { return L10n.Notifications.moderationFrozen }
+        return notice.isComment ? L10n.Moderation.bannerCommentHidden : L10n.Moderation.bannerPostHidden
+    }
+
+    public static func bannerBody(_ notice: ModerationNotice) -> String {
+        notice.isFreeze ? L10n.Notifications.moderationFrozenBody : bannerBody
     }
 
     /// The line on your own hidden post (only you see it; never who reported it). `removed`: a

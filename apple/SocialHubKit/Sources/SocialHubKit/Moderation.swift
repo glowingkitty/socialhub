@@ -194,7 +194,7 @@ public enum StatementCopy {
 /// Report categories (the DSA reason; docs/specs/posting.md "Reports"), in the sheet's order.
 /// The priority reasons follow "Sexual content"; impersonation is reported on the profile.
 public enum ReportCategory: String, CaseIterable, Sendable {
-    case harassment, hate, violence, sexual
+    case harassment, hate, threat, violence, sexual
     case intimateImage = "intimate_image"
     case sextortion
     case fakeImage = "fake_image"
@@ -202,12 +202,13 @@ public enum ReportCategory: String, CaseIterable, Sendable {
     case spam, other
 
     /// A person reviews these first; the check never dismisses them.
-    public var isPriority: Bool { PriorityReasons.all.contains(rawValue) }
+    public var isPriority: Bool { self == .threat || self == .hate || PriorityReasons.all.contains(rawValue) }
 
     public var label: String {
         switch self {
         case .harassment: L10n.Moderation.categoryHarassmentShort
         case .hate: L10n.Moderation.categoryHateShort
+        case .threat: L10n.Moderation.reasonThreat
         case .violence: L10n.Moderation.categoryViolenceShort
         case .sexual: L10n.Moderation.categorySexualShort
         case .intimateImage: L10n.Moderation.reasonIntimateImage
@@ -873,11 +874,20 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
         }
     }
 
-    /// Strikes and restrictions, computed like strikes.rs `standing` (30-day strikes; 2 pause; 3 suspend).
+    /// The one review request for a freeze: kept on the threat's strikes.
+    public mutating func freezeReview() {
+        for index in strikes.indices where strikes[index].category == "threat" && strikes[index].appeal == nil {
+            strikes[index].appeal = "pending"
+        }
+    }
+
+    /// Strikes and restrictions, computed like strikes.rs `standing` (30-day strikes; 2 pause; 3 suspend;
+    /// a threat freezes at once).
     public func standing(now: Date = Date()) -> ModerationStanding {
         let active = strikes.filter { ($0.expiresAt ?? .distantPast) > now }
         let count = active.count
-        let suspended = count >= 3
+        let threat = active.first { $0.category == "threat" }
+        let suspended = count >= 3 || threat != nil
         let pauseUntil = count == 2 ? active.last?.createdAt.map { $0.addingTimeInterval(7 * Self.day) } : nil
         let restrictions: [ModerationStatement] = suspended
             ? [DemoModeration.statement("suspended", category: "", reason: L10n.Moderation.demoReasonSuspended)]
@@ -887,6 +897,7 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
                                   suspendedUntil: suspended ? now.addingTimeInterval(30 * Self.day) : nil,
                                   next: count == 0 ? "warning" : count == 1 ? "public_pause" : "suspension",
                                   suspendedFlag: suspended, reviewPending: suspended, restrictions: restrictions,
-                                  notices: notices.filter { now.timeIntervalSince($0.createdAt ?? now) <= 30 * Self.day })
+                                  notices: notices.filter { now.timeIntervalSince($0.createdAt ?? now) <= 30 * Self.day },
+                                  freeze: threat.map { AccountFreeze(id: "demo-freeze", review: $0.appeal == nil ? nil : "open") })
     }
 }

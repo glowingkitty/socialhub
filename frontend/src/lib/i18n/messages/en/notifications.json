@@ -116,6 +116,8 @@
   "testUploadFailed": "This device couldn’t register with the server: {reason}.",
   "moderationPostHidden": "Your post was hidden",
   "moderationCommentHidden": "Your comment was hidden",
+  "moderationFrozen": "Your account is frozen",
+  "moderationFrozenBody": "See why, and what you can do.",
   "moderationBody": "It breaks the community guidelines. See why and appeal.",
   "moderationBodyPush": "It breaks the community guidelines. Tap to see why and to appeal.",
   "newMessageGroup": "New message in a group",

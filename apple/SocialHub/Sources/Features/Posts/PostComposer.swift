@@ -165,13 +165,13 @@ struct PostComposer: View {
     private var canPost: Bool {
         composer.hasDraft && !composer.pollBlocked && picker != .audio && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
             && composer.paidQuestion == nil && !composer.hasFlags && composer.crossTextIssue == nil
-            && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
+            && !(composer.publicBlocked && composer.audience == "public") && composer.overQuota == nil
     }
     /// The quota note while a post is being written, only near the limit (2 or fewer posts left;
     /// web `quotaText` / `quotaNote`). The server enforces the limits in the background.
     private var quotaText: String {
         guard textFocused || composer.hasDraft, !composer.suspended, composer.blocked == nil,
-              !(composer.paused && composer.audience == "public") else { return "" }
+              !(composer.publicBlocked && composer.audience == "public") else { return "" }
         return QuotaCopy.note(composer.quota, audience: composer.audience)
     }
     private var expanded: Bool {
@@ -287,8 +287,8 @@ struct PostComposer: View {
             if composer.pausedNote {
                 notice {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(ComposerCopy.pausedFirst(composer.standing)).font(.lexend(14, .bold))
-                        Text(ComposerCopy.pausedSecond)
+                        Text(composer.publicBlockedCopy.title).font(.lexend(14, .bold))
+                        Text(composer.publicBlockedCopy.detail)
                     }
                 }
                 .accessibilityIdentifier("post-paused-note")
@@ -1008,9 +1008,9 @@ struct PostComposer: View {
             VStack(alignment: .leading, spacing: 8) {
                 pickAudience("met", label: L10n.Composer.audiencePeopleMet)
                 pickAudience("close", label: L10n.Composer.audienceCloseFriends)
-                if composer.offersPublic { pickAudience("public", label: L10n.Composer.audienceEveryone, disabled: composer.paused) }
-                if composer.paused {
-                    status(ComposerCopy.pausedFirst(composer.standing) + " " + ComposerCopy.pausedSecond)
+                if composer.offersPublic { pickAudience("public", label: L10n.Composer.audienceEveryone, disabled: composer.publicBlocked) }
+                if composer.publicBlocked {
+                    status(blockedLine)
                         .accessibilityIdentifier("post-paused-note")
                 }
                 if composer.crossPublic && !composer.crossChannels.isEmpty {
@@ -1306,7 +1306,7 @@ struct PostComposer: View {
         .accessibilityLabel(label)
         .audienceGlyphHook(AudienceKind(audience: value))
         .accessibilityAddTraits(composer.audience == value ? .isSelected : [])
-        .accessibilityHint(disabled ? ComposerCopy.pausedFirst(composer.standing) : "")
+        .accessibilityHint(disabled ? composer.publicBlockedCopy.title : "")
         .accessibilityIdentifier("audience-\(value)")
     }
 
@@ -1601,7 +1601,7 @@ extension PostComposer {
         var list = [PostBoxAudience(value: "close", label: L10n.Composer.audienceCloseFriends),
                     PostBoxAudience(value: "met", label: L10n.Composer.audienceMetShort)]
         if composer.offersPublic {
-            list.append(PostBoxAudience(value: "public", label: L10n.Composer.audienceEveryone, paused: composer.paused))
+            list.append(PostBoxAudience(value: "public", label: L10n.Composer.audienceEveryone, paused: composer.publicBlocked))
         }
         return list
     }
@@ -1661,7 +1661,7 @@ extension PostComposer {
     @ViewBuilder private var refinedNotices: some View {
         refinedCapture
         if composer.pausedNote {
-            notice { Text(ComposerCopy.pausedFirst(composer.standing) + " " + ComposerCopy.pausedSecond) }
+            notice { Text(blockedLine) }
                 .accessibilityIdentifier("post-paused-note")
         }
         if composer.crossPublic && !composer.crossSelected.isEmpty && composer.audio != nil { status(L10n.Composer.bufferAudioNote) }
@@ -1728,7 +1728,12 @@ extension PostComposer {
     }
 
     private var pausedText: String? {
-        composer.paused ? ComposerCopy.pausedFirst(composer.standing) + " " + ComposerCopy.pausedSecond : nil
+        composer.publicBlocked ? blockedLine : nil
+    }
+
+    private var blockedLine: String {
+        let copy = composer.publicBlockedCopy
+        return copy.title + " " + copy.detail
     }
 
     private var placeSheet: some View {

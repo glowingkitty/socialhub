@@ -182,7 +182,7 @@ final class ModerationTests: XCTestCase {
 
     func testReportSheetWording() {
         XCTAssertEqual(ReportCategory.allCases.map(\.label), [
-            "Harassment", "Hate", "Violence", "Sexual content", "Intimate image shared without consent",
+            "Harassment", "Hate", "Threat of violence", "Violence", "Sexual content", "Intimate image shared without consent",
             "Threatening to share intimate images (sextortion)", "Fake or AI image of me", "Child safety", "Spam or ads", "Other",
         ])
         XCTAssertEqual(ReportSheetCopy.title(nil, noun: .comment), "Report comment")

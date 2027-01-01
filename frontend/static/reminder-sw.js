@@ -429,16 +429,17 @@ async function onModerationPush(moderation) {
   const notice = opaque(moderation.notice) ? moderation.notice : null;
   const post = opaque(moderation.post) ? moderation.post : null;
   const comment = moderation.kind === "comment_hidden";
+  const frozen = moderation.kind === "account_frozen";
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const visible = windows.filter((client) => client.visibilityState === "visible");
   for (const client of windows) client.postMessage({ type: "socialhub-moderation", notice });
   if (visible.length) return;
-  const href = !comment && post
+  const href = !comment && !frozen && post
     ? `/profile/own/posts/${encodeURIComponent(post)}?${notice ? `notice=${encodeURIComponent(notice)}&` : ""}comments=0#posts`
     : "/?moderation=status";
   const tr = await texts();
-  await self.registration.showNotification(comment ? tr("moderationCommentHidden", "Your comment was hidden") : tr("moderationPostHidden", "Your post was hidden"), {
-    body: tr("moderationBodyPush", "It breaks the community guidelines. Tap to see why and to appeal."),
+  await self.registration.showNotification(frozen ? tr("moderationFrozen", "Your account is frozen") : comment ? tr("moderationCommentHidden", "Your comment was hidden") : tr("moderationPostHidden", "Your post was hidden"), {
+    body: frozen ? tr("moderationFrozenBody", "See why, and what you can do.") : tr("moderationBodyPush", "It breaks the community guidelines. Tap to see why and to appeal."),
     tag: `moderation-${notice || post || "notice"}`,
     data: { href },
   });

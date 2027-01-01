@@ -355,13 +355,23 @@ export interface ModerationStanding {
   next: "warning" | "public_pause" | "suspension";
   /** The next step for the active strikes in plain words ("" when none). */
   next_step?: string;
+  /** Frozen at once for a verified threat, until a person lifts it; one review request per freeze. */
+  freeze?: AccountFreeze | null;
   /** Hidden posts and comments of the last 30 days (a confirmed report): shown in-app once. */
   notices?: ModerationNotice[];
+}
+export interface AccountFreeze {
+  id: string;
+  category: string;
+  created_at: string;
+  /** The one review request: not asked yet, waiting, or decided against. */
+  review: "open" | "rejected" | null;
+  can_request_review: boolean;
 }
 /** A post or comment of yours was reported and hidden (docs/specs/posting.md "Strikes"). Never names who reported it. */
 export interface ModerationNotice {
   id: string;
-  kind: "post_hidden" | "comment_hidden";
+  kind: "post_hidden" | "comment_hidden" | "account_frozen";
   post_id: string;
   category: string;
   reason?: string;
@@ -388,7 +398,7 @@ export interface ModerationStrike {
   attempts_counted?: number;
 }
 /** Report categories (the DSA reason; docs/specs/posting.md "Reports"). */
-export type ReportCategory = "harassment" | "hate" | "violence" | "sexual" | "spam" | "other" | "sextortion" | "intimate_image" | "fake_image" | "impersonation" | "child_safety";
+export type ReportCategory = "harassment" | "hate" | "threat" | "violence" | "sexual" | "spam" | "other" | "sextortion" | "intimate_image" | "fake_image" | "impersonation" | "child_safety";
 /** What a removal request (DSA Art. 16 notice, open to anyone) can be about. */
 export type RemovalReason = "sextortion" | "intimate_image" | "fake_image" | "impersonation" | "child_safety" | "illegal_content";
 /** A removal request from anyone, signed in or not (`removal_request` in the core). */
@@ -566,6 +576,8 @@ export interface PostsBackend {
   uploads?: MediaUploads;
   /** Strikes and restrictions of the signed-in account; null without an account. */
   moderation?: () => Promise<ModerationStanding | null>;
+  /** Ask for a human review of the account's freeze, once per freeze (`moderation_freeze_review`). */
+  freezeReview?: (note: string) => Promise<void>;
   /** Mark hidden-post notices as seen (`moderation_notices_seen`). */
   noticesSeen?: (ids: string[]) => Promise<void>;
   /** What is left of the plan's posting quotas (`post_quota`); null without an account. */

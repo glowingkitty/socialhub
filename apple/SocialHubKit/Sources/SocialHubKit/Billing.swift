@@ -224,7 +224,7 @@ public struct PlanPick: Equatable, Sendable {
 /// Why the upgrade sheet opened (web UpgradeSheet.tsx `reason`): the title and the plans it offers
 /// and the one it pre-selects.
 public enum UpgradeReason: Equatable, Sendable {
-    case post, event, project, community, general
+    case post, event, project, community, message, general
     /// 402 `plan_horizon`: the event starts later than the plan allows; Pro plans 12 months ahead.
     case horizon(days: Int)
 
@@ -237,10 +237,13 @@ public enum UpgradeReason: Equatable, Sendable {
         case .event: L10n.Billing.upgradeReasonEvent
         case .project: L10n.Billing.upgradeReasonProject
         case .community: L10n.Billing.upgradeReasonCommunity
+        case .message: L10n.Billing.upgradeReasonMessage
         case .general: L10n.Billing.upgradeTitle
         case .horizon: L10n.Billing.horizonTitle
         }
     }
+
+    public var lead: String { self == .message ? L10n.Billing.upgradeMessageLead : L10n.Billing.upgradeLead }
 
     /// The plan Continue buys.
     /// The plan the sheet pre-selects: Plus, or Pro for the planning horizon (Plus can't reach it).

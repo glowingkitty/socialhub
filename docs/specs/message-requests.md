@@ -68,6 +68,9 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
   back. Guests and signed-out visitors keep the Message button; a tap says "Sign up to send
   message requests." and opens sign-up, and no chat is created. If the profile has message
   requests off, the button is not shown.
+- **Only accounts with a plan send requests** (owner, 1 Jan 2027); a gift month counts. Without one
+  the server answers 402 `plan_required`, the upgrade sheet opens ("Message requests need a
+  subscription") and the text stays. Requests already sent, accepted ones and their chats stay.
 - Already connected people just open the chat; there is no request.
 - **End-to-end encrypted**: the client seals the text to the recipient's receiving key (HPKE,
   `grant_wrap`, context `message-request` with request id, sender and recipient) and a second copy

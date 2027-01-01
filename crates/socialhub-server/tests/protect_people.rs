@@ -87,7 +87,7 @@ fn a_rejected_threat_freezes_at_once_with_one_review_request() {
     let s = system();
     let mut alice = s.user("fr_alice", true);
     let mut bob = s.user("fr_bob", true);
-    let mut carol = s.user("fr_carol", true);
+    let carol = s.user("fr_carol", true);
     connect(&mut alice, &mut bob);
 
     let r = alice.post("I will kill you", "public", None).unwrap();
@@ -167,7 +167,6 @@ fn an_upheld_review_lifts_the_freeze_and_restores_the_post() {
     let mut bob = s.user("up_bob", true);
     connect(&mut alice, &mut bob);
     let post = id(&alice.post("I will hurt you, Bob.", "met", None).unwrap());
-    bob.sync_all().unwrap();
     bob.report_post(&post, "threat", "").unwrap();
     assert_eq!(standing(&mut alice)["freeze"]["category"], "threat");
     let asked = alice

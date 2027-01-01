@@ -80,6 +80,7 @@ final class MessageRequestsTests: XCTestCase {
         XCTAssertEqual(MessageRequestCopy.declinedList, "Declined message requests")
         XCTAssertEqual(MessageRequestCopy.error("403: message_requests_off"), "They don’t take message requests right now.")
         XCTAssertEqual(MessageRequestCopy.error("429: message_requests_rate_limited"), "You sent many message requests today. Try again tomorrow.")
+        XCTAssertEqual(MessageRequestCopy.error("402: plan_required"), "Message requests need a subscription.")
         XCTAssertEqual(MessageRequestCopy.error("something_else"), "Couldn’t send it. Try again.")
         XCTAssertEqual(MessageRequestCopy.accept, "Reply", "the web's accept caption")
         XCTAssertEqual(MessageRequestCopy.blockConfirm("Mika"),

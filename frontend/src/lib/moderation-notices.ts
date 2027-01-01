@@ -21,8 +21,8 @@ function announce(notice: ModerationNotice) {
   pushBanner({
     id: `moderation-${notice.id}`,
     kind: "moderation",
-    title: t(notice.kind === "comment_hidden" ? "notifications.moderationCommentHidden" : "notifications.moderationPostHidden"),
-    body: t("notifications.moderationBody"),
+    title: t(notice.kind === "account_frozen" ? "notifications.moderationFrozen" : notice.kind === "comment_hidden" ? "notifications.moderationCommentHidden" : "notifications.moderationPostHidden"),
+    body: t(notice.kind === "account_frozen" ? "notifications.moderationFrozenBody" : "notifications.moderationBody"),
     onOpen: () => { void backend().posts.noticesSeen?.([notice.id]).catch(() => {}); },
     href: notice.link,
   });

@@ -286,6 +286,8 @@ Basis: Contract.
 | `expired_post_report_receipts` | opaque keyed lookup scoped to one reporter and signed post version, post reference, date and outcome | until the post changes or is deleted. Contains no reporter identity, report ID, note, or evidence. | LI; prevent duplicate reports |
 | **[branch]** `strikes` | account, post (null for a rejected public interest tag, whose reason names the tag), category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
 | **[branch]** `account_restrictions` | public-post ban / suspension until, note | never deleted | LI |
+| `account_freezes` | account, category (threat), frozen and lifted time; the review request is a row in `appeals` | until 90 days after it was lifted; erased with the account | LI; DSA Art. 16-20 |
+| `accounts.public_unlocked_at` | when the account first qualified for public posts (one scanned connection); never with whom | the account | LI |
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
 | `rejected_attempts` | account, time, category, the attempted post's opaque id (no content), the strike it counted towards | 30 days (counts for 7: 3 within 7 days are one strike) | LI |
 | `moderation_notices` | account, hidden post or comment id, category, generic reason, strike, sent/seen times (no content, never the reporter) | 90 days | LI; DSA Art. 17 |
@@ -380,7 +382,8 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | Verification code (signup, sign-in on a new device, guest upgrade) | the user | 6-digit code, 10-minute validity | Brevo HTTP API (staging), else SMTP |
 | **[branch]** CSAM match | `SOCIALHUB_ADMIN_EMAIL` | report id, account id, context, no content | same |
 | **[branch]** suspension after 3 strikes | admin | account id, username, strike list | same |
-| Priority report (sextortion, intimate image, fake image, impersonation, child safety) | `SOCIALHUB_ADMIN_EMAIL` | report id, reported item's kind and id, category; no content, never the reporter; once per reported item a day | same |
+| Account frozen for a verified threat | `SOCIALHUB_ADMIN_EMAIL` | account id and freeze id; no content, no name | same |
+| Priority report (threat, hate, sextortion, intimate image, fake image, impersonation, child safety) | `SOCIALHUB_ADMIN_EMAIL` | report id, reported item's kind and id, category; no content, never the reporter; once per reported item a day | same |
 | Removal request received | admin; the sender | admin: notice id and reason only. Sender: confirmation with the reference (DSA Art. 16(4)), at most 3 a day per address | same |
 | Decision on a removal request | the sender | the decision, the reviewer's note, the reference and how to dispute it (DSA Art. 16(5)) | same |
 | Post or comment hidden after a confirmed report | the author | the category, a link to the hidden post, what the strike means next; no post content, never who reported it | same |

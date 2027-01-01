@@ -10,9 +10,9 @@ test('report sheet: picking a category sends the report and shows the answer wit
   await listen(page);
   const sheet = page.getByRole('dialog', { name: 'Report post' });
   const categories = sheet.locator('.report-sheet-category');
-  await expect(categories).toHaveCount(10);
+  await expect(categories).toHaveCount(11);
   for (const box of await categories.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
-  await sheet.getByRole('button', { name: 'Violence' }).click();
+  await sheet.getByRole('button', { name: 'Violence', exact: true }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Checking…' })).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeFocused();
   await sheet.getByRole('button', { name: 'Request human review' }).click();
@@ -207,6 +207,18 @@ test('Settings → Moderation status: strikes with when they end and Appeal, the
   await expect(page.getByRole('list', { name: 'Active strikes' }).locator(':scope > li')).toHaveCount(2);
   await expect(page.locator('[data-restriction]')).toContainText(/Public posting is paused until \d+ \w+ 20\d\d/);
   await expect(page.getByText('3 posts stopped before publishing within 7 days.')).toBeVisible();
+
+  await preview(page, 'ModerationStatus', 'frozen');
+  const freeze = page.locator('[data-freeze]');
+  await expect(freeze.getByRole('heading', { name: 'Your account is frozen' })).toBeVisible();
+  await expect(freeze).toContainText('You can ask once for a person to review this.');
+  await expect(page.locator('[data-restriction]')).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Active strikes' }).getByRole('button', { name: 'Appeal' })).toHaveCount(0);
+  await freeze.getByRole('button', { name: 'This is wrong' }).click();
+  await freeze.getByLabel('Why is this wrong? (optional)').fill('It is a film quote.');
+  await freeze.getByRole('button', { name: 'Ask a person to review it' }).click();
+  await expect(freeze.getByRole('status')).toHaveText('You asked for a review. A person will look at it.');
+  await expect(freeze.getByRole('button')).toHaveCount(0);
 
   await preview(page, 'ModerationStatus', 'none');
   await expect(page.locator('[data-no-strikes]')).toHaveText('No active strikes.');

@@ -19,6 +19,7 @@
   "invalidInterest": "One of these interests isn’t available any more. Remove it and try again.",
   "interestCheckRequired": "One of your public tags needs to be checked again: make it private, then public.",
   "publicPostingPaused": "You can’t add public tags while public posting is paused. Keep them private for now.",
+  "publicNeedsMeeting": "To publish publicly, first connect with one person in person by scanning a code. They need a plan, or must have had one.",
   "aboutGuidelines": "This text can’t be public: it breaks the community guidelines. Change it or keep it for people you’ve met.",
   "aboutCheckUnavailable": "Public text can’t be checked right now, so it wasn’t saved. Try again later.",
   "invalidPublicAbout": "Keep the public text to 500 characters.",

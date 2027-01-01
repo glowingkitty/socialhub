@@ -1,8 +1,8 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-12-07-draft
+Version: 2027-01-01-draft
 
-Last updated: 7 December 2026
+Last updated: 1 January 2027
 
 # Terms of Use
 
@@ -67,6 +67,8 @@ These rules apply equally to public and private posts and comments. We apply the
 - **Private content** is end-to-end encrypted. We cannot read it and do not check it automatically. When someone reports it, their device sends only that one item to us so it can be checked.
 - **Automatic actions:** a public post or comment that breaks the rules is not published; reported content that the check confirms as a violation is hidden for everyone at once; known child sexual abuse material is removed at once, the account is closed and the material is reported to the authorities.
 - **Strikes:** a published or reported post that breaks the rules counts as a strike for 30 days, for public and private content alike, at most one per post version; you are told by email and in the app. A public post that is rejected before publishing gives no strike the first time; three within 7 days count as one strike, and a credible threat of violence counts at once. A second strike within 30 days pauses public posting for 7 days. A third strike within 30 days suspends the account automatically until a person has reviewed it; it does not delete the account.
+- **Threats of violence:** a credible threat that our check confirms, published or not, freezes the account at once. Frozen means no posts, comments, message requests or new connections; reading and chats with people you know go on. You are told why and can ask once per freeze for a person to review it. Only a person lifts a freeze. A report whose content we cannot verify never freezes an account.
+- **Message requests and public posts:** sending a message request to someone you haven't met needs a plan. Publishing publicly needs a plan and one connection made in person by scanning a code with someone who has, or has had, a plan.
 - **No account is deleted without a person.** Closing or deleting an account is always decided by a person, except for child sexual abuse material as described above.
 
 We may also limit, pause or remove access, or remove content, if we have good reason to believe these terms or the Community Guidelines are broken, always in proportion to the breach.

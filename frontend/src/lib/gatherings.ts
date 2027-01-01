@@ -99,6 +99,7 @@ const ITEM_ERRORS: [RegExp, PlainKey][] = [
   [/item_edit_rate_limited/, "events.errorEditRateLimited"],
   [/rsvp_rate_limited/, "events.errorRsvpRateLimited"],
   [/public_posting_paused/, "events.errorPublicPaused"],
+  [/public_needs_meeting/, "errors.publicNeedsMeeting"],
   [/account_suspended/, "events.errorSuspended"],
   [/account_required/, "events.errorAccountRequired"],
   [/event_over/, "events.errorEventOver"],

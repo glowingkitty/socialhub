@@ -46,7 +46,7 @@ final class PostActionsUITests: SocialHubUITestCase {
             // The report sheet (ReportSheet.swift): the categories (priority reasons too), picking one sends it.
             waitFor(element(app, "report-sheet"))
             waitFor(app.buttons["report-category-spam"])
-            for label in ["Harassment", "Hate", "Violence", "Sexual content", "Intimate image shared without consent",
+            for label in ["Harassment", "Hate", "Threat of violence", "Violence", "Sexual content", "Intimate image shared without consent",
                           "Threatening to share intimate images (sextortion)", "Fake or AI image of me", "Child safety", "Spam or ads", "Other"] {
                 XCTAssertTrue(app.buttons[label].exists, "Missing category \(label)")
             }

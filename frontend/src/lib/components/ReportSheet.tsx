@@ -19,6 +19,7 @@ import "./ReportSheet.css";
 export const REPORT_CATEGORIES: [ReportCategory, PlainKey][] = [
   ["harassment", "moderation.categoryHarassmentShort"],
   ["hate", "moderation.categoryHateShort"],
+  ["threat", "moderation.reasonThreat"],
   ["violence", "moderation.categoryViolenceShort"],
   ["sexual", "moderation.categorySexualShort"],
   // Priority reasons: a person reviews them first. Impersonation is reported on the profile.

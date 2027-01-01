@@ -382,6 +382,13 @@ final class PostComposerModel {
     var hasDraft: Bool { audio != nil || !trimmed.isEmpty || !media.isEmpty || !preparing.isEmpty || projectReference != nil || poll != nil }
     var suspended: Bool { standing?.suspended() ?? false }
     var paused: Bool { standing?.publicPaused() ?? false }
+    /// Public posts wait for one connection in person (docs/specs/posting.md).
+    var needsMeeting: Bool { !suspended && !paused && quota?.needsMeeting == true }
+    var publicBlocked: Bool { paused || needsMeeting }
+    /// Why public is not available now: the bold line and the details.
+    var publicBlockedCopy: (title: String, detail: String) {
+        paused ? (ComposerCopy.pausedFirst(standing), ComposerCopy.pausedSecond) : (ComposerCopy.needsMeeting, ComposerCopy.needsMeetingDetails)
+    }
     var working: Bool { publishing || !preparing.isEmpty }
     var locked: Bool { publishing || suspended }
     var offersPublic: Bool { poll != nil || previewPublic || (!isPreview && DataMode.live) }
@@ -416,7 +423,7 @@ final class PostComposerModel {
         guard crossPublic, !crossSelected.isEmpty else { return "" }
         return crossModeValue.rawValue + "|" + crossSelected.joined(separator: ",") + "|" + trimmed + "|" + media.map(\.id).joined(separator: ",")
     }
-    var pausedNote: Bool { paused && blocked == nil && (picker == .audience || audience == "public") }
+    var pausedNote: Bool { publicBlocked && blocked == nil && (picker == .audience || audience == "public") }
     /// The first quota this draft would go over (checked before sending, web `overQuota`).
     var overQuota: QuotaName? {
         guard let quota else { return nil }
@@ -1216,6 +1223,7 @@ final class PostComposerModel {
             error = ComposerCopy.pausedError(standing)
             return false
         }
+        if audience == "public" && needsMeeting { return false }
         if app.guest.active {
             // Posts are shared from an account; the draft stays here meanwhile.
             error = ComposerCopy.guestDraft
@@ -1338,6 +1346,7 @@ final class PostComposerModel {
                     startCross(outcome.id, targets: targets)
                 }
             } catch {
+                if CoreErrors.code(error) == "public_needs_meeting" { _ = await loadQuota() }
                 if ComposerCopy.reloadsStanding(error) { Task { await loadStanding() } }
                 if let text = PlanStore.shared.handle(error, reason: .post) {
                     // 402 `plan_required`: the upgrade sheet opens; the draft stays.
@@ -1762,6 +1771,13 @@ final class PostComposerModel {
             media = Array(photos.suffix(1))
             previewUploads = ["photo-b": MediaUploadState(phase: .uploaded, done: 6, total: 6)]
             quota = Self.previewQuota([.publicPosts: (12, 8), .publicMedia: (2, 2)])
+        case "needsMeeting":
+            text = "Open workshop on Saturday." // i18n-ignore: preview fixture
+            audience = "public"
+            previewPublic = true
+            var waiting = Self.previewQuota([:])
+            waiting.needsMeeting = true
+            quota = waiting
         case "quotaPrivate":
             text = "Picnic photos from Sunday." // i18n-ignore: preview fixture
             media = photos

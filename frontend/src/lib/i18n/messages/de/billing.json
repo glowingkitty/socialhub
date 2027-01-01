@@ -5,6 +5,8 @@
   "upgradeReasonEvent": "Events erstellen braucht ein Abo",
   "upgradeReasonProject": "Projekte erstellen braucht ein Abo",
   "upgradeReasonCommunity": "Eine Community leiten braucht ein Abo",
+  "upgradeReasonMessage": "Nachrichtenanfragen brauchen ein Abo",
+  "upgradeMessageLead": "So bleiben Spam und Drohungen aus den Anfragen anderer heraus. Chats mit Leuten, die du getroffen hast, bleiben kostenlos.",
   "upgradeLead": "Mit Free chattest, liest und machst du mit. Veröffentlichen gehört zu jedem Abo.",
   "upgradeEveryPlan": "Jedes Abo: unbegrenzt Events und Projekte und eigene Communities",
   "upgradeChoose": "Wähle ein Abo",

@@ -7,6 +7,7 @@
 import { notify } from "#lib/demo";
 import { MESSAGE_REQUEST_CHARS, messageRequestError, sendRequestChat } from "#lib/request-chats";
 import type { Conversation } from "#lib/types";
+import { upgradeFromError } from "#lib/upgrade";
 import MessageComposer, { type MessageDraft } from "./MessageComposer";
 import "./RequestComposer.css";
 import { t } from "#lib/i18n";
@@ -30,7 +31,8 @@ export default function RequestComposer({ chat, draft }: { chat: Conversation; d
       <MessageComposer
         draft={draft}
         onSend={(text) => sendRequestChat(chat, text).catch((error: Error) => {
-          notify(messageRequestError(error.message));
+          // No plan: the upgrade sheet opens; the text stays in the field.
+          if (!upgradeFromError(error, "message")) notify(messageRequestError(error.message));
           throw error;
         })}
         attachLockedReason={t("requests.composerTextOnly")}

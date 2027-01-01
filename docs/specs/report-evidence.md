@@ -57,7 +57,8 @@ the content key. This is the post form of message franking.
 ## Priority reports
 
 Reports about intimate images shared without consent, threats to share them (sextortion), fake or
-AI images, impersonation and child safety are priority reports (6 Dec 2026,
+AI images, impersonation and child safety are priority reports (6 Dec 2026; threats and hate since
+1 Jan 2027,
 `docs/specs/removal-requests.md`). The evidence rules above do not change: a priority report on a
 chat, profile or message request is still unverified and never leads to a strike, a removal or a
 suspension by itself. What changes is the queue: the model never dismisses a priority report

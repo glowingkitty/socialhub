@@ -116,6 +116,8 @@
   "testUploadFailed": "Dieses Gerät konnte sich nicht beim Server registrieren: {reason}.",
   "moderationPostHidden": "Dein Beitrag wurde ausgeblendet",
   "moderationCommentHidden": "Dein Kommentar wurde ausgeblendet",
+  "moderationFrozen": "Dein Konto ist eingefroren",
+  "moderationFrozenBody": "Sieh dir den Grund an und was du tun kannst.",
   "moderationBody": "Er verstößt gegen die Community-Richtlinien. Sieh dir den Grund an und leg Einspruch ein.",
   "moderationBodyPush": "Er verstößt gegen die Community-Richtlinien. Tippe, um den Grund zu sehen und Einspruch einzulegen.",
   "newMessageGroup": "Neue Nachricht in einer Gruppe",

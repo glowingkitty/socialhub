@@ -93,6 +93,8 @@
   "publicPausedDetails": "Public posting is paused for your account. You can post publicly again on {date}. Details are in Settings → Account and profile → Moderation status.",
   "publicPaused": "Public posting is paused for your account. You can post publicly again on {date}.",
   "publicPausedPrivateOk": "Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.",
+  "needsMeeting": "To post publicly, connect with one person in person first.",
+  "needsMeetingDetails": "Meet someone and scan each other’s code, once. They need a plan, or must have had one. Met and Close friends posts work right away.",
   "alsoPostingTo": "Also posting to {services} via Buffer.",
   "alsoPostingToQueue": "Also posting to {services} via Buffer (queue).",
   "a11yChangeLocation": "Change location {place}",

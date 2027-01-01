@@ -1474,7 +1474,7 @@ STATES.push(
     measure: [".post-composer", ".post-composer textarea", ".composer-flag-note", ".composer-blocked", ".composer-submit"] },
   // Settings → Account and profile → Moderation status (strikes are private: only there;
   // ModerationUITests `moderation-status`, `moderation-status-paused`).
-  ...[["moderation-status", undefined], ["moderation-status-paused", "paused"]].map(([id, variant]) => ({
+  ...[["moderation-status", undefined], ["moderation-status-paused", "paused"], ["moderation-status-frozen", "frozen"]].map(([id, variant]) => ({
     id, path: "/dev/preview/ModerationStatus", query: { chrome: "0", ...(variant ? { variant } : {}) },
     devices: guestSocialDevices, explicit: true,
     measure: [".moderation-status", ".moderation-status h3", ".moderation-strikes > li", ".moderation-strike-head", ".moderation-next",

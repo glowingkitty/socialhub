@@ -22,8 +22,21 @@ const standing = (count: number, extra: Partial<ModerationStanding> = {}): Moder
   ...extra,
 });
 
+const frozen = (review: 'open' | null): ModerationStanding => {
+  const reason = 'It looks like a threat of violence.';
+  return standing(1, {
+    strikes: [{ id: 'strike-threat', post_id: 'post-threat', category: 'threat', reason, created_at: at(0), expires_at: at(30), appeal: null,
+      source: 'attempt', attempts_counted: 1, statement: statement('strike', 'threat', reason, 'post-threat') }],
+    suspended: true, suspended_until: at(30), review_pending: true,
+    freeze: { id: 'freeze-1', category: 'threat', created_at: at(0), review, can_request_review: !review },
+    notices: [{ id: 'notice-freeze', kind: 'account_frozen', post_id: 'post-threat', category: 'threat', reason, created_at: at(0), seen: true, link: '/?moderation=status' }],
+  });
+};
+
 export default { standing: standing(1) };
 export const variants = {
   none: { standing: { active_strikes: 0, strikes: [], public_posts_until: null, suspended_until: null, next: 'warning', notices: [] } satisfies ModerationStanding },
   paused: { standing: standing(2) },
+  frozen: { standing: frozen(null) },
+  frozenAsked: { standing: frozen('open') },
 };

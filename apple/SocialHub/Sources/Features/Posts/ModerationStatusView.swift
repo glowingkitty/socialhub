@@ -74,6 +74,7 @@ struct ModerationStatusView: View {
         let restriction = ModerationCopy.restriction(standing)
         let notices = standing?.notices ?? []
         VStack(alignment: .leading, spacing: 20) {
+            if let freeze = standing?.freeze { AccountFreezeView(freeze: freeze) }
             VStack(alignment: .leading, spacing: 8) {
                 heading(ModerationCopy.strikesHeading)
                 if strikes.isEmpty {
@@ -81,7 +82,7 @@ struct ModerationStatusView: View {
                 } else {
                     Text(ModerationCopy.count(strikes.count)).font(.lexend(15))
                     VStack(alignment: .leading, spacing: 12) {
-                        ForEach(Array(strikes.enumerated()), id: \.offset) { index, strike in strikeCard(strike, index: index) }
+                        ForEach(Array(strikes.enumerated()), id: \.offset) { index, strike in strikeCard(strike, index: index, frozen: standing?.freeze != nil) }
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(L10n.Moderation.a11yActiveStrikes)
@@ -145,7 +146,7 @@ struct ModerationStatusView: View {
         .accessibilityIdentifier("moderation-status")
     }
 
-    private func strikeCard(_ strike: ModerationStrike, index: Int) -> some View {
+    private func strikeCard(_ strike: ModerationStrike, index: Int, frozen: Bool) -> some View {
         let source = ModerationCopy.source(strike.source, attempts: strike.attemptsCounted)
         return card {
             FlowLayout(spacing: 4) {
@@ -160,7 +161,7 @@ struct ModerationStatusView: View {
             }
             if let statement = strike.statement {
                 StatementOfReasonsView(statement: statement, noun: .account, appeal: strike.appeal, appealDecidedAt: strike.appealDecidedAt,
-                                       onAppeal: appeal(strike),
+                                       onAppeal: frozen && strike.category == "threat" ? nil : appeal(strike),
                                        title: ModerationCopy.why, identifier: "moderation-strike-\(index)")
             } else {
                 Text(StrikesCopy.plain(strike)).font(.lexend(15)).fixedSize(horizontal: false, vertical: true)
@@ -180,7 +181,7 @@ struct ModerationStatusView: View {
             (Text(ModerationCopy.noticeTitle(notice)).bold() + Text(" · \(ComposerCopy.date(notice.createdAt))"))
                 .font(.lexend(15))
             Text(ModerationCopy.noticeDetail(notice)).font(.lexend(15)).fixedSize(horizontal: false, vertical: true)
-            if !notice.isComment {
+            if !notice.isComment && !notice.isFreeze {
                 Button {
                     onNavigate()
                     model.openModerationLink(notice.link, notice: notice.seen ? nil : notice.id)

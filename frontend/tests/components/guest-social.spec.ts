@@ -128,7 +128,7 @@ test("the profile preview offers Log in as a secondary action", async ({ page })
 test("Terms of Use and Privacy Policy are pages and in the settings menu", async ({ page }) => {
   await page.goto("/legal/terms");
   await expect(page.getByRole("heading", { name: "Terms of Use", level: 1 })).toBeVisible();
-  await expect(page.getByText("Version: 2026-12-07-draft")).toBeVisible();
+  await expect(page.getByText("Version: 2027-01-01-draft")).toBeVisible();
   await page.getByRole("link", { name: "Privacy Policy" }).click();
   await expect(page.getByRole("heading", { name: "Privacy Policy", level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

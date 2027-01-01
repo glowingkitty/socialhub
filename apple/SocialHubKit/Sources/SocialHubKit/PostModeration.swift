@@ -50,7 +50,7 @@ public struct ModerationStrike: Codable, Hashable, Sendable {
 /// names who reported it (web `ModerationNotice`).
 public struct ModerationNotice: Codable, Hashable, Sendable, Identifiable {
     public var id: String
-    /// `post_hidden` or `comment_hidden`.
+    /// `post_hidden`, `comment_hidden` or `account_frozen`.
     public var kind: String
     public var postId: String
     public var category: String
@@ -75,6 +75,24 @@ public struct ModerationNotice: Codable, Hashable, Sendable, Identifiable {
     }
 
     public var isComment: Bool { kind == "comment_hidden" }
+    public var isFreeze: Bool { kind == "account_frozen" }
+}
+
+/// The account is frozen for a verified threat until a person lifts it (web `AccountFreeze`).
+public struct AccountFreeze: Equatable, Sendable {
+    public var id: String
+    public var category: String
+    /// The one review request: nil (not asked yet), `open` or `rejected`.
+    public var review: String?
+
+    public init(id: String, category: String = "threat", review: String? = nil) {
+        self.id = id; self.category = category; self.review = review
+    }
+
+    public init?(_ json: JSONValue) {
+        guard let id = json["id"].text, !id.isEmpty else { return nil }
+        self.init(id: id, category: json["category"].string ?? "threat", review: json["review"].string)
+    }
 }
 
 public struct ModerationStanding: Equatable, Sendable {
@@ -92,15 +110,17 @@ public struct ModerationStanding: Equatable, Sendable {
     public var nextStep: String?
     /// Hidden posts and comments of the last 30 days (a confirmed report): announced in-app once.
     public var notices: [ModerationNotice]
+    /// Frozen at once for a verified threat, with one review request (docs/specs/posting.md "Freeze").
+    public var freeze: AccountFreeze?
 
     public init(activeStrikes: Int, strikes: [ModerationStrike] = [], publicPostsUntil: Date? = nil,
                 suspendedUntil: Date? = nil, next: String = "warning", suspendedFlag: Bool = false,
                 reviewPending: Bool = false, restrictions: [ModerationStatement] = [],
-                nextStep: String? = nil, notices: [ModerationNotice] = []) {
+                nextStep: String? = nil, notices: [ModerationNotice] = [], freeze: AccountFreeze? = nil) {
         self.activeStrikes = activeStrikes; self.strikes = strikes; self.publicPostsUntil = publicPostsUntil
         self.suspendedUntil = suspendedUntil; self.next = next
         self.suspendedFlag = suspendedFlag; self.reviewPending = reviewPending; self.restrictions = restrictions
-        self.nextStep = nextStep; self.notices = notices
+        self.nextStep = nextStep; self.notices = notices; self.freeze = freeze
     }
 
     public init?(_ json: JSONValue) {
@@ -115,6 +135,7 @@ public struct ModerationStanding: Equatable, Sendable {
         restrictions = (json["restrictions"].array ?? []).compactMap(ModerationStatement.init)
         nextStep = json["next_step"].string
         notices = (json["notices"].array ?? []).compactMap(ModerationNotice.init)
+        freeze = AccountFreeze(json["freeze"])
     }
 
     public func suspended(now: Date = Date()) -> Bool { suspendedFlag || (suspendedUntil.map { $0 > now } ?? false) }
@@ -265,6 +286,7 @@ public enum ComposerCopy {
 
     public static func restriction(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
         guard let standing, standing.suspended(now: now) else { return "" }
+        if standing.freeze != nil { return L10n.Composer.restrictionReview }
         if standing.reviewPending {
             return (standing.suspendedUntil.map { $0 > now } ?? false)
                 ? L10n.Composer.restrictionReviewNotBefore(date: date(standing.suspendedUntil, timeZone: timeZone))
@@ -276,6 +298,10 @@ public enum ComposerCopy {
     public static func pausedFirst(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
         L10n.Composer.publicPaused(date: date(standing?.publicPostsUntil, timeZone: timeZone))
     }
+
+    /// Public posts wait for one connection in person by a scanned code.
+    public static var needsMeeting: String { L10n.Composer.needsMeeting }
+    public static var needsMeetingDetails: String { L10n.Composer.needsMeetingDetails }
 
     public static func pausedDetails(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
         L10n.Composer.publicPausedDetails(date: date(standing?.publicPostsUntil, timeZone: timeZone))
@@ -310,6 +336,7 @@ public enum ComposerCopy {
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
         if raw.contains("public_posting_paused") { return L10n.Composer.errorPublicPaused }
+        if raw.contains("public_needs_meeting") { return L10n.Errors.publicNeedsMeeting }
         if raw.contains("account_suspended") { return "" }
         if raw.contains("plan_required") { return L10n.Errors.planRequired }
         if raw.contains("quota_storage") { return L10n.Errors.quotaStorage }

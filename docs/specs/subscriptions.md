@@ -20,6 +20,7 @@ amounts are converted at an assumed $1 = €0.86. Amounts are excl. VAT unless t
 | Contact book synced across devices, on-device features (transcription, …) | – | ✓ | ✓ |
 | Reading posts, joining events, joining communities | – | ✓ | ✓ |
 | Replying to posts (text) | – | ✓ (100 a month) | ✓ |
+| Sending message requests to people you haven't met (owner, 1 Jan 2027) | – | – | ✓ |
 | **Publishing** public, Met and close-friends posts | – | – | ✓ (tier limits, section 3) |
 | **Creating** events and projects | – | – | ✓ unlimited (anti-spam: 10 new a day each) |
 | **Hosting** (creating) communities | – | – | ✓ |
