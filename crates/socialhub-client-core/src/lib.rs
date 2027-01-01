@@ -51,6 +51,7 @@ pub mod message_requests;
 pub mod message_summaries;
 pub mod notifications;
 pub mod qr_codes;
+pub mod request_intro;
 mod scheduled_messages;
 pub mod shared_items;
 /// Metadata removal and the AI marker for photos and videos (`socialhub-media-meta`).

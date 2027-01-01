@@ -286,6 +286,7 @@ Basis: Contract.
 | `expired_post_report_receipts` | opaque keyed lookup scoped to one reporter and signed post version, post reference, date and outcome | until the post changes or is deleted. Contains no reporter identity, report ID, note, or evidence. | LI; prevent duplicate reports |
 | **[branch]** `strikes` | account, post (null for a rejected public interest tag, whose reason names the tag), category, reason, 30-day expiry, revocation | **rows never deleted (F16)** | LI |
 | **[branch]** `account_restrictions` | public-post ban / suspension until, note | never deleted | LI |
+| `message_requests.intro` | sealed private name and picture of the sender, fixed size; only the recipient can open it (not sent by the apps yet) | with the request; 30 days after a decline | contract |
 | `account_freezes` | account, category (threat), frozen and lifted time; the review request is a row in `appeals` | until 90 days after it was lifted; erased with the account | LI; DSA Art. 16-20 |
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
 | `rejected_attempts` | account, time, category, the attempted post's opaque id (no content), the strike it counted towards | 30 days (counts for 7: 3 within 7 days are one strike) | LI |

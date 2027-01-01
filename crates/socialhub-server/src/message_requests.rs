@@ -7,6 +7,9 @@
 //! - The first message is sealed on the sender's device to the recipient's receiving key
 //!   (`message`) and to the sender's own (`sender_copy`). The server stores the ciphertext and
 //!   routing data only.
+//! - It can carry the sender's private name and picture as they are at that moment (`intro`),
+//!   sealed to the recipient and of one fixed size. Only the recipient can fetch it, not after a
+//!   decline, and a declined one is deleted after 30 days (`privacy::retention`).
 //! - One request per sender and recipient, ever: sending again returns the same request, also
 //!   after a silent decline (the sender keeps seeing `pending`). A pending request the other way
 //!   gives `409 message_request_waiting`.
@@ -37,11 +40,23 @@ use sqlx::PgConnection;
 
 /// Largest sealed message (base64 characters): 500 characters of text, padded, fit easily.
 pub const MESSAGE_CHARS: usize = 4096;
+/// The sealed private name and picture: always 128 KiB of plaintext (client core
+/// `request_intro`), so its size says nothing.
+const INTRO_BYTES: usize = 128 * 1024;
+/// Base64 of it plus the 16-byte seal.
+const INTRO_CHARS: usize = (INTRO_BYTES + 16).div_ceil(3) * 4;
+fn valid_intro(v: &Value) -> bool {
+    crate::invite_links::valid_sealed(v, INTRO_CHARS)
+        && v["ciphertext"]
+            .as_str()
+            .is_some_and(|c| c.len() >= (INTRO_BYTES + 16) * 4 / 3)
+}
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/message-requests", get(list).post(send))
         .route("/message-requests/{id}/accept", post(accept))
+        .route("/message-requests/{id}/intro", get(intro))
         .route("/message-requests/{id}/decline", post(decline))
         .route("/message-requests/{id}/restore", post(restore))
         .route("/message-requests/{id}/chat", put(chat))
@@ -80,6 +95,9 @@ struct Send {
     recipient_id: String,
     message: Value,
     sender_copy: Value,
+    /// The sender's private name and picture, sealed to the recipient.
+    #[serde(default)]
+    intro: Option<Value>,
 }
 async fn send(
     State(s): State<AppState>,
@@ -98,6 +116,7 @@ async fn send(
     }
     if !crate::invite_links::valid_sealed(&d.message, MESSAGE_CHARS)
         || !crate::invite_links::valid_sealed(&d.sender_copy, MESSAGE_CHARS)
+        || d.intro.as_ref().is_some_and(|i| !valid_intro(i))
     {
         return Err(ApiError::invalid("invalid_message_request"));
     }
@@ -170,13 +189,14 @@ async fn send(
     )
     .await?;
     sqlx::query(
-        "INSERT INTO message_requests(id,sender_id,recipient_id,message,sender_copy) VALUES($1,$2,$3,$4,$5)",
+        "INSERT INTO message_requests(id,sender_id,recipient_id,message,sender_copy,intro) VALUES($1,$2,$3,$4,$5,$6)",
     )
     .bind(&d.id)
     .bind(&a.id)
     .bind(&d.recipient_id)
     .bind(&d.message)
     .bind(&d.sender_copy)
+    .bind(&d.intro)
     .execute(&mut *tx)
     .await
     .map_err(|e| match e {
@@ -212,6 +232,7 @@ type ListRow = (
     String,
     String,
     Option<Value>,
+    bool,
 );
 const PERSON: &str = "p.username,
     coalesce(nullif(left(p.public_profile::jsonb->>'name', 40), ''), p.username) AS name,
@@ -234,6 +255,7 @@ fn row_view(r: ListRow, incoming: bool) -> Value {
         sign,
         auth,
         pq,
+        intro,
     ) = r;
     let state = if !incoming && state == "declined" {
         "pending".to_owned()
@@ -251,6 +273,7 @@ fn row_view(r: ListRow, incoming: bool) -> Value {
     if incoming {
         v["sender"] = person;
         v["message"] = sealed;
+        v["intro"] = json!(intro);
     } else {
         v["recipient"] = person;
         v["sender_copy"] = sealed;
@@ -271,7 +294,7 @@ async fn list(
         &["pending", "accepted"]
     };
     let incoming: Vec<ListRow> = sqlx::query_as(&format!(
-        "SELECT r.id, r.sender_id, r.state, r.message::jsonb, r.chat_id, r.created_at, {PERSON}
+        "SELECT r.id, r.sender_id, r.state, r.message::jsonb, r.chat_id, r.created_at, {PERSON}, r.intro IS NOT NULL
          FROM message_requests r JOIN accounts p ON p.id = r.sender_id
          WHERE r.recipient_id=$1 AND r.state = ANY($2)
            AND NOT EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=r.sender_id)
@@ -285,7 +308,7 @@ async fn list(
         vec![]
     } else {
         sqlx::query_as(&format!(
-            "SELECT r.id, r.recipient_id, r.state, r.sender_copy::jsonb, r.chat_id, r.created_at, {PERSON}
+            "SELECT r.id, r.recipient_id, r.state, r.sender_copy::jsonb, r.chat_id, r.created_at, {PERSON}, false
              FROM message_requests r JOIN accounts p ON p.id = r.recipient_id
              WHERE r.sender_id=$1 ORDER BY r.created_at, r.id"
         ))
@@ -297,6 +320,30 @@ async fn list(
         "incoming": incoming.into_iter().map(|r| row_view(r, true)).collect::<Vec<_>>(),
         "outgoing": outgoing.into_iter().map(|r| row_view(r, false)).collect::<Vec<_>>(),
     })))
+}
+
+/// The sealed private name and picture of one incoming request, for its recipient only and not
+/// after a decline or a block. Fetched per card, so the list stays small.
+async fn intro(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    opaque_id(&id)?;
+    let row: Option<(Option<Value>, String, String)> = sqlx::query_as(
+        "SELECT r.intro::jsonb, p.id, p.signing_public_key
+         FROM message_requests r JOIN accounts p ON p.id = r.sender_id
+         WHERE r.id=$1 AND r.recipient_id=$2 AND r.state IN ('pending','accepted')
+           AND NOT EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$2 AND b.blocked_id=r.sender_id)",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .fetch_optional(&s.pool)
+    .await?;
+    let (intro, sender, key) = row.ok_or_else(ApiError::unavailable)?;
+    Ok(Json(json!({"id": id, "intro": intro,
+        "sender": {"id": sender, "signing_public_key": key}})))
 }
 
 /// Move the recipient's own request from one state to another.

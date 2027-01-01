@@ -104,6 +104,27 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
   messages them at once in a normal chat instead ([profile links](profile-links.md)); requests
   are for people found without it (People, search, posts).
 
+## Private name and picture
+
+Owner, 1 Jan 2027: whoever sends a request shows the recipient who they are. **Technical side only;
+no screen uses it yet.** The design comes first, and the apps send nothing until it is approved.
+
+- A **snapshot, not the profile key**: the sender's device copies the private name and a small
+  version of the private picture (JPEG, at most 640 px, no metadata), signs them and seals them to
+  the recipient's receiving key (`request_intro` in the client core, context
+  `message-request-intro` with request id, sender and recipient). The long-lived key could not be
+  taken back after a decline and would also open later changes and the rest of the private profile.
+- **Fixed size**: always 128 KiB before sealing, also without a name or picture. The server learns
+  that a snapshot is attached and nothing about it.
+- The recipient opens it with `message_request_intro {id}` → `{"name","picture"}` (base64 JPEG;
+  null for what the sender doesn't have). A wrong signature, another request's snapshot or a file
+  that isn't a picture is refused. `GET /message-requests/{id}/intro` answers only the recipient
+  and not after a decline or block; a declined snapshot is deleted after 30 days.
+- Apps opt in with `introduce: true` in `message_request_send`; without it a request is as before.
+- For the design: the sender must be told before sending that name and face go along. The server
+  can't check the picture, so a changed app could send any image; the recipient's device should
+  check it for nudity before showing it, as it does for chat pictures.
+
 ## One request stack
 
 Owner request: Marco, 11 Dec 2026 (before: a message request card with visible Report/Block

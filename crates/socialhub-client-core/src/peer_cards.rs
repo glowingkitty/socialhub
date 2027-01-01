@@ -185,7 +185,7 @@ fn card_names(plain: &Value) -> Result<(String, Option<String>)> {
 }
 
 /// A card's private name, checked with the shared-field rule; anything else is not shown.
-fn card_private_name(value: &Value) -> Option<String> {
+pub(crate) fn card_private_name(value: &Value) -> Option<String> {
     let name = value.as_str()?;
     crate::private_profile::normalize_shared(&json!({ "name": name }))
         .ok()?

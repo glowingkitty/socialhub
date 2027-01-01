@@ -138,6 +138,18 @@ impl<T: Transport> Client<T> {
         message: &str,
         picture_reply: &Value,
     ) -> Result<Value> {
+        self.send_message_request_introduced(recipient_id, message, picture_reply, false)
+    }
+
+    /// The same with `introduce`: the sender's private name and picture travel along, sealed to
+    /// the recipient (`crate::request_intro`). The apps ask for it once their screens say so.
+    pub fn send_message_request_introduced(
+        &mut self,
+        recipient_id: &str,
+        message: &str,
+        picture_reply: &Value,
+        introduce: bool,
+    ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "signup_required");
         let plain = plaintext_with(message, picture_reply)?;
         // Lockdown (docs/specs/lockdown.md LD-24): a request shows its sender's username. Every
@@ -151,10 +163,12 @@ impl<T: Transport> Client<T> {
         let ctx = context(&id, &self.account["id"], &peer["id"]);
         let sealed = self.seal_request(&peer, &plain, &ctx)?;
         let copy = self.seal_request(&self.account.clone(), &plain, &ctx)?;
-        self.post_json(
-            "/message-requests",
-            json!({"id":id,"recipient_id":recipient_id,"message":sealed,"sender_copy":copy}),
-        )
+        let mut body =
+            json!({"id":id,"recipient_id":recipient_id,"message":sealed,"sender_copy":copy});
+        if introduce {
+            body["intro"] = self.seal_request_intro(&id, &peer)?;
+        }
+        self.post_json("/message-requests", body)
     }
 
     /// Requests with their text opened on this device: `{"incoming":[…],"outgoing":[…]}`;
@@ -199,7 +213,7 @@ impl<T: Transport> Client<T> {
                 let view = json!({
                     "id": id, "state": row["state"], "chat_id": row["chat_id"],
                     "created_at": row["created_at"], "text": opened, "unreadable": opened.is_none(),
-                    "picture_reply": picture,
+                    "picture_reply": picture, "intro": row["intro"] == true,
                     "person": {"id": person["id"], "username": person["username"], "name": person["name"],
                                "city": person["city"], "photo_version": person["photo_version"]},
                 });
