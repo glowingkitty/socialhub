@@ -39,7 +39,10 @@ fn set_limit(s: &System, n: u32) -> Value {
         .unwrap()
 }
 fn prepared(s: &System, address: &str) -> Sdk {
-    let mut c = s.client();
+    prepared_on(s, Http::network(), address)
+}
+fn prepared_on(s: &System, network: reqwest::blocking::Client, address: &str) -> Sdk {
+    let mut c = Sdk::new(&s.base, Http::on(&s.base, network)).unwrap();
     c.transport
         .headers
         .insert("X-Forwarded-For".into(), address.into());
@@ -64,14 +67,16 @@ fn two_hundred_at_once_from_many_addresses_fill_exactly_the_last_place() {
         Barrier::new(PEOPLE + 1),
         Barrier::new(PEOPLE + 1),
     );
+    let network = Http::network();
     let (first, second) = std::thread::scope(|scope| {
         let people: Vec<_> = (0..PEOPLE)
             .map(|i| {
                 let (s, heavy, start, done, again) = (&s, &heavy, &start, &done, &again);
+                let network = network.clone();
                 scope.spawn(move || {
                     let mut c = {
                         let _turn = heavy[i % heavy.len()].lock().unwrap();
-                        prepared(s, &format!("198.51.100.{}", i + 1))
+                        prepared_on(s, network, &format!("198.51.100.{}", i + 1))
                     };
                     let register = |c: &mut Sdk| {
                         c.register_anonymous("cli")
