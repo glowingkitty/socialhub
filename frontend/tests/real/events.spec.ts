@@ -7,7 +7,7 @@ import { API_URL } from '../../playwright.real.config';
 import { eventForm } from '../gathering-forms';
 import { inNewLook } from '../refined';
 import { calendarButton, deleteEvent, showPeople, showPlace } from '../gatherings';
-import { account, addEventSpace, cliDevice, signUp, signedIn, type Account, openAccount } from './backend';
+import { acceptProfileSheet, account, addEventSpace, cliDevice, guestName, opened, signUp, signedIn, type Account, openAccount } from './backend';
 
 // Real events and projects against the real server (WASM core), three accounts:
 // Alice has met Bob, Bob has met Carol (Alice and Carol are strangers).
@@ -78,6 +78,43 @@ async function openEvent(page: Page, who: Account, title: string) {
   await expect(pane(page).getByRole('heading', { name: title, exact: true })).toBeVisible();
   return pane(page);
 }
+
+test('a new visitor joins a public event without an account and is still going after a reload', async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const host = account('openhost');
+  const title = `Open table ${Date.now().toString(36)}`;
+  await signUp(page, host);
+  await createEvent(page, host, { title, address: 'Landwehrkanal, Berlin', audience: /^Everyone/ });
+  const visitor = await (await browser.newContext()).newPage();
+  const name = guestName('Visitor');
+  const sent: string[] = [];
+  visitor.on('request', (request) => { sent.push(request.postData() ?? ''); });
+  const openIt = async () => {
+    await visitor.goto('/#events');
+    await visitor.reload();
+    await opened(visitor);
+    await visitor.getByRole('button', { name: `View ${title}`, exact: true }).click();
+  };
+  try {
+    await openIt();
+    // Nothing of this browser is known to the server yet: joining sets the guest up first.
+    const answer = visitor.waitForResponse((res) => /\/events\/[^/]+\/rsvp$/.test(new URL(res.url()).pathname) && res.request().method() !== 'OPTIONS');
+    await pane(visitor).getByRole('button', { name: 'Join event', exact: true }).click();
+    await acceptProfileSheet(visitor, name);
+    expect((await answer).status()).toBeLessThan(300);
+    const going = pane(visitor).getByRole('button', { name: 'Going · Leave event', exact: true });
+    await expect(going).toHaveAttribute('aria-pressed', 'true');
+    expect(sent.join('\n')).not.toContain(name);
+    await openIt();
+    await expect(going).toHaveAttribute('aria-pressed', 'true');
+    // The host counts one more.
+    const event = await openEvent(page, host, title);
+    await showPeople(event);
+    await expect(event.getByText(/^1 going$/)).toBeVisible();
+  } finally {
+    await visitor.context().close();
+  }
+});
 
 test('three people: public and private events, RSVP and connections going, notices, calendar, a project', async ({ page, browser }, info) => {
   test.setTimeout(300_000);
