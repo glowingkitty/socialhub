@@ -209,6 +209,7 @@ fn project<'a>(
         match action {
             MessageAction::Edit { text, .. }
                 if owns
+                    && !crate::copies::is_notice(&original["body"])
                     && within_window(original, at)
                     && editable(original)
                     && !text.trim().is_empty() =>

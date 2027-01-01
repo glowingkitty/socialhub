@@ -188,6 +188,10 @@ struct Evidence {
     /// Message request: the same, proven against the commitment stored with it.
     #[serde(default)]
     request: Option<crate::franking::Request>,
+    /// Chat message: its two encrypted copies didn't match on the reporter's device, which shows
+    /// a notice instead of a text. A person looks at it; unverified like all it can't prove.
+    #[serde(default)]
+    copies_differ: bool,
 }
 
 /// What a chat report proves: the author, the text and media descriptions, and the key that names
@@ -666,7 +670,7 @@ async fn create(
     // chats, profiles and message requests carry what the reporter's device decrypted, and
     // that stays unverified (docs/specs/report-evidence.md).
     let supplied = d.evidence.text.is_some() || !d.evidence.images.is_empty();
-    if (d.target_kind != "message" && !d.evidence.messages.is_empty())
+    if (d.target_kind != "message" && (!d.evidence.messages.is_empty() || d.evidence.copies_differ))
         || (d.target_kind != "message_request" && d.evidence.request.is_some())
         || (d.target_kind == "post" && supplied)
         || (d.target_kind != "post" && d.evidence.post_key.is_some())
@@ -804,7 +808,7 @@ async fn create(
                         text.clone(),
                         Value::Null,
                         false,
-                        json!({"text":text,"images":d.evidence.images.len(),"chat_id":d.evidence.chat_id}),
+                        json!({"text":text,"images":d.evidence.images.len(),"chat_id":d.evidence.chat_id,"copies_differ":d.evidence.copies_differ}),
                     )
                 }
             }
@@ -814,6 +818,7 @@ async fn create(
     let manual = reason == "child_safety"
         || category == "child_safety"
         || franked.as_ref().is_some_and(|p| p.media)
+        || d.evidence.copies_differ
         || (!public
             && (!d.evidence.images.is_empty()
                 || media.as_array().is_some_and(|items| !items.is_empty())));

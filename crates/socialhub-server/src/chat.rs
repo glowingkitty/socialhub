@@ -1045,9 +1045,6 @@ struct ChatWrite {
     community_review_receipt: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     community_media_items: Option<i32>,
-    /// The sender's commitment to the encrypted body (franking.rs); none from older apps.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    commitment: Option<String>,
 }
 /// Longest timer a disappearing message or attachment hint may carry (30 days).
 pub const MAX_EXPIRES_IN: i64 = 2_592_000;
@@ -1135,23 +1132,28 @@ fn validate_chat_packet<'a>(
     d: &'a ChatWrite,
 ) -> Result<&'a str> {
     let m = &d.packet.message;
-    if !exact(
-        m,
-        &[
-            "v",
-            "purpose",
-            "message_id",
-            "conversation_id",
-            "sender_id",
-            "sender_device_id",
-            "destination_device_id",
-            "kind",
-            "epoch_id",
-            "destination_id",
-            "mls_message",
-            "archive",
-        ],
-    ) || m["v"] != 1
+    // The sender's commitment to what both encrypted copies say (franking.rs), signed with the
+    // packet; none from older apps.
+    let commitment = m.get("commitment");
+    let mut fields = vec![
+        "v",
+        "purpose",
+        "message_id",
+        "conversation_id",
+        "sender_id",
+        "sender_device_id",
+        "destination_device_id",
+        "kind",
+        "epoch_id",
+        "destination_id",
+        "mls_message",
+        "archive",
+    ];
+    if commitment.is_some() {
+        fields.push("commitment");
+    }
+    if !exact(m, &fields)
+        || m["v"] != 1
         || m["purpose"] != "chat-message"
         || m["conversation_id"] != chat
         || m["sender_id"] != a.id
@@ -1165,10 +1167,9 @@ fn validate_chat_packet<'a>(
     if d.expires_in.is_some() && m["kind"] != "application" {
         return Err(ApiError::invalid("invalid_expiry"));
     }
-    if d.commitment
-        .as_deref()
-        .is_some_and(|c| m["kind"] != "application" || !crate::franking::valid_commitment(c))
-    {
+    if commitment.is_some_and(|c| {
+        m["kind"] != "application" || !c.as_str().is_some_and(crate::franking::valid_commitment)
+    }) {
         return Err(ApiError::invalid("invalid_commitment"));
     }
     let message_id = opaque_id(string(m, "message_id")?)?;
@@ -1316,8 +1317,8 @@ async fn store_chat_packet(
         .bind(&c.id)
         .execute(&mut *conn)
         .await?;
-    sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,destination_id,packet,request_hash,created_at,expires_at,scheduled,commitment) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)")
-        .bind(message_id).bind(&c.id).bind(c.sequence).bind(sender).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(sender) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+d.expires_in.map_or(Duration::days(30), Duration::seconds)).bind(scheduled).bind(&d.commitment).execute(&mut *conn).await?;
+    sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,destination_id,packet,request_hash,created_at,expires_at,scheduled) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)")
+        .bind(message_id).bind(&c.id).bind(c.sequence).bind(sender).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(sender) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+d.expires_in.map_or(Duration::days(30), Duration::seconds)).bind(scheduled).execute(&mut *conn).await?;
     // Who should store this packet (docs/specs/chat-history.md "Relay"): a welcome goes to one
     // device, a message to someone who blocked the sender only to the sender's own devices.
     let recipients: Vec<String> = if m["kind"] == "welcome" {
@@ -1531,7 +1532,18 @@ async fn chat_send(
             return Err(ApiError::new(409, "stale_archive_epoch"));
         }
         let epoch_id = opaque_id(string(ep, "id")?)?;
-        let expected = json!({"purpose":"chat-archive-epoch","conversation_id":c.id,"epoch_id":epoch_id,"previous_epoch_id":c.epoch_id,"author_id":a.id});
+        let mut expected = json!({"purpose":"chat-archive-epoch","conversation_id":c.id,"epoch_id":epoch_id,"previous_epoch_id":c.epoch_id,"author_id":a.id});
+        // The check of the epoch's one key, so no member can be given another (apps from before
+        // January 2027 send none).
+        if let Some(check) = ep["manifest"].get("key_check") {
+            if !check
+                .as_str()
+                .is_some_and(|k| k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit()))
+            {
+                return Err(ApiError::invalid("invalid_key_check"));
+            }
+            expected["key_check"] = check.clone();
+        }
         if ep["manifest"] != expected {
             return Err(ApiError::invalid("invalid_epoch_manifest"));
         }
@@ -1970,8 +1982,7 @@ async fn chat_messages(
             continue;
         }
         let sender = person(&mut conn, &row.get::<String, _>("sender_id")).await?;
-        let commitment: Option<String> = row.get("commitment");
-        let tag = commitment.as_deref().map(|commitment| {
+        let tag = packet["message"]["commitment"].as_str().map(|commitment| {
             crate::franking::tag(
                 commitment,
                 &id,
@@ -1980,7 +1991,7 @@ async fn chat_messages(
                 row.get("created_at"),
             )
         });
-        out.push(json!({"commitment":commitment,"tag":tag,"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":packet,"sender":public(&sender),"scheduled":row.get::<bool,_>("scheduled")}));
+        out.push(json!({"tag":tag,"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":packet,"sender":public(&sender),"scheduled":row.get::<bool,_>("scheduled")}));
     }
     // The sealed receipts of the chat's current members (one per device; opened on devices only).
     let receipts: Vec<(String, String, String, Value, DateTime<Utc>)> = sqlx::query_as(

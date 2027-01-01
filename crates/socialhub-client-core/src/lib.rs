@@ -5,7 +5,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub mod about_story;
 pub mod account_security;
@@ -27,6 +27,7 @@ pub mod contact_form;
 pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
+pub mod copies;
 pub mod crosspost;
 pub mod disappearing;
 pub mod event_marks;
@@ -258,6 +259,10 @@ pub struct Client<T: Transport> {
     receipt_prefs: Option<(u64, Value)>,
     /// Archive keys by `chat/epoch` (a grant never changes).
     archive_keys: BTreeMap<String, Value>,
+    /// Those whose signed manifest confirms the key (`chat/epoch`).
+    checked_archive_keys: BTreeSet<String>,
+    /// Archive keys that could not be read during this sync (copies.rs).
+    archive_key_misses: BTreeSet<String>,
     /// Whether this process already checked the met/close audience grants once (self-heal on
     /// app open, `sync_peer_cards`).
     pub(crate) audiences_checked: bool,
@@ -324,6 +329,8 @@ impl<T: Transport> Client<T> {
             opened_receipt: BTreeMap::new(),
             receipt_prefs: None,
             archive_keys: BTreeMap::new(),
+            checked_archive_keys: BTreeSet::new(),
+            archive_key_misses: BTreeSet::new(),
             poisoned: false,
             sync_write_pending: false,
             audiences_checked: false,
@@ -1749,7 +1756,7 @@ impl<T: Transport> Client<T> {
         let key = self.mls("export", Some(state), json!({"context":chat_id}))?["key"].clone();
         let manifest = purpose(
             "chat-archive-epoch",
-            json!({"conversation_id":chat_id,"epoch_id":id,"previous_epoch_id":previous,"author_id":self.account["id"]}),
+            json!({"conversation_id":chat_id,"epoch_id":id,"previous_epoch_id":previous,"author_id":self.account["id"],"key_check":archive_key_check(chat_id,&id,&key)?}),
         );
         let epoch = json!({"id":id,"previous_epoch_id":previous,"manifest":manifest,"signature":self.sign(&manifest,false)?});
         let mut packets = vec![];
@@ -1799,10 +1806,8 @@ impl<T: Transport> Client<T> {
             Some(state),
             json!({"plaintext":encoded(canonical(&body)?) }),
         )?;
-        if let Some(commitment) = commitment {
-            pending["request"]["commitment"] = json!(commitment);
-        }
         let message = &mut pending["request"]["packet"]["message"];
+        message["commitment"] = json!(commitment);
         message["epoch_id"] = info["epoch_id"].clone();
         message["mls_message"] = result["message"].clone();
         let context = purpose(
@@ -2302,6 +2307,10 @@ impl<T: Transport> Client<T> {
                 return Ok(());
             }
             if let Some(i) = existing {
+                // Copies that didn't match stay a notice: one copy alone can't undo that.
+                if copies::is_notice(&rows[i]["body"]) {
+                    return Ok(());
+                }
                 rows.remove(i);
             }
             let at = rows.partition_point(|other| {
@@ -2329,6 +2338,8 @@ impl<T: Transport> Client<T> {
     pub fn sync_chat_pages(&mut self, chat_id: &str, single_page: bool) -> Result<Value> {
         let mut after = self.state["cursor"][chat_id].as_u64().unwrap_or(0);
         let mut replenish = false;
+        self.archive_key_misses.clear();
+        self.sync_write_pending |= self.finish_copy_checks(chat_id)?;
         let info = self.get(&format!("/chats/{chat_id}"))?;
         self.sync_write_pending |= self.remember_chat_roles(chat_id, &info);
         self.sync_write_pending |= self.note_community_chat(chat_id, &info);
@@ -2368,7 +2379,7 @@ impl<T: Transport> Client<T> {
                 if m["sender_id"] == self.account["id"] && m["sender_device_id"] == self.device_id {
                     if item["scheduled"] == true && m["kind"] == "application" {
                         // This device spent the generation when it scheduled the message.
-                        let body = self.archived_body(chat_id, m)?;
+                        let body = self.archived_message(chat_id, m)?;
                         self.keep_community_record(
                             chat_id,
                             packet,
@@ -2430,23 +2441,21 @@ impl<T: Transport> Client<T> {
                             if received["plaintext"].is_null() {
                                 None
                             } else {
-                                Some(decode_json(&received["plaintext"])?)
+                                // What can't be read is a message with a notice, not a stop.
+                                let live = decode_json(&received["plaintext"]).ok();
+                                Some(self.live_message(chat_id, m, live))
                             }
                         }
                         // A device that was offline while the chat was cleared for everyone
                         // can be too far behind a sender's ratchet (the server deleted the
                         // messages in between). The signed archive copy has the same body.
                         Err(error) if m["kind"] == "application" => {
-                            Some(self.archived_body(chat_id, m).map_err(|_| error)?)
+                            Some(self.archived_message(chat_id, m).map_err(|_| error)?)
                         }
                         Err(error) => return Err(error),
                     };
-                    // A message its sender made impossible to report is no message.
-                    let body = body.filter(|body| {
-                        franking::matches(body, &item["commitment"], chat_id, &m["sender_id"])
-                    });
                     if let Some(body) = body {
-                        if m["kind"] == "application" {
+                        if m["kind"] == "application" && !copies::is_notice(&body) {
                             self.keep_community_record(
                                 chat_id,
                                 packet,
@@ -2498,21 +2507,6 @@ impl<T: Transport> Client<T> {
             json!({"sequence":after,"has_more":has_more,"live_state":if self.state["groups"][chat_id].is_null(){"device_enrollment_pending"}else{"ready"}}),
         )
     }
-    /// The body of a verified application packet, from its archive copy.
-    fn archived_body(&mut self, chat_id: &str, m: &Value) -> Result<Value> {
-        let epoch_id = text(&m["epoch_id"])?;
-        let key = self.archive_key(chat_id, epoch_id)?;
-        let context = purpose(
-            "chat-archive-message",
-            json!({"conversation_id":chat_id,"message_id":m["message_id"],"epoch_id":epoch_id,"sender_id":m["sender_id"]}),
-        );
-        decode_json(
-            &crypto(
-                json!({"key":key,"envelope":m["archive"],"context":context}),
-                "open",
-            )?["plaintext"],
-        )
-    }
     pub fn archive_key(&mut self, chat_id: &str, epoch_id: &str) -> Result<Value> {
         let memo = format!("{chat_id}/{epoch_id}");
         if let Some(key) = self.archive_keys.get(&memo) {
@@ -2536,7 +2530,28 @@ impl<T: Transport> Client<T> {
         );
         ensure!(packet["message"]["context"] == expected, "wrong_grant");
         verify_packet(&author, packet)?;
-        self.open_grant(&packet["message"]["grant"], &expected)
+        let key = self.open_grant(&packet["message"]["grant"], &expected)?;
+        // The signed manifest names the epoch's one key: a different key for one member is no
+        // key. Epochs made before this have no check.
+        let manifest = &entry["manifest"];
+        verify_packet(&author, manifest)?;
+        let manifest = &manifest["message"];
+        ensure!(
+            manifest["purpose"] == "chat-archive-epoch"
+                && manifest["conversation_id"] == chat_id
+                && manifest["epoch_id"] == epoch_id
+                && manifest["author_id"] == author["id"],
+            "wrong_grant"
+        );
+        if !manifest["key_check"].is_null() {
+            ensure!(
+                manifest["key_check"] == archive_key_check(chat_id, epoch_id, &key)?,
+                "wrong_grant"
+            );
+            self.checked_archive_keys
+                .insert(format!("{chat_id}/{epoch_id}"));
+        }
+        Ok(key)
     }
     pub fn send_chat(&mut self, chat_id: &str, text_body: &str) -> Result<Value> {
         self.send_chat_body(chat_id, json!({"text":text_body}))
@@ -2918,11 +2933,9 @@ impl<T: Transport> Client<T> {
             None,
         )?;
         packet["message"]["message_id"] = json!(id);
+        packet["message"]["commitment"] = json!(commitment);
         packet["signature"] = self.sign(&packet["message"], false)?;
         let mut request = json!({"expected_sequence":info["sequence"],"packet":packet});
-        if let Some(commitment) = commitment {
-            request["commitment"] = json!(commitment);
-        }
         if info["community_id"].is_string() {
             let count = body["media"].as_array().map_or(0, Vec::len)
                 + usize::from(body["sticker"].is_object())
@@ -2969,7 +2982,7 @@ impl<T: Transport> Client<T> {
         } else {
             0
         };
-        let mut keys = BTreeMap::new();
+        self.archive_key_misses.clear();
         let mut messages = vec![];
         loop {
             let response = self.query(
@@ -2985,23 +2998,7 @@ impl<T: Transport> Client<T> {
                 let sender = self.pin(&item["sender"])?;
                 verify_packet(&sender, &item["packet"])?;
                 ensure!(m["conversation_id"] == chat_id, "wrong_conversation");
-                let epoch_id = text(&m["epoch_id"])?;
-                if !keys.contains_key(epoch_id) {
-                    keys.insert(epoch_id.to_owned(), self.archive_key(chat_id, epoch_id)?);
-                }
-                let context = purpose(
-                    "chat-archive-message",
-                    json!({"conversation_id":chat_id,"message_id":m["message_id"],"epoch_id":epoch_id,"sender_id":m["sender_id"]}),
-                );
-                let body = decode_json(
-                    &crypto(
-                        json!({"key":keys[epoch_id],"envelope":m["archive"],"context":context}),
-                        "open",
-                    )?["plaintext"],
-                )?;
-                if !franking::matches(&body, &item["commitment"], chat_id, &m["sender_id"]) {
-                    continue;
-                }
+                let body = self.archived_message(chat_id, m)?;
                 messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"tag":item["tag"],"body":message_summaries::localize(body)}));
             }
             let next = number(&response["next_cursor"])?;
@@ -3361,6 +3358,12 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
         }
     }
     Ok(())
+}
+/// The check of a chat archive epoch's key in its signed manifest.
+fn archive_key_check(chat_id: &str, epoch_id: &str, key: &Value) -> Result<String> {
+    digest(
+        &json!({"purpose":"chat-archive-key-check","conversation_id":chat_id,"epoch_id":epoch_id,"key":key}),
+    )
 }
 pub fn verify_packet(person: &Value, packet: &Value) -> Result<()> {
     crypto(

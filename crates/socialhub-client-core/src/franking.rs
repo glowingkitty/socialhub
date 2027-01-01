@@ -16,9 +16,9 @@ use serde_json::{json, Value};
 /// The body field that carries the key.
 pub const FIELD: &str = "franking";
 
-/// What people write or send: everything but controls, call records, system lines and
+/// What people write or send, so what can be reported: everything but controls, call records, system lines and
 /// summaries. An edit counts, since its text replaces the message.
-fn franked(body: &Value) -> bool {
+fn reportable(body: &Value) -> bool {
     (body["control"].is_null() || body["control"]["kind"] == "edit")
         && [
             "system",
@@ -38,17 +38,15 @@ pub fn without_key(body: &Value) -> Value {
     }
     body
 }
-/// The body to encrypt, with a fresh key, and the commitment for the server (none for what
-/// isn't franked). A key already in it (a retry, a forwarded message) is replaced.
-pub fn seal(body: &Value, scope: &str, sender: &str) -> Result<(Value, Option<String>)> {
+/// The body to encrypt, with a fresh key, and its commitment. Everything sent in a chat gets one,
+/// so reactions and calls can't differ between readers either and the server can't tell them
+/// apart. A key already in it (a retry, a forwarded message) is replaced.
+pub fn seal(body: &Value, scope: &str, sender: &str) -> Result<(Value, String)> {
     let mut body = without_key(body);
-    if !franked(&body) {
-        return Ok((body, None));
-    }
     let key = socialhub_crypto::stream::random_bytes::<32>();
     let commitment = socialhub_crypto::message_commitment(&key, scope, sender, &body)?;
     body[FIELD] = json!({"v":1,"key":encoded(key)});
-    Ok((body, Some(commitment)))
+    Ok((body, commitment))
 }
 /// Whether a received body and the commitment delivered with it belong together. Messages from
 /// before franking have neither; they stay readable and unverified.
@@ -77,11 +75,12 @@ pub fn matches(body: &Value, commitment: &Value, scope: &str, sender: &Value) ->
 
 /// One kept event (a message or an edit) as evidence, or none when it can't be proven.
 fn evidence(event: &Value) -> Option<Value> {
-    (event["body"][FIELD].is_object() && event["tag"].is_object()).then(|| {
-        json!({"message_id":event["id"],"sender_id":event["sender_id"],
+    (reportable(&event["body"]) && event["body"][FIELD].is_object() && event["tag"].is_object())
+        .then(|| {
+            json!({"message_id":event["id"],"sender_id":event["sender_id"],
                "created_at":event["created_at"],"key":event["body"][FIELD]["key"],
                "body":without_key(&event["body"]),"tag":event["tag"]})
-    })
+        })
 }
 /// The evidence for a reported message: the message and, if its author edited it, the newest
 /// edit. Empty when the message itself can't be proven (older app, restored from a backup).
@@ -112,7 +111,7 @@ mod tests {
     fn a_body_matches_only_its_own_commitment_chat_and_sender() {
         let body = json!({"text":"See you at six","reply_to":"m0"});
         let (sealed, commitment) = seal(&body, "chat", "alice").unwrap();
-        let commitment = json!(commitment.unwrap());
+        let commitment = json!(commitment);
         assert_eq!(without_key(&sealed), body);
         assert!(matches(&sealed, &commitment, "chat", &json!("alice")));
         assert!(!matches(&sealed, &commitment, "other", &json!("alice")));
@@ -130,15 +129,21 @@ mod tests {
     }
 
     #[test]
-    fn controls_and_call_records_are_not_franked_but_edits_are() {
+    fn controls_and_call_records_are_bound_but_only_content_is_evidence() {
         for body in [
             json!({"control":{"kind":"react","message":"m","emoji":"❤️"}}),
             json!({"text":"Call","call":{"id":"c"}}),
         ] {
-            assert_eq!(seal(&body, "chat", "alice").unwrap(), (body, None));
+            let (sealed, commitment) = seal(&body, "chat", "alice").unwrap();
+            assert!(matches(
+                &sealed,
+                &json!(commitment),
+                "chat",
+                &json!("alice")
+            ));
+            let event = json!([{"id":"m","sender_id":"alice","body":sealed,"tag":{"v":1}}]);
+            assert!(report_evidence(&event, "m").is_empty());
         }
-        let edit = json!({"control":{"kind":"edit","message":"m","text":"new"}});
-        assert!(seal(&edit, "chat", "alice").unwrap().1.is_some());
     }
 
     #[test]

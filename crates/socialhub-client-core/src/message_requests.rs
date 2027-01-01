@@ -66,7 +66,7 @@ fn franked_plaintext(
     picture_reply: &Value,
     request_id: &str,
     sender: &str,
-) -> Result<(Vec<u8>, Option<String>)> {
+) -> Result<(Vec<u8>, String)> {
     let (body, commitment) =
         crate::franking::seal(&content(text, picture_reply)?, request_id, sender)?;
     Ok((padded(body)?, commitment))
@@ -195,8 +195,16 @@ impl<T: Transport> Client<T> {
         mut evidence: Value,
     ) -> Result<Value> {
         if kind == "message" {
-            if let Some(chat) = evidence["chat_id"].as_str() {
-                let proof = crate::franking::report_evidence(&self.state["history"][chat], id);
+            if let Some(chat) = evidence["chat_id"].as_str().map(str::to_owned) {
+                // A notice has no text to send along: that the copies differ is the report.
+                let differs = self.state["history"][&chat].as_array().is_some_and(|rows| {
+                    rows.iter()
+                        .any(|row| row["id"] == id && crate::copies::is_notice(&row["body"]))
+                });
+                if differs {
+                    evidence["copies_differ"] = json!(true);
+                }
+                let proof = crate::franking::report_evidence(&self.state["history"][&chat], id);
                 if !proof.is_empty() {
                     evidence["messages"] = json!(proof);
                 }
