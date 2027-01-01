@@ -198,7 +198,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("history_transfers", "SELECT id, platform, status, created_at, expires_at FROM history_transfers WHERE account_id=$1"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, category, note, status, decision, review_requested_at, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
-        ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, created_at, decided_at FROM reports WHERE subject_id=$1"),
+        ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, decided_at FROM reports WHERE subject_id=$1 AND decided_at IS NOT NULL AND target_kind IN ('post','profile')"),
         ("daily_usage", "SELECT day, connections, profile_views FROM anonymous_daily_usage WHERE device_id=$1"),
     ];
     for (name, sql) in sections {

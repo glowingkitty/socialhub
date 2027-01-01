@@ -89,7 +89,9 @@ The server still can't read a chat: it learns a message only when someone in the
    pictures, videos, files and stickers go to a person, with the media descriptions (and keys).
 5. **What follows.** A proven message that breaks the guidelines gives its author one strike
    (`source = message`), a notice and an email, with the usual appeal; a threat freezes the account
-   at once. The same when a person decides it. The message stays on the devices it reached. It gives
+   at once. The same when a person decides it. The message stays on the devices it reached. The
+   author is never told which message it was, and gets a made-up id for it (app, push, export, appeal):
+   in a chat of two the real one names the reporter. It gives
    one strike however often it is edited and reported.
 6. **Message requests.** The same with the request id as scope, checked against the commitment
    stored with the request (no tag needed).

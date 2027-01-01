@@ -432,12 +432,10 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
             .any(|p| p["id"] == id(&media_post)
                 && p["media"].as_array().is_some_and(|m| m.len() == 1))
     );
-    // Bob's export never reveals who reported him or their note.
+    // Bob's export never reveals who reported him or their note, and nothing at all before a
+    // decision.
     let bob_export = bob.get("/me/export").unwrap();
-    assert_eq!(bob_export["reports_about_you"][0]["reason"], "spam");
-    assert!(bob_export["reports_about_you"][0]
-        .get("reporter_id")
-        .is_none());
+    assert_eq!(bob_export["reports_about_you"], json!([]));
     assert!(!bob_export.to_string().contains(&alice_email));
     // Export has a fixed UTC-minute window. A burst can straddle the minute boundary
     // and get two successful requests on each side before the limiter refuses one.

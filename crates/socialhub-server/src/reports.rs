@@ -945,7 +945,7 @@ async fn create(
         outbox(&mut tx, &d.id).await?;
         let strike = match (&franked, &verdict) {
             (Some(p), Some(v)) if result == "removed" => {
-                message_strike(&mut tx, &s, p, &d.target_id, &v.category, &v.reason).await?
+                message_strike(&mut tx, &s, p, &v.category, &v.reason).await?
             }
             _ => None,
         };
@@ -1086,19 +1086,23 @@ impl MessageStrike {
 }
 /// One strike per message, however many people report it: `None` if it already had one. The
 /// message itself stays on the devices it reached.
+///
+/// The author's side (app, email, push, export, appeal) gets a made-up id instead of the
+/// message's: in a one-to-one chat, and for a message request, the real one names the reporter.
+/// Reviewers find the report through the version key.
 async fn message_strike(
     tx: &mut PgConnection,
     s: &AppState,
     p: &Proven,
-    message: &str,
     category: &str,
     reason: &str,
 ) -> Result<Option<MessageStrike>> {
+    let stand_in = uuid::Uuid::new_v4().to_string();
     let (standing, suspended, id) = crate::strikes::add_strike(
         tx,
         s,
         &p.author,
-        Some(message),
+        Some(&stand_in),
         category,
         reason,
         Some(&p.version),
@@ -1108,9 +1112,17 @@ async fn message_strike(
     let Some(id) = id else {
         return Ok(None);
     };
-    let notice =
-        crate::strikes::create_notice(tx, s, &p.author, message, None, Some(&id), category, reason)
-            .await?;
+    let notice = crate::strikes::create_notice(
+        tx,
+        s,
+        &p.author,
+        &stand_in,
+        None,
+        Some(&id),
+        category,
+        reason,
+    )
+    .await?;
     Ok(Some(MessageStrike {
         author: p.author.clone(),
         standing,
@@ -1291,7 +1303,7 @@ pub async fn queue(state: &AppState) -> anyhow::Result<Vec<Value>> {
             r
         })
         .collect();
-    let appeals: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','appeal','id',a.id,'account',a.account_id,'post_id',a.post_id,'strike_id',a.strike_id,'freeze_id',a.freeze_id,'note',a.note,'category',t.category,'reason',t.reason,'created_at',a.created_at) FROM appeals a LEFT JOIN strikes t ON t.id=a.strike_id WHERE a.status='open' ORDER BY a.created_at")
+    let appeals: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','appeal','id',a.id,'account',a.account_id,'post_id',a.post_id,'strike_id',a.strike_id,'freeze_id',a.freeze_id,'note',a.note,'category',t.category,'reason',t.reason,'created_at',a.created_at,'report_id',(SELECT r.id FROM reports r WHERE t.source='message' AND r.subject_id=a.account_id AND r.verified AND r.evidence::jsonb->>'version'=t.version_key ORDER BY r.created_at LIMIT 1)) FROM appeals a LEFT JOIN strikes t ON t.id=a.strike_id WHERE a.status='open' ORDER BY a.created_at")
         .fetch_all(&state.pool)
         .await?;
     let reports: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','report','priority',(reason=ANY($1) OR category=ANY($1)),'id',id,'target_kind',target_kind,'target_id',target_id,'reason',reason,'category',category,'note',note,'verified',verified,'verdict',verdict,'evidence',evidence,'review_requested_at',review_requested_at,'review_note',review_note,'created_at',created_at) FROM reports WHERE status='open' ORDER BY review_requested_at IS NULL, created_at")
@@ -1443,7 +1455,7 @@ async fn decide_message(
         note.to_owned()
     };
     let mut tx = state.pool.begin().await?;
-    let strike = message_strike(&mut tx, state, &proven, &target, &category, &reason)
+    let strike = message_strike(&mut tx, state, &proven, &category, &reason)
         .await
         .map_err(|e| anyhow::anyhow!(e.detail))?;
     tx.commit().await?;

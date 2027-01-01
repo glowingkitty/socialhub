@@ -89,7 +89,21 @@ fn a_proven_threat_in_a_chat_freezes_its_author_once() {
     alice.send_chat(&chat, "sorry").unwrap();
 
     // The review can be asked for by the message too, and lifts the freeze when upheld.
-    let asked = alice.appeal_post(&sent, "a film quote").unwrap();
+    // Nothing the author gets names the message: in a chat of two it would name the reporter.
+    let export = alice.get("/me/export").unwrap().to_string();
+    assert!(export.contains("\"freezes\""));
+    for seen in [standing.to_string(), export] {
+        assert!(!seen.contains(&sent), "{seen}");
+    }
+    let about = standing["strikes"][0]["post_id"].as_str().unwrap();
+    let asked = alice.appeal_post(about, "a film quote").unwrap();
+    let queue = s
+        .runtime
+        .block_on(socialhub_server::reports::queue(&s.state))
+        .unwrap();
+    assert!(json!(queue)
+        .to_string()
+        .contains(&format!("\"report_id\":{}", kept["id"])));
     s.runtime
         .block_on(socialhub_server::reports::decide(
             &s.state,
