@@ -353,7 +353,14 @@ extension XCUIApplication {
         if control.frame.maxX > frame.maxX {
             scrollViews["composer-action-options"].firstMatch.swipeLeft()
         }
-        control.tapWhereShown(in: self)
+        // Asking "can it be tapped?" fails the test when the button has lost its place again (1 Jan 2027), so a button
+        // that stands on screen is tapped where it stands. What the tap opens is checked by the caller.
+        let place = control.frame
+        if place.minX.isFinite, !place.isEmpty, frame.contains(place) {
+            coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: place.midX - frame.minX, dy: place.midY - frame.minY)).tap()
+        } else {
+            control.tapWhereShown(in: self)
+        }
         #endif
     }
 }

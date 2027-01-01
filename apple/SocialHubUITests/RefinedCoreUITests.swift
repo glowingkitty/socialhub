@@ -135,6 +135,9 @@ final class RefinedCoreUITests: SocialHubUITestCase {
         let name = app.textFields["contact-name"]
         waitFor(name)
         typeText(into: name, "Robin Example\n")
+        // Return closes the keyboard and Save moves down with it; a tap on the way there misses it.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        app.buttons["contact-save"].waitUntilStill()
         app.buttons["contact-save"].tap()
         let heading = any(app, "profile-name")
         waitFor(heading)

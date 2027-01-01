@@ -35,6 +35,7 @@ export default defineConfig({
     ? [['list'], ['github'], ['blob', { outputDir: 'test-results/blob' }]]
     : [['list'], ['html', { outputFolder: 'test-results/report', open: 'never' }]],
   outputDir: 'test-results/browser',
+  globalSetup: './tests/warm-up.ts',
   use: {
     baseURL: deployed || 'http://127.0.0.1:5187',
     reducedMotion: 'reduce',
