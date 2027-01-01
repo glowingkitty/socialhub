@@ -204,7 +204,11 @@
    "group-profiles": 29,
    "message-summaries": 31,
    "onboarding-daily": 68,
-   "private-name": 17
+   "private-name": 17,
+   "scan-slow-claim": 690,
+   "scan-first-answer": 130,
+   "scan-not-now": 54,
+   "lockdown": 212
   }
  },
  "web_fix": {
