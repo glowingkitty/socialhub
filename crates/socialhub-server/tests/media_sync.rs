@@ -11,6 +11,7 @@ use socialhub_apple_core::AppleCore;
 fn system() -> System {
     System::configured(|s| {
         s.anonymous_pow_bits = 0;
+        s.moderation.provider = "mock".into();
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
     })
 }
@@ -391,4 +392,98 @@ fn policy_op_matches_the_defaults() {
         p(&mut core, "video", 200 * 1024 * 1024, "wifi", true),
         "tap"
     );
+}
+
+fn ack(core: &mut AppleCore, chat: &str, message: &str) -> i64 {
+    ok(
+        core,
+        "media_ack",
+        json!({"chat":chat,"message":message,"index":0}),
+    )["acked"]
+        .as_i64()
+        .unwrap()
+}
+
+#[test]
+fn a_guest_phone_counts_like_any_device() {
+    let s = system();
+    let mut ari = account(&s, "ari_guest");
+    let mut gia = AppleCore::new(&s.base).unwrap();
+    ok(&mut gia, "guest_start", json!({"username":"gia_guest"}));
+    ok(&mut gia, "guest_connect", json!({}));
+    let gia_id = connect(&mut ari, &mut gia);
+    let chat = chat_with(&mut ari, &gia_id);
+    ok(&mut ari, "chat_send", json!({"id":chat,"text":"hi"}));
+    ok(&mut gia, "chat_messages", json!({"id":chat}));
+    for core in [&mut ari, &mut gia] {
+        ok(core, "media_device_seen", json!({"native":true}));
+    }
+    let bytes = audio(3);
+    let message = send_voice(&mut ari, &chat, &bytes);
+    ok(&mut gia, "chat_messages", json!({"id":chat}));
+    settle(&s);
+    assert_eq!(live(&s, &chat), 1, "the guest doesn't have it yet");
+    assert_eq!(gia.chat_media(&chat, &message, 0, "full").unwrap(), bytes);
+    settle(&s);
+    assert_eq!(live(&s, &chat), 1, "downloading alone deletes nothing");
+    assert_eq!(ack(&mut gia, &chat, &message), 1);
+    settle(&s);
+    assert_eq!(live(&s, &chat), 0);
+}
+
+#[test]
+fn someone_who_joins_a_group_later_keeps_undelivered_files_on_the_server() {
+    let s = system();
+    let mut ari = account(&s, "ari_late");
+    let mut bo = account(&s, "bo_late");
+    let mut dee = account(&s, "dee_late");
+    let bo_id = connect(&mut ari, &mut bo);
+    let dee_id = connect(&mut ari, &mut dee);
+    for core in [&mut ari, &mut bo, &mut dee] {
+        ok(core, "media_device_seen", json!({"native":true}));
+    }
+    let chat = ok(
+        &mut ari,
+        "group_create",
+        json!({"name":"Supper club","members":[bo_id]}),
+    )["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    ok(&mut bo, "chat_messages", json!({"id":chat}));
+    let message = send_voice(&mut ari, &chat, &audio(4));
+    ok(&mut ari, "group_add", json!({"id":chat,"members":[dee_id]}));
+    ok(&mut bo, "chat_messages", json!({"id":chat}));
+    assert_eq!(ack(&mut bo, &chat, &message), 1);
+    settle(&s);
+    assert_eq!(live(&s, &chat), 1, "Dee's phone never confirmed it");
+}
+
+#[test]
+fn a_device_silent_for_over_a_month_no_longer_holds_a_file_back() {
+    let s = system();
+    let mut ari = account(&s, "ari_silent");
+    let mut bo = account(&s, "bo_silent");
+    let bo_id = connect(&mut ari, &mut bo);
+    let chat = chat_with(&mut ari, &bo_id);
+    ok(&mut ari, "chat_send", json!({"id":chat,"text":"hi"}));
+    ok(&mut bo, "chat_messages", json!({"id":chat}));
+    let mut mac = pair(&s, &mut ari);
+    let mac_id = ok(&mut mac, "status", json!({}))["device_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for core in [&mut ari, &mut bo, &mut mac] {
+        ok(core, "media_device_seen", json!({"native":true}));
+    }
+    let message = send_voice(&mut ari, &chat, &audio(5));
+    ok(&mut bo, "chat_messages", json!({"id":chat}));
+    ack(&mut bo, &chat, &message);
+    settle(&s);
+    assert_eq!(live(&s, &chat), 1, "the Mac holds it back");
+    s.sql(&format!(
+        "UPDATE media_devices SET last_seen=now()-interval '31 days' WHERE device_id='{mac_id}'"
+    ));
+    settle(&s);
+    assert_eq!(live(&s, &chat), 0);
 }
