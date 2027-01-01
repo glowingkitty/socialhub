@@ -980,6 +980,7 @@ fn a_public_clip_is_checked_by_what_it_says_not_by_its_transcript() {
         .post_with_media("Hello", "public", None, &[shown])
         .unwrap();
     assert_eq!(shown_bad["status"], "blocked");
+    thaw(&s, &mut alice);
 
     // People I've met: encrypted for the audience, no server transcription.
     let private = clip(

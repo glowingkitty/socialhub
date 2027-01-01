@@ -128,12 +128,7 @@ fn every_moderation_action_is_audited_and_decisions_need_a_reason() {
     assert_eq!(media[0]["target_id"], rejected.as_str());
     assert_eq!(media[0]["reason"], "checking a false-positive appeal");
 
-    // Suspensions, lifting and strike removal.
-    assert!(rt.block_on(audit::extend(st, &op, "alice", 3, "")).is_err());
-    rt.block_on(audit::extend(st, &op, "alice", 3, "repeated spam"))
-        .unwrap();
-    rt.block_on(audit::lift(st, &op, "alice", "talked to them"))
-        .unwrap();
+    // Strike removal, suspensions and lifting (which takes a freeze's strikes back itself).
     rt.block_on(audit::strike_remove(
         st,
         &op,
@@ -141,6 +136,11 @@ fn every_moderation_action_is_audited_and_decisions_need_a_reason() {
         "a quote from a film",
     ))
     .unwrap();
+    assert!(rt.block_on(audit::extend(st, &op, "alice", 3, "")).is_err());
+    rt.block_on(audit::extend(st, &op, "alice", 3, "repeated spam"))
+        .unwrap();
+    rt.block_on(audit::lift(st, &op, "alice", "talked to them"))
+        .unwrap();
     assert_eq!(rows(&s, "extend")[0]["detail"]["days"], 3);
     assert_eq!(rows(&s, "lift")[0]["account"], me.as_str());
     assert_eq!(rows(&s, "strike_remove")[0]["target_id"], strike.as_str());

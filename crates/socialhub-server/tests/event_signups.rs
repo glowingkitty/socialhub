@@ -480,6 +480,7 @@ fn jev_checks_events_and_projects_on_creation_and_every_title_or_description_edi
     assert_eq!(v["item"]["title"], "Board games");
     // The restored revision keeps its place and circle.
     assert_eq!(v["item"]["place"]["address"], ADDRESS);
+    thaw(&s, &mut carol);
     let r = carol
         .item_write(
             "event",
@@ -516,6 +517,7 @@ fn jev_checks_events_and_projects_on_creation_and_every_title_or_description_edi
         .unwrap();
     assert_eq!(r["status"], "blocked");
     assert_eq!(bob.item_get(&p).unwrap()["item"]["title"], "Repair café");
+    thaw(&s, &mut dave);
     let r = dave
         .item_write(
             "project",

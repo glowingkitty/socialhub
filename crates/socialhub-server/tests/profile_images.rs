@@ -482,7 +482,13 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
     .filter(|t| t.contains("\"kind\":\"csam\"") && t.contains(&me))
     .collect();
     assert_eq!(mails.len(), 1);
-    assert!(!mails[0].contains("base64") && !mails[0].contains("data:image"));
+    // Every email embeds its font; nothing else in it may be encoded data.
+    let embedded = mails[0].matches("base64").count();
+    assert_eq!(
+        embedded,
+        mails[0].matches("data:font/woff2;base64,").count()
+    );
+    assert!(!mails[0].contains("data:image"));
     // The admin tooling lists it and records the filed report.
     let listed = s
         .runtime
