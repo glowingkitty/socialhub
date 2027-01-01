@@ -77,6 +77,7 @@ export default function ConnectionScanSheet() {
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
     ]);
     void (async () => {
+      let kept: SavedContact | undefined;
       try {
         await goto(sectionHref("people", { preservePanel: false }));
         const scanned = await scan.preview(code);
@@ -86,6 +87,7 @@ export default function ConnectionScanSheet() {
         // The contact is saved locally even if the scanner closes the consent sheet later.
         // Registration and redemption run after consent.
         const saved = await scan.saveScannedContact(scanned.draft, scanned.hasSharedProfile);
+        kept = saved;
         if (active.current !== operation) return;
         setContact(saved);
         await scan.redeem(scanned.ticket, code.token, scanned.peer);
@@ -102,6 +104,8 @@ export default function ConnectionScanSheet() {
       } catch (failure) {
         if (active.current !== operation) return;
         if ((failure as Error).message === "profile_required") {
+          // No name given: who they scanned is saved already, so show them instead of an empty page.
+          if (kept) await goto(sectionHref("people", { preservePanel: false, query: { panel: `contact:${kept.id}` } }));
           close();
           return;
         }

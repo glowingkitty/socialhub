@@ -3382,7 +3382,8 @@ const realBackend: Backend = {
       // Asked by the page itself, for `/connect` before anything else loaded (connect-claim.ts); the
       // core checks the answer against the code and opens it.
       const claimed = await claimCode(token);
-      await startRealBackend();
+      // An older tab may still have the device open: then the core here can't open the profile.
+      await claimDevice(true);
       const { ticket, peer, shared } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null }>("connection_preview", { token, key, claimed });
       if (session.status?.account?.id === peer.id) throw new Error("own_connection_code");
       const draft = shared ? sharedToDraft(shared) : {};
@@ -4330,13 +4331,15 @@ export async function useHere() {
  * free or stale lock is taken silently; a live other tab makes the user choose "Use here".
  * Resolves `true` when opening the device here signed in to an existing account (the step that
  * asked, such as a login form, is then moot). Rejects `locked_elsewhere` when the user declines.
+ * `here`: they came to this tab just now, by scanning a code (a phone's camera opens a new tab each
+ * time): take the device over without asking.
  */
-export async function claimDevice(): Promise<boolean> {
+export async function claimDevice(here = false): Promise<boolean> {
   await startRealBackend();
   if (session.phase !== "elsewhere" && session.phase !== "passive") return false;
   const started = await core<Started>("start");
   if (started.locked_elsewhere) {
-    const useHere = await new Promise<boolean>((resolve) => {
+    const useHere = here || await new Promise<boolean>((resolve) => {
       answer?.(false);
       answer = resolve;
       deviceLock.asking = true;
