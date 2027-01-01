@@ -139,5 +139,9 @@
   "moreCommunities": "Your own communities",
   "moreMetPosts": "Posts for people you’ve met",
   "moreMetPostsPlus": "10 a day, public posts included",
-  "artName": "Lena"
+  "artName": "Lena",
+  "keepSafeTitle": "Keep {names} safe",
+  "keepSafeBody": "They’re only on this device",
+  "keepSafePrice": "{price} a month, stop any time",
+  "keepSafeCopy": "Save a copy myself, for free"
 }

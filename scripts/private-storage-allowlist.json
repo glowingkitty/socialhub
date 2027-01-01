@@ -726,6 +726,13 @@
     "localStorage": 1
    }
   },
+  "frontend/src/lib/keep-safe.ts": {
+   "class": "preference",
+   "reason": "When a guest was last asked to sign up for Plus (a time, no personal data).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
   "frontend/src/lib/appearance.ts": {
    "class": "preference",
    "reason": "Preferences without personal data (reviewed 19 Dec 2026).",

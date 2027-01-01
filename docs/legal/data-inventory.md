@@ -110,6 +110,7 @@ real data into the demo too).
 | Notification key (X25519) | `socialhub-notify` | non-extractable | — | sign-out, deletion |
 | Demo sticker packs (own images; demo build only) | `socialhub-stickers` | **clear (open item)** | — | deletion |
 | Public directory (public profiles, 24 h) | localStorage `socialhub-directory-v1` | clear (public profiles); the lookup key (account and coarse own point) only as a salted hash | — | sign-out |
+| When a guest was last asked to sign up for Plus | localStorage `socialhub.keep-safe-asked` | clear (a time, no personal data) | — | sign-out, deletion (`wipeDevice`) |
 | Consent record `{acceptedAt, terms, privacy}` | localStorage `socialhub-consent` | clear (no personal data) | — | sign-out, deletion (`wipeDevice`) |
 | App lock: on/off, delay, check value of the PIN (salt + Argon2id) | localStorage `socialhub-app-lock` | hash only | — | lock off, sign-out, deletion |
 | Preferences (appearance, design preview, palette, language, demo settings, recent emoji and stickers, people view and filters, map layers, notification switches, reply-reminder delay, auto-download, video muted, last-seen on/off, calendar prompt on/off, composer defaults keyed by account id, one-time notes) | localStorage `socialhub-*` (reviewed in `scripts/private-storage-allowlist.json`) | clear (no personal data) | — | sign-out, deletion |

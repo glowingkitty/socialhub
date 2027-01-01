@@ -7878,6 +7878,74 @@
         }
       }
     },
+    "billing.keepSafeBody": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They’re only on this device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie sind nur auf diesem Gerät"
+          }
+        }
+      }
+    },
+    "billing.keepSafeCopy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save a copy myself, for free"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selbst eine Kopie speichern, kostenlos"
+          }
+        }
+      }
+    },
+    "billing.keepSafePrice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a month, stop any time"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ im Monat, jederzeit kündbar"
+          }
+        }
+      }
+    },
+    "billing.keepSafeTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep %1$@ safe"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Behalte %1$@ sicher bei dir"
+          }
+        }
+      }
+    },
     "billing.limitCommunities": {
       "extractionState": "manual",
       "localizations": {
