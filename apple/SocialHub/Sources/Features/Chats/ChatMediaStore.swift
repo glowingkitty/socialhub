@@ -143,13 +143,22 @@ final class ChatMediaStore: @unchecked Sendable {
         saveQueue.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.saveNow() }
     }
 
-    private func saveNow() {
+    @discardableResult
+    private func saveNow() -> Bool {
         let snapshot: Index = lock.withLock {
             saveScheduled = false
             return index
         }
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? folder.write(data, name: Self.indexName)
+        guard let data = try? JSONEncoder().encode(snapshot) else { return false }
+        return (try? folder.write(data, name: Self.indexName)) != nil
+    }
+
+    /// Writes the index now. An item is confirmed to the server only after this: the server may
+    /// delete its copy on the confirmation, so a crash must not lose the record of the file.
+    func saveDurably() async -> Bool {
+        await withCheckedContinuation { done in
+            saveQueue.async { [self] in done.resume(returning: saveNow()) }
+        }
     }
 
     /// One part's bytes exactly (sealed, or an older build's plaintext file not yet migrated).

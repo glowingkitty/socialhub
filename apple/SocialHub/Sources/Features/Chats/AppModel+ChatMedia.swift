@@ -467,6 +467,7 @@ extension AppModel {
         mediaSync.storeRevision += 1
         guard let live = guest.live, live.isSignedIn else { return }
         Task { @MainActor [weak self] in
+            guard await store.saveDurably() else { return }
             for index in kept {
                 // The message must be in the local history first (it is, once the send finished).
                 if (try? await live.mediaAck(chat: chatId, message: id, index: index)) != nil {
