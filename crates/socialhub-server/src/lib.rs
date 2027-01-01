@@ -1,4 +1,5 @@
 pub mod about_story;
+pub mod account_changes;
 pub mod account_security;
 pub mod ai_detect;
 pub mod ai_recheck;
@@ -152,6 +153,7 @@ pub fn app(state: AppState) -> Router {
         .merge(login::router())
         .merge(privacy::router())
         .merge(account_security::router())
+        .merge(account_changes::router())
         .merge(i18n::router())
         .merge(email::optional::router())
         .fallback_service(

@@ -1080,6 +1080,9 @@ export type DeleteReauth =
 export interface PrivacyBackend {
   /** `null` when there is no server identity on this device (a guest who never went online). */
   hasServerIdentity(): boolean;
+  /** The same, asked of the core now: export and deletion must never skip the server because the
+   * remembered state is missing or old. Throws when the core can't answer (open in another tab). */
+  checkServerIdentity(): Promise<boolean>;
   server: import("../privacy/export").ServerSource;
   deleteOptions(): Promise<DeleteOptions>;
   sendDeleteCode(): Promise<{ verification_id: string }>;

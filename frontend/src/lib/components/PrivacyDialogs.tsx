@@ -46,12 +46,13 @@ export function ExportDialog({ backend, onClose, auto = false }: PrivacyDialogPr
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ name: string; size: number } | null>(null);
-  const server = backend?.hasServerIdentity() ? backend.server : undefined;
+  const online = !!backend?.hasServerIdentity();
   async function run() {
     setError("");
     setDone(null);
     setProgress({ phase: "device", fraction: 0, label: t("privacy.exportStarting") });
     try {
+      const server = backend && (await backend.checkServerIdentity()) ? backend.server : undefined;
       const { blob, name } = await buildExport({ server, onProgress: setProgress });
       save(blob, name);
       setDone({ name, size: blob.size });
@@ -68,7 +69,7 @@ export function ExportDialog({ backend, onClose, auto = false }: PrivacyDialogPr
   return (
     <Modal className="privacy-dialog" aria-label={t("privacy.exportTitle")} onClose={busy ? undefined : onClose} data-component="ExportDialog">
       <h2>{t("privacy.exportTitle")}</h2>
-      <p>{server ? t("privacy.exportIntroServer") : t("privacy.exportIntroDevice")}</p>
+      <p>{online ? t("privacy.exportIntroServer") : t("privacy.exportIntroDevice")}</p>
       <p className="privacy-small">{tRich("privacy.exportContents", { code: (c) => <code>{c}</code> })}</p>
       {progress ? (
         <div className="privacy-progress" role="status" aria-live="polite">

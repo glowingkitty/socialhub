@@ -404,6 +404,16 @@ pub(crate) async fn issue_email_code(
     create_email_code(s, email, kind, CodeDelivery::Required, None).await
 }
 
+/// As [`issue_email_code`], to an address without an account yet, in a known language.
+pub(crate) async fn issue_email_code_in(
+    s: &AppState,
+    email: &str,
+    kind: crate::key_release::EmailPurpose,
+    lang: &str,
+) -> Result<String> {
+    create_email_code(s, email, kind, CodeDelivery::Required, Some(lang)).await
+}
+
 enum CodeDelivery {
     Required,
     Anonymous { deliver: bool },
@@ -464,6 +474,7 @@ async fn create_email_code(
                 EmailPurpose::Recovery => Code::Recovery,
                 EmailPurpose::Reauth => Code::Security,
                 EmailPurpose::Delete => Code::Delete,
+                EmailPurpose::EmailChange => Code::NewEmail,
             };
             let email = crate::email::code(lang, &state.settings.product_name, kind, &code);
             crate::email::deliver(
@@ -509,13 +520,11 @@ pub fn valid_username(name: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
-/// 409 `username_taken` when an account already uses the name.
+/// 409 `username_taken` when an account uses the name or gave it up recently.
 pub(crate) async fn username_free(s: &AppState, name: &str) -> Result<()> {
-    let taken: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE username=$1)")
-        .bind(name)
-        .fetch_one(&s.pool)
-        .await?;
-    if taken {
+    let mut c = s.pool.acquire().await?;
+    let taken = crate::account_changes::taken(&mut c, &[name.to_owned()], None).await?;
+    if !taken.is_empty() {
         return Err(ApiError::new(409, "username_taken"));
     }
     Ok(())
@@ -570,11 +579,7 @@ async fn username_check(
     }
     let mut names = username_candidates(name);
     names.insert(0, name.to_owned());
-    let taken: Vec<String> =
-        sqlx::query_scalar("SELECT username FROM accounts WHERE username=ANY($1)")
-            .bind(&names)
-            .fetch_all(&s.pool)
-            .await?;
+    let taken = crate::account_changes::taken(&mut *s.pool.acquire().await?, &names, None).await?;
     let available = !taken.iter().any(|t| t == name);
     let suggestions: Vec<&String> = names[1..]
         .iter()
@@ -699,15 +704,25 @@ async fn challenge(
     )
     .await?;
     let a = sqlx::query_as::<_, Account>("SELECT * FROM accounts WHERE email=$1")
-        .bind(email)
+        .bind(&email)
         .fetch_optional(&s.pool)
         .await?
         .filter(|a| {
             use subtle::ConstantTimeEq;
             let key = d.auth_public_key.as_deref().unwrap_or("");
             bool::from(a.auth_public_key.as_bytes().ct_eq(key.as_bytes()))
-        })
-        .ok_or_else(|| ApiError::new(401, "authentication_required"))?;
+        });
+    let a = match a {
+        Some(a) => a,
+        // Another device changed the email address and this one only knows the former one.
+        None => crate::account_changes::by_former_email(
+            &s,
+            &email,
+            d.auth_public_key.as_deref().unwrap_or(""),
+        )
+        .await?
+        .ok_or_else(|| ApiError::new(401, "authentication_required"))?,
+    };
     crate::key_release::check(&s, &crate::key_release::login_key(&a.id)).await?;
     let challenge =
         crate::key_release::login_challenge(&mut *s.pool.acquire().await?, &a, None).await?;
@@ -768,7 +783,7 @@ async fn finish(
     tx.commit().await?;
     crate::account_security::issued(&s, &a.id, &issued).await;
     Ok(Json(
-        json!({"token":issued.token,"account":public(&a),"revision":a.revision}),
+        json!({"token":issued.token,"account":public(&a),"email":a.email,"revision":a.revision}),
     ))
 }
 async fn logout(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {

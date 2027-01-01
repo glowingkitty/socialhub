@@ -49,13 +49,22 @@ impl<T: Transport> Client<T> {
                 .author_items(&me, "project")
                 .unwrap_or_else(|_| json!([]));
         }
+        // What is still waiting to be sent. An export that can't read it fails instead of
+        // leaving it out without a word.
+        let scheduled_messages = self.scheduled_messages(None)?["items"].clone();
+        let scheduled_posts = if self.is_anonymous() {
+            vec![]
+        } else {
+            let listing = self.get("/scheduled-posts")?;
+            self.open_posts(&listing["items"])?
+        };
         let mut chats = serde_json::Map::new();
         for (id, history) in self.state["history"].as_object().into_iter().flatten() {
             chats.insert(id.clone(), history.clone());
         }
         Ok(json!({
             "server": server,
-            "decrypted": {"contacts": contacts, "peer_names": peer_names, "peer_private_names": peer_private_names, "peer_home_addresses": peer_home_addresses, "home_address": home_address, "posts": posts, "events": events, "projects": projects, "chats": chats},
+            "decrypted": {"contacts": contacts, "peer_names": peer_names, "peer_private_names": peer_private_names, "peer_home_addresses": peer_home_addresses, "home_address": home_address, "posts": posts, "events": events, "projects": projects, "scheduled_messages": scheduled_messages, "scheduled_posts": scheduled_posts, "chats": chats},
             "deleted_peers": self.state["deleted_peers"].clone(),
         }))
     }

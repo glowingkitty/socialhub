@@ -83,6 +83,20 @@ fn metadata_notes(guest: bool) -> Value {
     json!(notes)
 }
 
+/// What the export leaves out on purpose, and why (the same list for everyone: it says nothing
+/// about whether such an entry exists).
+pub const LEFT_OUT: &[(&str, &str)] = &[
+    ("Keys, passwords and codes", "Password check values, login codes, session, push and link tokens and server-side secrets would let someone else into your account. The export says that they exist, not what they are."),
+    ("Other people's data", "What others wrote or shared belongs to them. Who reported something, and reports that could tell you who made them (about a message or a message request), are never included."),
+    ("Reports nobody has decided yet", "You are told when a decision is made. Until then the person who reported is protected."),
+    ("Internal moderation notes", "The moderation log lists decisions and their time, not who on our team made them, their notes or when someone looked at a case: these can identify people who reported something."),
+    ("Checks for child abuse material and requests from authorities", "The law can forbid us to tell you about these, so this export never says whether any exist. You can ask us by email."),
+    ("Questions about a profile photo", "You see the overall result, not who was asked or what they answered. Your own answers about others are included."),
+    ("Invoices, card and bank details", "We don't have them. Stripe (web) or Apple (app) sold you the plan and keeps them."),
+    ("Removal requests sent with the public form", "Anyone can type any email address there, so we can't tell that a request is yours. Ask us by email."),
+    ("Problem reports", "They are stored without your account, so we can't find yours."),
+];
+
 async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
     limits::check(
@@ -141,7 +155,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("peer_cards_received", "SELECT owner_id AS from_id, version, updated_at, packet FROM peer_cards WHERE peer_id=$1"),
         ("followers_count", "SELECT count(*) AS n FROM follow_edges WHERE peer_id=$1"),
         ("audiences", "SELECT id, kind, version FROM audience_epochs WHERE owner_id=$1 ORDER BY kind, version"),
-        ("posts", "SELECT p.id, p.kind, p.revision, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
+        ("posts", "SELECT p.id, p.kind, p.revision, p.parent_id, p.root_id, p.visibility, p.status, p.created_at, p.scheduled_at, p.deleted_at, p.header, p.payload, p.wrapped_key, p.epoch_id, p.moderation, (SELECT coalesce(json_agg(m.object_id),'[]'::json) FROM post_media m WHERE m.post_id=p.id) AS media FROM posts p WHERE p.author_id=$1 ORDER BY p.sequence"),
         ("post_edit_history", "SELECT v.post_id, v.revision, v.version_at, v.record FROM post_edit_history v JOIN posts p ON p.id=v.post_id WHERE p.author_id=$1 ORDER BY p.sequence, v.revision"),
         ("likes", "SELECT post_id, created_at FROM post_likes WHERE account_id=$1"),
         ("poll_votes", "SELECT post_id, answers FROM post_poll_votes WHERE account_id=$1"),
@@ -198,8 +212,44 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("history_transfers", "SELECT id, platform, status, created_at, expires_at FROM history_transfers WHERE account_id=$1"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, category, note, status, decision, review_requested_at, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
-        ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, created_at, decided_at FROM reports WHERE subject_id=$1"),
+        // Only decided ones about a post or the profile, without the time of the report: only its
+        // recipient can report a message or a message request, so listing one names the reporter.
+        ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, decided_at FROM reports WHERE subject_id=$1 AND decided_at IS NOT NULL AND target_kind IN ('post','profile')"),
         ("daily_usage", "SELECT day, connections, profile_views FROM anonymous_daily_usage WHERE device_id=$1"),
+        ("account_details", "SELECT last_seen_at, second_factor, recovery_prompt_shown, username_changed_at, expires_at FROM accounts WHERE id=$1"),
+        ("former_usernames", "SELECT username, held_until FROM username_holds WHERE account_id=$1 ORDER BY held_until"),
+        // Only a keyed hash is stored, so the address itself can't be listed.
+        ("former_emails", "SELECT last_used_at FROM former_emails WHERE account_id=$1 ORDER BY last_used_at"),
+        ("new_device_protection", "SELECT gated_at FROM account_device_gate WHERE account_id=$1"),
+        ("backup_codes", "SELECT count(*) AS unused FROM account_backup_codes WHERE account_id=$1"),
+        // Paid plans (docs/specs/subscriptions.md). Invoices are with the seller (Stripe, Apple).
+        ("subscriptions", "SELECT subscription_id, source AS sold_by, plan, billing_interval, status, anchor AS billing_anchor, current_period_start, current_period_end, cancel_at_period_end, last_payment, updated_at FROM billing_subscriptions WHERE account_id=$1 ORDER BY current_period_start"),
+        ("stripe_customer", "SELECT customer_id, created_at FROM billing_customers WHERE account_id=$1"),
+        ("payment_references", "SELECT billing_ref AS sent_to_stripe, apple_token AS sent_to_apple, created_at FROM billing_refs WHERE account_id=$1"),
+        // Cross-posts to other networks (docs/specs/crossposting.md).
+        ("crossposts", "SELECT post_id, service, label AS channel, channel_id, organization_id, mode, status, message, remote_id, remote_url, due_at, attempts, created_at, updated_at FROM crossposts WHERE author_id=$1 ORDER BY created_at"),
+        // Scheduled posts are in 'posts' (scheduled_at). The text of a scheduled message is sealed
+        // for the sender's own devices.
+        ("scheduled_messages", "SELECT id, chat_id, status, due_at, created_at, expires_at, message_id, sender_copy AS sealed_message FROM scheduled_messages WHERE sender_id=$1 ORDER BY due_at"),
+        ("scheduled_post_allowance", "SELECT id AS post_id, created_at FROM scheduled_post_creations WHERE author_id=$1 ORDER BY created_at"),
+        ("scheduled_post_charges", "SELECT post_id, metric, period, period_start, amount FROM scheduled_post_charges WHERE account_id=$1 ORDER BY period_start"),
+        ("quota_charged_ahead", "SELECT object_id, metric, amount, created_at FROM quota_prepaid WHERE account_id=$1 ORDER BY created_at"),
+        ("contact_invites", "SELECT expires_at, (request_id IS NOT NULL) AS used FROM contact_invites WHERE owner_id=$1 ORDER BY expires_at"),
+        ("event_invites_sent", "SELECT i.post_id, i.recipient_id, i.created_at FROM post_invites i JOIN posts p ON p.id=i.post_id WHERE p.author_id=$1"),
+        ("event_settings", "SELECT e.post_id, e.approval, e.answers_required, e.place FROM event_settings e JOIN posts p ON p.id=e.post_id WHERE p.author_id=$1"),
+        ("private_post_links", "SELECT l.post_id, l.created_at FROM post_share_links l JOIN posts p ON p.id=l.post_id WHERE p.author_id=$1"),
+        ("short_links", "SELECT code, kind, target_id, created_at FROM short_links WHERE target_id=$1 OR target_id IN (SELECT id FROM posts WHERE author_id=$1) OR target_id IN (SELECT id FROM spaces WHERE owner_id=$1)"),
+        ("private_post_audience_links", "SELECT peer_id, created_at FROM audience_links WHERE owner_id=$1"),
+        ("call_participation", "SELECT call_id, video, joined_at, left_at FROM call_participants WHERE account_id=$1 ORDER BY joined_at"),
+        ("ai_checks", "SELECT object_id, score, ai, checked_at FROM media_ai_checks WHERE owner_id=$1 ORDER BY checked_at"),
+        ("photo_questions_answered", "SELECT subject_id, answer FROM profile_photo_questions WHERE voter_id=$1 AND answer IS NOT NULL"),
+        ("community_rules_set", "SELECT m.community_id, m.enabled, m.moderators_only, m.messages_per_minute, m.cloud_scope, m.cloud_rules FROM community_moderation_policies m JOIN communities c ON c.id=m.community_id WHERE c.owner_id=$1"),
+        ("community_chats_joining", "SELECT conversation_id, admitted_at, created_at FROM community_channel_adds WHERE account_id=$1"),
+        ("community_history_requests", "SELECT community_id, conversation_id, state, created_at, expires_at FROM community_history_grants WHERE account_id=$1 ORDER BY created_at"),
+        ("community_media_sent", "SELECT community_id, sent_at, items FROM community_media_sends WHERE account_id=$1 ORDER BY sent_at"),
+        // Decisions of people about this account: an allowlist, so a new kind of entry stays out
+        // until someone decides it is safe to show (LEFT_OUT says what is missing).
+        ("moderation_log", "SELECT at, action, target_kind FROM moderator_audit WHERE account_id=$1 AND ((action='decide' AND target_kind IN ('post','appeal')) OR action IN ('strike_remove','lift','extend')) ORDER BY at"),
     ];
     for (name, sql) in sections {
         out.insert((*name).into(), rows(c, sql, id).await?);
@@ -210,7 +260,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("rejected_attempts", "rejected_attempts", "SELECT post_id, category, created_at, strike_id FROM rejected_attempts WHERE account_id=$1 ORDER BY created_at"),
         ("moderation_notices", "moderation_notices", "SELECT id, kind, post_id, category, reason, strike_id, created_at, seen_at, emailed_at, pushed_at FROM moderation_notices WHERE account_id=$1 ORDER BY created_at"),
         ("appeals", "appeals", "SELECT id, post_id, strike_id, note, status, decision, created_at, decided_at FROM appeals WHERE account_id=$1"),
-        ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, note, updated_at FROM account_restrictions WHERE account_id=$1"),
+        ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, updated_at FROM account_restrictions WHERE account_id=$1"),
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
         ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, crop, version, updated_at FROM profile_images WHERE account_id=$1"),
         ("profile_pictures", "profile_pictures", "SELECT id, kind, set_at, retired_at, objects, encrypted, ai, visibility FROM profile_pictures WHERE account_id=$1 ORDER BY set_at"),
@@ -249,6 +299,13 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         );
     }
     out.insert("metadata_kept".into(), metadata_notes(guest));
+    out.insert(
+        "left_out".into(),
+        LEFT_OUT
+            .iter()
+            .map(|(what, why)| json!({"what": what, "why": why}))
+            .collect(),
+    );
     Ok(Value::Object(out))
 }
 
@@ -601,6 +658,35 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         id,
     )
     .await?;
+    // Traces in other people's calls and chats, and codes this identity showed.
+    for (name, sql) in [
+        (
+            "call_participants",
+            "DELETE FROM call_participants WHERE account_id=$1",
+        ),
+        (
+            "calls_answered",
+            "UPDATE calls SET answered_by=NULL WHERE answered_by=$1",
+        ),
+        (
+            "chat_send_log",
+            "DELETE FROM chat_send_log WHERE destination_id=$1",
+        ),
+        (
+            "connection_scan_tickets",
+            "DELETE FROM connection_scan_tickets WHERE issuer_id=$1",
+        ),
+        (
+            "short_links",
+            "DELETE FROM short_links WHERE target_id=$1 OR target_id IN (SELECT id FROM spaces WHERE owner_id=$1)",
+        ),
+        (
+            "audio_moderation",
+            "DELETE FROM audio_moderation WHERE object_id IN (SELECT id FROM media_objects WHERE owner_id=$1)",
+        ),
+    ] {
+        step(c, &mut counts, name, sql, id).await?;
+    }
     step(
         c,
         &mut counts,
@@ -717,7 +803,7 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         c,
         &mut counts,
         "challenges",
-        "DELETE FROM challenges WHERE account_id=$1",
+        "DELETE FROM challenges WHERE account_id=$1 OR id=$1",
         id,
     )
     .await?;
@@ -1135,9 +1221,16 @@ pub async fn purge_posts(c: &mut PgConnection, roots: &[String]) -> Result<u64> 
         "DELETE FROM post_media WHERE post_id=ANY($1)",
         "DELETE FROM post_likes WHERE post_id=ANY($1)",
         "DELETE FROM post_hides WHERE post_id=ANY($1)",
+        // No foreign keys: a link's code can be made from an event's title.
+        "DELETE FROM short_links WHERE target_id=ANY($1)",
+        "DELETE FROM ai_recheck_queue WHERE target_id=ANY($1)",
     ] {
         sqlx::query(sql).bind(&ids).execute(&mut *c).await?;
     }
+    sqlx::query("DELETE FROM audio_moderation WHERE object_id=ANY($1)")
+        .bind(&objects)
+        .execute(&mut *c)
+        .await?;
     // Media still linked to another post (none in practice) stays.
     sqlx::query("DELETE FROM media_objects m WHERE m.id=ANY($1) AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id)")
         .bind(&objects)
@@ -1254,6 +1347,14 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         ("connection_requests_pending_30", format!("DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id) AND r.sender_id NOT IN ({H}) AND r.recipient_id NOT IN ({H})")),
         // F18: delivered notifications after a day.
         ("outbox", "DELETE FROM outbox WHERE delivered_at < now() - interval '1 day'".into()),
+        // Given-up usernames and email addresses (account_changes.rs).
+        ("username_holds", "DELETE FROM username_holds WHERE held_until < now()".into()),
+        ("former_emails", format!("DELETE FROM former_emails WHERE last_used_at < now() - interval '{} days'", crate::account_changes::FORMER_EMAIL_DAYS)),
+        // Left behind by deletions before these tables were part of `erase` and `purge_posts`.
+        ("call_participants", "DELETE FROM call_participants p WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id=p.account_id)".into()),
+        ("calls_answered", "UPDATE calls k SET answered_by=NULL WHERE k.answered_by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id=k.answered_by)".into()),
+        ("short_links", "DELETE FROM short_links l WHERE (l.kind='profile' AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id=l.target_id)) OR ((l.kind='post' OR (l.kind='event' AND substr(l.target_id,15,1)='4')) AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.id=l.target_id))".into()),
+        ("audio_moderation", "DELETE FROM audio_moderation m WHERE m.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM media_objects o WHERE o.id=m.object_id)".into()),
         // Deletion bookkeeping.
         ("account_tombstones", format!("DELETE FROM account_tombstones WHERE deleted_at < now() - interval '{TOMBSTONE_DAYS} days'")),
         ("peer_removals", format!("DELETE FROM peer_removals WHERE removed_at < now() - interval '{TOMBSTONE_DAYS} days'")),

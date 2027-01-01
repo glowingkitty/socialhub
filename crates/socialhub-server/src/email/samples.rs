@@ -34,6 +34,10 @@ pub fn people(
             code(lang, product, Code::LegacyLogin, "482916"),
         ),
         (
+            "code-new-email",
+            code(lang, product, Code::NewEmail, "482916"),
+        ),
+        (
             "code-recovery",
             code(lang, product, Code::Recovery, "482916"),
         ),
@@ -75,6 +79,7 @@ pub fn people(
             "alert-second-factor-changed",
             alert(Alert::SecondFactorChanged, None),
         ),
+        ("alert-email-changed", alert(Alert::EmailChanged, None)),
         (
             "alert-second-factor-off",
             alert(Alert::SecondFactorOff, None),

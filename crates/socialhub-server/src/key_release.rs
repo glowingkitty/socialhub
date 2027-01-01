@@ -36,6 +36,7 @@ pub(crate) enum EmailPurpose {
     Recovery,
     Reauth,
     Delete,
+    EmailChange,
 }
 
 impl EmailPurpose {
@@ -47,6 +48,7 @@ impl EmailPurpose {
             Self::Recovery => "recovery",
             Self::Reauth => "reauth",
             Self::Delete => "delete",
+            Self::EmailChange => "email_change",
         }
     }
 

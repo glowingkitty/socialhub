@@ -942,6 +942,22 @@ impl<T: Transport + Clone> Session<T> {
             "security_reauth_options" => self.authed(|c| c.reauth_options())?,
             "security_reauth_email_code" => self.authed(|c| c.reauth_email_code())?,
             "security_reauth" => self.authed(|c| c.reauthenticate(args))?,
+            "username_change" => {
+                let username = arg(args, "username")?.to_owned();
+                self.authed(|c| c.change_username(&username))?
+            }
+            "email_change_code" => {
+                let email = arg(args, "email")?.to_owned();
+                self.authed(|c| c.email_change_code(&email))?
+            }
+            "email_change" => {
+                let (email, id, code) = (
+                    arg(args, "email")?.to_owned(),
+                    arg(args, "verification_id")?.to_owned(),
+                    arg(args, "code")?.to_owned(),
+                );
+                self.authed(|c| c.change_email(&email, &id, &code))?
+            }
             "change_password" => {
                 let password = arg(args, "password")?.to_owned();
                 self.authed(|c| c.change_password(&password))?

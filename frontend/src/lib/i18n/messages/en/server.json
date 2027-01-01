@@ -22,6 +22,7 @@
   "securityRecoveryKeyUsed": "Your recovery key was used to sign in: {device}, {time}. The old key no longer works. Not you? Open Settings > Security.",
   "securitySecondFactorChanged": "Your login protection on new devices was changed: {device}, {time}. Not you? Open Settings > Security.",
   "securitySecondFactorOff": "Login protection on new devices was turned off: your password alone now signs in: {device}, {time}. Not you? Open Settings > Security.",
+  "securityEmailChanged": "The email address of your account was changed: {device}, {time}. Not you? Open Settings > Security.",
   "deviceCli": "Command line",
   "deviceTui": "Terminal app",
   "deviceBrowserIos": "Browser on iPhone or iPad",

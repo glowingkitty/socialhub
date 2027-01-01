@@ -2,10 +2,11 @@
 // decrypted on the device; "Delete account" needs re-authentication (here: an emailed code),
 // deletes the account, wipes the browser and sends a confirmation (development mailbox).
 import { test, expect, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { readZip } from '../../src/lib/privacy/zip';
-import { MAILBOX, account, addContact, signUp, openAccount } from './backend';
+import { MAILBOX, acceptProfileSheet, account, addContact, guestName, opened, signUp, openAccount } from './backend';
 import { mockPlaces } from '../contact-helpers';
 import { API_URL } from '../../playwright.real.config';
 import { openDeleteAccount, openSettings } from '../settings';
@@ -28,6 +29,19 @@ async function mail(prefix: string, email: string, after: number) {
   return found!;
 }
 
+const sql = (statement: string) => execFileSync('psql', ['-h', '127.0.0.1', '-p', '5457', '-U', 'socialhub', '-d', 'socialhub', '-Atc', statement],
+  { env: { ...process.env, PGPASSWORD: 'development-only-socialhub' }, encoding: 'utf8' }).trim();
+
+/** Every table of the server that still has the text anywhere in a row. */
+function tablesWith(text: string): string[] {
+  if (!/^[\w@.+-]+$/.test(text)) throw new Error('unsafe text');
+  const tables = sql("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY 1").split('\n');
+  return sql(tables.map((t) => `SELECT '${t}' WHERE EXISTS (SELECT 1 FROM "${t}" x WHERE strpos(x::text, '${text}') > 0)`).join(' UNION ALL '))
+    .split('\n').filter(Boolean).sort();
+}
+/** What may still name a deleted person here (docs/specs/privacy.md): the marker and a change counter. */
+const KEPT = ['account_tombstones', 'outbox'];
+
 test('an account exports its server data and deletes itself after re-authenticating', async ({ page }, info) => {
   await mockPlaces(page);
   const a = account('gdpr');
@@ -45,7 +59,8 @@ test('an account exports its server data and deletes itself after re-authenticat
   const doc = JSON.parse(new TextDecoder().decode(zip.get('export.json')!));
   expect(doc).toMatchObject({ schema: 'socialhub.export', version: 1, kind: 'account' });
   expect(doc.server.server).toMatchObject({ schema: 'socialhub.server-export', version: 1, identity: { email: a.email, username: a.username } });
-  for (const section of ['sessions', 'devices', 'encrypted_records', 'connections', 'posts', 'likes', 'following', 'events', 'spaces', 'reports_filed', 'reports_about_you', 'metadata_kept'])
+  for (const section of ['sessions', 'devices', 'encrypted_records', 'connections', 'posts', 'likes', 'following', 'events', 'spaces', 'reports_filed', 'reports_about_you', 'metadata_kept',
+    'subscriptions', 'crossposts', 'scheduled_messages', 'contact_invites', 'moderation_log', 'left_out'])
     expect(Array.isArray(doc.server.server[section]), section).toBe(true);
   const accountId: string = doc.server.server.identity.id;
   expect(JSON.stringify(doc.server.decrypted.contacts)).toContain('Robin Export');
@@ -80,6 +95,41 @@ test('an account exports its server data and deletes itself after re-authenticat
   expect(left).toEqual({ keys: [], databases: [] });
   const tombstone = await (await fetch(`${API_URL}/accounts/${accountId}/deleted`)).json();
   expect(tombstone).toEqual({ deleted: true });
+  expect(tablesWith(a.email)).toEqual([]);
+  expect(tablesWith(a.username)).toEqual([]);
+  expect(tablesWith(accountId).filter((t) => !KEPT.includes(t))).toEqual([]);
+});
+
+test('an online guest exports and deletes the identity on the server', async ({ page }) => {
+  await mockPlaces(page);
+  await page.goto('/#people');
+  await opened(page);
+  // The connection code shows at once (made on the device); the server identity follows.
+  const online = () => Number(sql('SELECT count(*) FROM accounts WHERE device_origin'));
+  const before = online();
+  await page.getByRole('button', { name: 'Share your profile' }).first().click();
+  await acceptProfileSheet(page, guestName('gdpr'));
+  await expect(page.getByRole('img', { name: 'Your SocialHub connection QR code' })).toBeVisible({ timeout: 30_000 });
+  await expect.poll(online, { timeout: 30_000 }).toBeGreaterThan(before);
+  await page.getByRole('button', { name: 'Close share profile' }).click();
+  await openMenu(page, 'Data: export and import');
+  await page.getByRole('button', { name: 'Export my data' }).click();
+  const exporting = page.getByRole('dialog', { name: 'Export my data' });
+  const download = page.waitForEvent('download');
+  await exporting.getByRole('button', { name: 'Export', exact: true }).click();
+  const zip = await readZip(new Blob([readFileSync((await (await download).path())!)]));
+  const doc = JSON.parse(new TextDecoder().decode(zip.get('export.json')!));
+  expect(doc).toMatchObject({ schema: 'socialhub.export', version: 1, kind: 'guest' });
+  expect(doc.server.server.left_out.length).toBeGreaterThan(0);
+  const guestId: string = doc.server.server.identity.id;
+  expect(tablesWith(guestId)).toContain('accounts');
+  await exporting.getByRole('button', { name: 'Done' }).click();
+  await openDeleteAccount(page);
+  const dialog = page.getByRole('dialog', { name: 'Delete account' });
+  await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Account deleted' }).getByRole('heading', { name: 'Your data was deleted' })).toBeVisible({ timeout: 20_000 });
+  expect(tablesWith(guestId).filter((t) => !KEPT.includes(t))).toEqual([]);
 });
 
 test('signing out clears this browser completely', async ({ page }) => {

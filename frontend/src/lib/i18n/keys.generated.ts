@@ -1757,6 +1757,8 @@ export interface MessageParams {
   "email.alertBackupCodesChanged": undefined;
   "email.alertDevicesButton": undefined;
   "email.alertDevicesNote": undefined;
+  "email.alertEmailChanged": undefined;
+  "email.alertEmailChangedText": undefined;
   "email.alertMethodAuthenticator": undefined;
   "email.alertMethodEmailCode": undefined;
   "email.alertMethodPairing": undefined;
@@ -1787,6 +1789,9 @@ export interface MessageParams {
   "email.codeLoginHeading": undefined;
   "email.codeLoginSubject": { "product": string | number };
   "email.codeLoginText": { "product": string | number };
+  "email.codeNewEmailHeading": undefined;
+  "email.codeNewEmailSubject": { "product": string | number };
+  "email.codeNewEmailText": { "product": string | number };
   "email.codeRecoveryHeading": undefined;
   "email.codeRecoverySubject": { "product": string | number };
   "email.codeRecoveryText": { "product": string | number };
@@ -5656,6 +5661,7 @@ export interface MessageParams {
   "server.restrictionSuspended": undefined;
   "server.securityBackupCodeUsed": { "device": string | number; "time": string | number };
   "server.securityBackupCodesChanged": { "device": string | number; "time": string | number };
+  "server.securityEmailChanged": { "device": string | number; "time": string | number };
   "server.securityKeyRelease": { "device": string | number; "time": string | number };
   "server.securityKeyReleaseAuthenticator": { "device": string | number; "time": string | number };
   "server.securityKeyReleaseEmailCode": { "device": string | number; "time": string | number };

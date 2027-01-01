@@ -119,6 +119,48 @@ impl<T: Transport> Client<T> {
     pub fn sign_out_other_devices(&mut self) -> Result<Value> {
         self.post_json("/me/devices/sign-out-others", json!({}))
     }
+    /// Change the account's username (docs/specs/account-changes.md): once every 30 days; nobody
+    /// else can take the old one for 90 days. Returns `{account, next_change_at}`.
+    pub fn change_username(&mut self, username: &str) -> Result<Value> {
+        ensure!(
+            crate::peer_cards::valid_username(username),
+            "invalid_username"
+        );
+        let result = self.call(
+            "PUT",
+            "/me/username",
+            Some(json!({"username": username})),
+            BTreeMap::new(),
+        )?;
+        self.account = result["account"].clone();
+        self.sync_profile_with_account();
+        self.persist()?;
+        Ok(result)
+    }
+
+    /// After a fresh login check ([`Self::reauthenticate`]): a code to the new email address.
+    pub fn email_change_code(&mut self, email: &str) -> Result<Value> {
+        self.post_json("/me/email/code", json!({"email": email}))
+    }
+
+    /// Use the new email address, with the code sent to it. The old address gets a note.
+    pub fn change_email(
+        &mut self,
+        email: &str,
+        verification_id: &str,
+        code: &str,
+    ) -> Result<Value> {
+        let result = self.call(
+            "PUT",
+            "/me/email",
+            Some(json!({"email": email, "verification_id": verification_id, "code": code})),
+            BTreeMap::new(),
+        )?;
+        self.email = result["email"].clone();
+        self.persist()?;
+        Ok(result)
+    }
+
     /// How to confirm a security change: `{methods, passkey?, email?}`.
     pub fn reauth_options(&mut self) -> Result<Value> {
         self.post_json("/me/security/reauth/options", json!({}))

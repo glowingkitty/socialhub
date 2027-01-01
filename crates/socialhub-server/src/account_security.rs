@@ -620,6 +620,7 @@ pub enum Alert {
     RecoveryKeyUsed,
     SecondFactorChanged,
     SecondFactorOff,
+    EmailChanged,
 }
 
 impl Alert {
@@ -637,6 +638,7 @@ impl Alert {
             Alert::RecoveryKeyUsed => "recovery_key_used",
             Alert::SecondFactorChanged => "second_factor_changed",
             Alert::SecondFactorOff => "second_factor_off",
+            Alert::EmailChanged => "email_changed",
         }
     }
 }
@@ -670,6 +672,7 @@ pub fn text(
         Alert::RecoveryKeyUsed => "server.securityRecoveryKeyUsed",
         Alert::SecondFactorChanged => "server.securitySecondFactorChanged",
         Alert::SecondFactorOff => "server.securitySecondFactorOff",
+        Alert::EmailChanged => "server.securityEmailChanged",
     };
     crate::i18n::t(
         lang,
@@ -705,6 +708,7 @@ pub fn alert_email(
         Alert::RecoveryKeyUsed => "alertRecoveryKeyUsed",
         Alert::SecondFactorChanged => "alertSecondFactorChanged",
         Alert::SecondFactorOff => "alertSecondFactorOff",
+        Alert::EmailChanged => "alertEmailChanged",
     };
     let detail = match (alert, method) {
         (Alert::KeyRelease, Some("email_code")) => Some("alertMethodEmailCode"),
@@ -715,6 +719,7 @@ pub fn alert_email(
         (Alert::BackupCodeUsed, _) => Some("alertBackupCodeUsedText"),
         (Alert::RecoveryKeyUsed, _) => Some("alertRecoveryKeyUsedText"),
         (Alert::SecondFactorOff, _) => Some("alertSecondFactorOffText"),
+        (Alert::EmailChanged, _) => Some("alertEmailChangedText"),
         _ => None,
     };
     let mut place = crate::i18n::t(
@@ -761,7 +766,14 @@ pub async fn alert(
     platform: &str,
     method: Option<&str>,
 ) {
-    if let Err(e) = deliver(s, account_id, alert, platform, method).await {
+    if let Err(e) = deliver(s, account_id, alert, platform, method, None).await {
+        eprintln!("security alert {}: {}", alert.kind(), e.detail);
+    }
+}
+
+/// As [`alert`], but the email goes to `to` (a former address) and is always sent.
+pub async fn alert_to(s: &AppState, account_id: &str, alert: Alert, platform: &str, to: &str) {
+    if let Err(e) = deliver(s, account_id, alert, platform, None, Some(to)).await {
         eprintln!("security alert {}: {}", alert.kind(), e.detail);
     }
 }
@@ -772,6 +784,7 @@ async fn deliver(
     alert: Alert,
     platform: &str,
     method: Option<&str>,
+    to: Option<&str>,
 ) -> Result<()> {
     let mut tx = s.pool.begin().await?;
     // One writer per account at a time, so two parallel events can't both pass the limit.
@@ -783,6 +796,7 @@ async fn deliver(
     let Some(Some(email)) = email else {
         return Ok(());
     };
+    let email = to.map_or(email, str::to_owned);
     let kinds: Vec<&str> = if alert == Alert::NewDevice {
         vec!["new_device", "key_release"]
     } else {
@@ -799,7 +813,7 @@ async fn deliver(
         .bind(account_id)
         .fetch_one(&mut *tx)
         .await?;
-    let notify = !recent && today < ALERTS_PER_DAY;
+    let notify = to.is_some() || (!recent && today < ALERTS_PER_DAY);
     let (id, at): (i64, chrono::DateTime<chrono::Utc>) = sqlx::query_as(
         "INSERT INTO security_events(account_id,kind,platform,method,notified) VALUES($1,$2,$3,$4,$5) RETURNING id, created_at",
     )

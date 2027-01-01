@@ -425,3 +425,122 @@ fn the_recovery_key_prompt_is_claimed_once_after_three_sent_messages() {
     assert_eq!(alice.claim_recovery_prompt().unwrap()["show"], false);
     assert_eq!(bob.claim_recovery_prompt().unwrap()["show"], false);
 }
+
+/// A new username and a new email address (docs/specs/account-changes.md): the old name is held,
+/// the old address gets the note, and contacts, chats, posts and other devices keep working.
+#[test]
+fn username_and_email_change_without_losing_contacts_chats_or_devices() {
+    let s = System::new();
+    let mut alice = s.user("rename_old", true);
+    let mut bob = s.user("rename_bob", true);
+    connect(&mut alice, &mut bob);
+    bob.publish_device().unwrap();
+    let chat = alice
+        .create_chat(&[bob.account["id"].as_str().unwrap().to_owned()])
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    alice.send_chat(&chat, "before").unwrap();
+    let post = id(&alice.post("written as rename_old", "public", None).unwrap());
+    let account = alice.account["id"].as_str().unwrap().to_owned();
+    let address = email(&s, "rename_old");
+    let mut tablet = s.client();
+    sign_in(&mut tablet, &address, PASSWORD).unwrap();
+    bob.connections_synced().unwrap();
+
+    // The username.
+    fail(alice.change_username("rename_bob"), "username_taken");
+    let changed = alice.change_username("rename_new").unwrap();
+    assert_eq!(changed["account"]["username"], "rename_new");
+    fail(
+        alice.change_username("rename_newer"),
+        "username_changed_recently",
+    );
+    // Nobody else gets the old name, and it isn't offered either.
+    fail(bob.change_username("rename_old"), "username_taken");
+    let check = bob.username_check("rename_old").unwrap();
+    assert_eq!(check["available"], false);
+    let peers = bob.connections_synced().unwrap();
+    assert_eq!(peers.len(), 1);
+    assert_eq!(peers[0]["peer"]["username"], "rename_new");
+    assert!(bob.post_get(&post).unwrap()["posts"][0]
+        .to_string()
+        .contains("written as rename_old"));
+    alice.send_chat(&chat, "after").unwrap();
+    bob.sync_chat(&chat).unwrap();
+    assert_eq!(messages(&mut bob, &chat), ["before", "after"]);
+    // After 30 days she takes her old name back; after 90 days it is free for others.
+    let age = |days: i64| {
+        s.sql(&format!(
+            "UPDATE accounts SET username_changed_at=username_changed_at-interval '{days} days' WHERE id='{account}';
+             UPDATE username_holds SET held_until=held_until-interval '{days} days'"
+        ))
+    };
+    age(31);
+    alice.change_username("rename_old").unwrap();
+    fail(bob.change_username("rename_new"), "username_taken");
+    age(91);
+    bob.change_username("rename_new").unwrap();
+
+    // The email address: first a fresh login check.
+    let new = email(&s, "rename_mail");
+    age_reauth(&s, &account);
+    fail(alice.email_change_code(&new), "reauthentication_required");
+    let sent = alice.reauth_email_code().unwrap();
+    let proof = sent["verification_id"].as_str().unwrap();
+    alice
+        .reauthenticate(
+            &json!({"method":"email","verification_id":proof,"code":mailbox_code(proof)}),
+        )
+        .unwrap();
+    // An address with an account: the same answer, but no code to confirm with.
+    let bobs = alice.email_change_code(&email(&s, "rename_bob")).unwrap();
+    fail(
+        alice.change_email(
+            &email(&s, "rename_bob"),
+            bobs["verification_id"].as_str().unwrap(),
+            "123456",
+        ),
+        "invalid_verification",
+    );
+    let sent = alice.email_change_code(&new).unwrap();
+    let verification = sent["verification_id"].as_str().unwrap();
+    let code = mailbox_code(verification);
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    fail(
+        alice.change_email(&new, verification, wrong),
+        "invalid_verification",
+    );
+    fail(
+        alice.change_email(&email(&s, "rename_else"), verification, &code),
+        "invalid_verification",
+    );
+    alice.change_email(&new, verification, &code).unwrap();
+    assert_eq!(alice.email, new);
+    // The note went to the old address and doesn't name the new one.
+    let note = alert_mail(&s, &account, "email_changed");
+    assert_eq!(note["email"], address);
+    assert!(!note.to_string().contains(&new));
+    // Her other device only knows the old address: it stays signed in and learns the new one.
+    tablet.refresh_session().unwrap();
+    assert_eq!(tablet.email, new);
+    alice.refresh_session().unwrap();
+    // A new device signs in with the new address only.
+    fail(s.client().password_login(&address, PASSWORD), "401");
+    let login = s.client().password_login(&new, PASSWORD).unwrap();
+    assert_eq!(login["step"], "email_code");
+    // Someone else signs up with the old address; her tablet still means her account.
+    let mut carol = s.client();
+    let (id, code) = email_code(&mut carol, &address);
+    carol
+        .signup(&address, "rename_carol", PASSWORD, &id, &code)
+        .unwrap();
+    tablet.email = json!(address);
+    tablet.refresh_session().unwrap();
+    assert_eq!(tablet.account["id"], account.as_str());
+    // A suspended account keeps its name and address.
+    s.sql(&format!(
+        "INSERT INTO account_restrictions(account_id,suspended_until) VALUES('{account}',now()+interval '1 day')"
+    ));
+    age(40);
+    fail(alice.change_username("rename_third"), "account_suspended");
+}

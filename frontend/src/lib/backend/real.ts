@@ -3756,6 +3756,11 @@ async function deletedElsewhere() {
 }
 const privacy: NonNullable<Backend["privacy"]> = {
   hasServerIdentity: () => !!session.status?.signed_in && (!session.status.anonymous || !!session.status.guest_online),
+  async checkServerIdentity() {
+    await startRealBackend();
+    const status = await core<CoreStatus>("status");
+    return status.signed_in && (!status.anonymous || !!status.guest_online);
+  },
   server: {
     fetch: () => core("export_server"),
     postMedia: async (post, index) => new Blob([await core<ArrayBuffer>("post_media", { post, index, part: "full" })]),
@@ -3775,9 +3780,10 @@ const privacy: NonNullable<Backend["privacy"]> = {
       if (!assertion) throw new Error("passkey_cancelled");
       args = { method: "passkey", passkey: { challenge_id: deletePasskey.challenge_id, credential: credentialJson(assertion) } };
     } else if (reauth) args = reauth;
-    wiping = true;
     // A guest that never went online has nothing on the server: only this device is wiped.
-    if (privacy.hasServerIdentity()) {
+    const online = await privacy.checkServerIdentity();
+    wiping = true;
+    if (online) {
       try {
         await core("delete_account", args);
       } catch (error) {
