@@ -55,61 +55,58 @@ fn two_hundred_at_once_from_many_addresses_fill_exactly_the_last_place() {
         500
     );
     seed(&s, 499, "now() - interval '2 days'");
-    // Making an identity is the slow part, so a few at a time; then all register at once.
-    let mut clients: Vec<Sdk> = vec![];
-    for chunk in (0..200).collect::<Vec<i32>>().chunks(8) {
-        clients.extend(std::thread::scope(|scope| {
-            chunk
-                .iter()
-                .map(|i| {
-                    let s = &s;
-                    scope.spawn(move || {
-                        prepared(s, &format!("198.51.{}.{}", 100 + i / 200, i % 200 + 1))
-                    })
-                })
-                .collect::<Vec<_>>()
-                .into_iter()
-                .map(|t| t.join().unwrap())
-                .collect::<Vec<_>>()
-        }));
-    }
-    let start = Barrier::new(clients.len());
-    let answers: Vec<Result<(), String>> = std::thread::scope(|scope| {
-        clients
-            .iter_mut()
-            .map(|c| {
-                let start = &start;
+    const PEOPLE: usize = 200;
+    // Everyone has a phone of their own. Making an identity is heavy, so a few at a time; then
+    // all register at the same moment, and the refused ones again once the limit is raised.
+    let heavy: Vec<Mutex<()>> = (0..8).map(|_| Mutex::new(())).collect();
+    let (start, done, again) = (
+        Barrier::new(PEOPLE),
+        Barrier::new(PEOPLE + 1),
+        Barrier::new(PEOPLE + 1),
+    );
+    let (first, second) = std::thread::scope(|scope| {
+        let people: Vec<_> = (0..PEOPLE)
+            .map(|i| {
+                let (s, heavy, start, done, again) = (&s, &heavy, &start, &done, &again);
                 scope.spawn(move || {
+                    let mut c = {
+                        let _turn = heavy[i % heavy.len()].lock().unwrap();
+                        prepared(s, &format!("198.51.100.{}", i + 1))
+                    };
+                    let register = |c: &mut Sdk| {
+                        c.register_anonymous("cli")
+                            .map(|_| ())
+                            .map_err(|e| e.to_string())
+                    };
                     start.wait();
-                    c.register_anonymous("cli")
-                        .map(|_| ())
-                        .map_err(|e| e.to_string())
+                    let first = register(&mut c);
+                    done.wait();
+                    again.wait();
+                    let second = first.is_err().then(|| register(&mut c));
+                    (first, second)
                 })
             })
-            .collect::<Vec<_>>()
+            .collect();
+        done.wait();
+        let full = s.count(GUESTS);
+        // Raised while it runs, without a restart: exactly the new places are given.
+        set_limit(&s, 530);
+        again.wait();
+        assert_eq!(full, 500);
+        people
             .into_iter()
             .map(|t| t.join().unwrap())
-            .collect()
+            .unzip::<_, _, Vec<_>, Vec<_>>()
     });
-    assert_eq!(answers.iter().filter(|a| a.is_ok()).count(), 1);
-    for refused in answers.iter().filter_map(|a| a.as_ref().err()) {
+    assert_eq!(first.iter().filter(|a| a.is_ok()).count(), 1);
+    assert_eq!(second.iter().flatten().filter(|a| a.is_ok()).count(), 30);
+    for refused in first
+        .iter()
+        .chain(second.iter().flatten())
+        .filter_map(|a| a.as_ref().err())
+    {
         assert!(refused.starts_with(FULL), "{refused}");
     }
-    assert_eq!(s.count(GUESTS), 500);
-
-    // Raised while it runs: exactly the new places are given, without a restart.
-    set_limit(&s, 530);
-    let in_now: usize = std::thread::scope(|scope| {
-        clients
-            .iter_mut()
-            .filter(|c| c.token.is_null())
-            .map(|c| scope.spawn(move || usize::from(c.register_anonymous("cli").is_ok())))
-            .collect::<Vec<_>>()
-            .into_iter()
-            .map(|t| t.join().unwrap())
-            .sum()
-    });
-    assert_eq!(in_now, 30);
     assert_eq!(s.count(GUESTS), 530);
 }
 
@@ -374,10 +371,7 @@ fn noon() -> DateTime<Utc> {
 fn warnings_arrive_once_by_both_ways() {
     let (s, hook, admin) = observed(false);
     let now = noon();
-    let count = |cause: &str| {
-        let mail = mails(&admin).iter().filter(|m| m["cause"] == cause).count();
-        (mail, cause)
-    };
+    let count = |cause: &str| mails(&admin).iter().filter(|m| m["cause"] == cause).count();
     seed(&s, 399, "'2026-01-01'");
     tick(&s, now);
     assert_eq!(hook.got.lock().unwrap().len(), 0, "79.8 % is fine");
@@ -394,7 +388,7 @@ fn warnings_arrive_once_by_both_ways() {
     }
     assert_eq!(hook.got.lock().unwrap().len(), 1);
     assert!(hook.got.lock().unwrap()[0].contains("400 of 500"));
-    assert_eq!(count("guests_80"), (1, "guests_80"));
+    assert_eq!(count("guests_80"), 1);
     // Not again every day while it stays there.
     tick(&s, now + Duration::days(1));
     assert_eq!(hook.got.lock().unwrap().len(), 1);
@@ -403,13 +397,13 @@ fn warnings_arrive_once_by_both_ways() {
     tick(&s, now + Duration::days(1));
     tick(&s, now + Duration::days(1));
     assert_eq!(hook.got.lock().unwrap().len(), 2);
-    assert_eq!(count("guests_95").0, 1);
+    assert_eq!(count("guests_95"), 1);
 
     // A raised limit that fills up again is news.
     set_limit(&s, 550);
     tick(&s, now + Duration::days(2));
     assert_eq!(hook.got.lock().unwrap().len(), 3);
-    assert_eq!(count("guests_80").0, 2);
+    assert_eq!(count("guests_80"), 2);
 
     // Many new guests in an hour: once a day. A webhook that refuses is tried again and the
     // message still arrives once.
@@ -429,7 +423,7 @@ fn warnings_arrive_once_by_both_ways() {
     tick(&s, later + Duration::minutes(30));
     assert_eq!(hook.got.lock().unwrap().len(), 4);
     assert!(hook.got.lock().unwrap()[3].contains("30 new guests"));
-    assert_eq!(count("guests_spike").0, 1);
+    assert_eq!(count("guests_spike"), 1);
 }
 
 #[test]
