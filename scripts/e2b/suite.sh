@@ -191,6 +191,7 @@ run_suite() {
       cargo clippy --locked -p socialhub-web-core --target wasm32-unknown-unknown -- -D warnings
       cargo clippy --locked -p socialhub-whistle --target wasm32-unknown-unknown -- -D warnings
       cargo clippy --locked -p socialhub-vad --target wasm32-unknown-unknown -- -D warnings
+      cargo clippy --locked -p socialhub-home --target wasm32-unknown-unknown -- -D warnings
       step "node --check"; node --check web/client.js && node --check web/app.js && node --check tests/browser-parity.mjs ;;
     rust-test)
       # The workspace links many separate integration-test binaries. Strip their
@@ -265,6 +266,7 @@ run_suite() {
       step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
       cargo build --locked -p socialhub-cli --example seed_web_feed
       cargo build --locked -p socialhub-crypto --bin socialhub-crypto  # calls: the frame reference
+      step "Home WASM (picking logic)"; scripts/build-home.sh
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       scripts/build-signal-import.sh
       [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]] || { step "Whistle WASM (rough browser transcripts)"; scripts/build-whistle.sh; }

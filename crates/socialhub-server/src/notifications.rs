@@ -476,7 +476,8 @@ pub struct Alert<'a> {
 /// web ("New message", "Someone liked your post"); the extension replaces it when it can open the
 /// sealed preview.
 pub fn alert_payload(alert: &Alert<'_>, lang: &str, sealed: Option<&str>) -> Value {
-    let title = crate::i18n::t(lang, alert.body, &[]);
+    let count = alert.extra["count"].as_i64().unwrap_or(1).to_string();
+    let title = crate::i18n::t(lang, alert.body, &[("count", count.as_str())]);
     let mut aps = json!({"alert": {"title": title}, "sound": "default", "mutable-content": 1});
     if let Some(thread) = &alert.thread {
         aps["thread-id"] = json!(thread);
@@ -724,6 +725,44 @@ async fn like_push(s: &AppState, post: &str, author: &str, count: i32, previews:
         expiration: None,
     };
     apple(s, author, &alert, previews).await;
+}
+
+/// Many new guests ask to join `post` (event_guard.rs, which also decides how often): the host
+/// gets the number of people waiting, no names.
+pub fn event_rush(s: &AppState, post: &str, host: &str, count: i64) {
+    let (s, post, host) = (s.clone(), post.to_owned(), host.to_owned());
+    tokio::spawn(async move {
+        let lang = crate::i18n::account_language(&s, &host).await;
+        let text = crate::i18n::t(
+            lang,
+            "server.pushEventRush",
+            &[("count", count.to_string().as_str())],
+        );
+        let inner = json!({"post": post, "count": count, "text": text});
+        if let Err(e) = web(
+            &s,
+            &host,
+            "event_rush",
+            &inner,
+            &Previews::default(),
+            (86400, "normal"),
+        )
+        .await
+        {
+            eprintln!("notifications: event rush web push failed: {e:#}");
+        }
+        let alert = Alert {
+            kind: "event_rush",
+            body: "server.pushEventRush",
+            extra: json!({"post": post, "count": count}),
+            thread: Some(post.clone()),
+            collapse: Some(format!("event-rush:{post}")),
+            time_sensitive: false,
+            except_rung: None,
+            expiration: None,
+        };
+        apple(&s, &host, &alert, &Previews::default()).await;
+    });
 }
 
 /// Worker: the grouped like pushes whose window ended, and finished like windows go.

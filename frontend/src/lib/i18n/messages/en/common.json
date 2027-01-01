@@ -29,6 +29,7 @@
   "settings": "Settings",
   "errorGeneric": "Something went wrong. Please try again.",
   "errorOffline": "You’re offline. Check your connection and try again.",
+  "home": "Home",
   "people": "People",
   "posts": "Posts",
   "events": "Events",

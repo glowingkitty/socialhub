@@ -2377,6 +2377,28 @@ impl<T: Transport + Clone> Session<T> {
                 );
                 self.authed(|c| c.decide_signup(&id, &account, &decision))?
             }
+            // `{id, accounts: [id…], decision, who?}`: accept or decline the requests the host saw,
+            // and change who can join in the same step.
+            "event_decide_all" => {
+                let (id, decision) = (arg(args, "id")?.to_owned(), arg(args, "decision")?.to_owned());
+                let accounts: Vec<String> = args["accounts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect();
+                let who = args["who"].as_str().map(str::to_owned);
+                self.authed(|c| c.decide_signups(&id, &accounts, &decision, who.as_deref()))?
+            }
+            // The host's settings; `{id, who?}`: with `who`, changed first.
+            "event_joining" => {
+                let id = arg(args, "id")?.to_owned();
+                let who = args["who"].as_str().map(str::to_owned);
+                self.authed(|c| match &who {
+                    Some(who) => c.set_event_joining(&id, who),
+                    None => c.event_joining(&id),
+                })?
+            }
             "item_notices" => json!({"notices":self.authed(|c| c.item_notices())?}),
             "item_notices_seen" => {
                 let ids: Vec<String> = args["ids"]

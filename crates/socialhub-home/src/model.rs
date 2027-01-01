@@ -163,6 +163,17 @@ pub struct History {
     pub hidden: BTreeMap<String, i64>,
 }
 
+/// "Not now" or "Don't suggest again" on a card; the answer is the new history.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Hide {
+    pub history: History,
+    pub key: String,
+    pub now_ms: i64,
+    pub utc_offset: i32,
+    pub for_good: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Slot {
@@ -294,6 +305,8 @@ pub struct Pick {
 pub struct VisitorInput {
     pub now_ms: i64,
     pub picks: Vec<Pick>,
+    /// Per picture, the finer topics that may stand below it.
+    pub topics: Vec<Pick>,
     pub people: Vec<Person>,
     pub events: Vec<Event>,
     pub spaces: Vec<Space>,
@@ -307,4 +320,6 @@ pub struct VisitorPlan {
     pub next_week: Vec<String>,
     pub people: Vec<String>,
     pub spaces: Vec<String>,
+    /// Per picture, its finer topics that exist near here, most first; whatever is picked.
+    pub topics: BTreeMap<String, Vec<String>>,
 }

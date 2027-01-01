@@ -46,7 +46,7 @@ import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, HomeAddressView, CorePlace } from "./types";
-import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
+import type { EventAttendee, EventJoining, WhoCanJoin, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project, SpaceItem, SpacePhoto } from "../types";
@@ -71,7 +71,8 @@ import { shareUrl } from "../share-link";
 import { inviteUrl } from "../invite-link";
 import { profileLinkUrl } from "../profile-link";
 import { sharedAuthor } from "../shared-post";
-import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
+import { forgetGuestJoins, guestJoins, rememberGuestJoin } from "../guest-joins";
+import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileDetail, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type MessageRequest, type PendingRequest } from "../social";
 
 export const session = observable({
@@ -1208,11 +1209,13 @@ type CoreSpaceCheckin = { s: string; u: number; a: CheckinAudience; n: boolean }
 const fromCoreSpaceCheckin = (c: CoreSpaceCheckin): SpaceCheckin => ({ spaceId: c.s, until: c.u, audience: c.a, notify: c.n });
 /** A new RSVP state from the server onto the shown event; an answer that changes who sees the
  * address (a sign-up, leaving) reloads the event so the place matches. */
+interface CoreJoining { who: WhoCanJoin; waiting: number; rush_until: string | null }
+const toJoining = (j: CoreJoining): EventJoining => ({ who: j.who, waiting: j.waiting, rushUntil: j.rush_until });
 async function applyRsvp(id: string, rsvp: CoreItemView["rsvp"]) {
   const event = demo.events.find((entry) => entry.id === id);
   if (!event || !rsvp) return;
   event.rsvp = {
-    going: rsvp.going, interested: rsvp.interested, mine: rsvp.mine, approval: rsvp.approval ?? null, pending: rsvp.pending ?? 0,
+    going: rsvp.going, interested: rsvp.interested, mine: rsvp.mine, approval: rsvp.may_ask_again ? null : rsvp.approval ?? null, pending: rsvp.pending ?? 0,
     connectionsGoing: rsvp.connections_going.map((p) => ({ id: rememberPerson({ id: p.id, username: p.username }), name: displayName(p.id, p.username) })),
   };
   event.going = rsvp.mine === "going" && rsvp.approval !== "pending" && rsvp.approval !== "declined";
@@ -1221,6 +1224,22 @@ async function applyRsvp(id: string, rsvp: CoreItemView["rsvp"]) {
     const fresh = toEvent(await core<CoreItemView>("event_get", { id }));
     if (fresh) demo.events = demo.events.map((entry) => (entry.id === id ? fresh : entry));
   }
+}
+/** A guest's own answers: the public list doesn't carry them, so the few joined events are read one by one. */
+async function showGuestJoins() {
+  const { events } = guestJoins();
+  if (!events.length || session.phase !== "guest") return;
+  const views = await Promise.all(events.map((id) => core<CoreItemView>("event_get", { id }).catch(() => null)));
+  const joined = views.flatMap((view) => (view && toEvent(view)) ?? []);
+  const fresh = new Map(joined.map((event) => [event.id, event]));
+  demo.events = [...demo.events.map((event) => fresh.get(event.id) ?? event), ...joined.filter(({ id }) => !demo.events.some((event) => event.id === id))];
+}
+/** Joined from a public calendar before the account: into the account's encrypted list, once. */
+async function keepGuestJoins() {
+  const { listings, events } = guestJoins();
+  if (!listings.length && !events.length) return;
+  for (const id of listings) applyMarked(await core<MarkedPreferences>("listing_join", { id, joined: true }));
+  forgetGuestJoins();
 }
 /** Create or edit an event or project: media upload first (usually done already), then the core. */
 async function saveItem(kind: "event" | "project", { body, audience, invitees, media, id }: ItemSave<object>, progress?: (progress: PublishProgress) => void): Promise<PublishResult> {
@@ -2199,10 +2218,10 @@ export function adoptStatus(status: CoreStatus) {
  * the name as its private name (end-to-end encrypted; no username), or give an identity from
  * before the sheet existed its name.
  */
-export async function ensureGuestIdentity(reason: ProfileReason) {
+export async function ensureGuestIdentity(reason: ProfileReason, detail?: ProfileDetail) {
   await claimDevice();
   if (session.phase === "signed_in") return;
-  await requireLocalProfile(reason);
+  await requireLocalProfile(reason, detail);
   if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start", { name: localProfile.name }));
   else await syncProfileName();
   applyGuestMe();
@@ -2987,7 +3006,11 @@ const realBackend: Backend = {
       if (session.phase === "signed_in") {
         const settings = await core<MarkedPreferences>("preferences").catch(() => null);
         if (settings) applyMarked(settings);
-      } else applyJoined([], []);
+        await keepGuestJoins().catch(() => {});
+      } else {
+        applyJoined(guestJoins().listings, []);
+        await showGuestJoins();
+      }
       if (session.phase === "signed_in" && !tags) {
         eventRows = items;
         saveFeedSoon();
@@ -3062,6 +3085,7 @@ const realBackend: Backend = {
       demo.events = demo.events.filter((event) => event.id !== id);
     },
     async join(id, joined) {
+      if (session.phase !== "signed_in") return rememberGuestJoin("listings", id, joined);
       const settings = await core<MarkedPreferences>("listing_join", { id, joined });
       applyMarked(settings);
       const row = eventRows.find((item) => item.id === id);
@@ -3087,11 +3111,13 @@ const realBackend: Backend = {
     },
     async rsvp(id, status) {
       const rsvp = await core<CoreItemView["rsvp"]>(status ? "event_rsvp" : "event_leave", status ? { id, status } : { id });
+      if (session.phase !== "signed_in") rememberGuestJoin("events", id, status === "going");
       await applyRsvp(id, rsvp);
     },
     // The answers are sealed to the host inside the core; the server stores ciphertext.
     async signup(id, answers) {
       const rsvp = await core<CoreItemView["rsvp"]>("event_signup", { id, answers });
+      if (session.phase !== "signed_in") rememberGuestJoin("events", id, true);
       await applyRsvp(id, rsvp);
     },
     async attendees(id) {
@@ -3106,10 +3132,20 @@ const realBackend: Backend = {
       await core("event_decide", { id, account, decision });
       await realBackend.events!.refresh().catch(() => {});
     },
+    async decideAll(id, people, decision, who) {
+      const accounts = people.map((person) => person.startsWith(AUTHOR_PREFIX) ? person.slice(AUTHOR_PREFIX.length) : person);
+      const { joining } = await core<{ joining: CoreJoining }>("event_decide_all", { id, accounts, decision, ...(who ? { who } : {}) });
+      await realBackend.events!.refresh().catch(() => {});
+      return toJoining(joining);
+    },
+    joining: {
+      get: async (id) => toJoining(await core<CoreJoining>("event_joining", { id })),
+      set: async (id, who) => toJoining(await core<CoreJoining>("event_joining", { id, who })),
+    },
     ics: (id) => core<{ ics: string; filename: string }>("event_ics", { id }),
     async notices() {
-      const { notices } = await core<{ notices: { id: string; post_id: string; kind: ItemNotice["kind"]; title: string | null; created_at: string; seen: boolean }[] }>("item_notices");
-      return notices.map((n) => ({ id: n.id, postId: n.post_id, kind: n.kind, title: n.title, createdAt: n.created_at, seen: n.seen }));
+      const { notices } = await core<{ notices: { id: string; post_id: string; kind: ItemNotice["kind"]; title: string | null; created_at: string; seen: boolean; count?: number | null }[] }>("item_notices");
+      return notices.map((n) => ({ id: n.id, postId: n.post_id, kind: n.kind, title: n.title, createdAt: n.created_at, seen: n.seen, ...(n.count ? { count: n.count } : {}) }));
     },
     async seen(ids) {
       await core("item_notices_seen", { ids });

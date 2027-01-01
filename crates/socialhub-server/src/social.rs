@@ -81,6 +81,10 @@ struct PostCreate {
     /// Private events: whether sign-ups need approval and answers (the payload is encrypted).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     signup: Option<crate::gatherings::SignupPolicy>,
+    /// Events: who can join (`everyone` | `plus`, event_guard.rs). The host changes it later with
+    /// `PUT /events/{id}/joining`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    event_who: Option<String>,
     /// What the post counts against the quotas, as the client declares it for what the server
     /// cannot see: the number of media items of a private post. Clamped to what the post can
     /// hold; see `post_usage`.
@@ -1844,7 +1848,9 @@ async fn post_create(
             "pending_moderation"
         }
     };
-    if kind == "post" && (d.hidden_place.is_some() || d.signup.is_some()) {
+    if (kind == "post" && (d.hidden_place.is_some() || d.signup.is_some()))
+        || (kind != "event" && d.event_who.is_some())
+    {
         return Err(ApiError::invalid("invalid_request"));
     }
     let settings = crate::gatherings::settings_of(
@@ -1917,6 +1923,9 @@ async fn post_create(
     if kind != "post" {
         crate::gatherings::after_write(&mut tx, &p, &d.invites, false).await?;
         crate::gatherings::store_settings(&mut tx, &p, &settings).await?;
+        if let Some(who) = &d.event_who {
+            crate::event_guard::set_who(&mut tx, &p.id, who, s.now()).await?;
+        }
     }
     if d.paid_partnership.is_some() {
         sqlx::query("UPDATE posts SET paid_partnership=$2 WHERE id=$1")

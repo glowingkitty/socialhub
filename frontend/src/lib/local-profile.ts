@@ -21,7 +21,9 @@ export interface Consent {
   terms: string;
   privacy: string;
 }
-export type ProfileReason = "profile" | "share" | "connect" | "chat" | "contact";
+export type ProfileReason = "profile" | "share" | "connect" | "chat" | "contact" | "event";
+/** `host`: the event has a host in the app who sees the name and picture too. */
+export interface ProfileDetail { host?: boolean }
 
 const PROFILE_KEY = "socialhub-local-profile";
 const CONSENT_KEY = "socialhub-consent";
@@ -73,7 +75,7 @@ export const localProfile = observable({
   username: stored.username,
   consent: typeof localStorage === "undefined" ? null : read<Consent>(CONSENT_KEY),
   /** Set while the name and consent sheet is open. */
-  prompt: null as null | { reason: ProfileReason; renewal: boolean },
+  prompt: null as null | { reason: ProfileReason; renewal: boolean; host?: boolean },
 });
 function save() {
   const record: StoredProfile = { name: localProfile.name };
@@ -104,9 +106,9 @@ let waiting: { resolve: () => void; reject: (error: Error) => void }[] = [];
  * Resolves once a name exists and the current documents are accepted. Opens the sheet when
  * needed; rejects with `profile_required` if it is dismissed.
  */
-export function requireLocalProfile(reason: ProfileReason): Promise<void> {
+export function requireLocalProfile(reason: ProfileReason, { host }: ProfileDetail = {}): Promise<void> {
   if (hasLocalProfile()) return Promise.resolve();
-  localProfile.prompt ??= { reason, renewal: !!localProfile.name && !!localProfile.consent };
+  localProfile.prompt ??= { reason, host, renewal: !!localProfile.name && !!localProfile.consent };
   return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
 }
 

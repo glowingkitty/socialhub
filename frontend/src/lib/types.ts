@@ -314,7 +314,7 @@ export interface Conversation {
    */
   met?: boolean;
 }
-export type Section = 'people' | 'posts' | 'events' | 'spaces' | 'chats' | 'add_contact' | 'profile';
+export type Section = 'home' | 'people' | 'posts' | 'events' | 'spaces' | 'chats' | 'add_contact' | 'profile';
 
 export interface SharePreset {id:string;name:string;displayName:string;channels:string[];color:string;}
 export interface Project {

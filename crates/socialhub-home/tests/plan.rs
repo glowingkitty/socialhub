@@ -194,7 +194,7 @@ fn afternoon_and_evening_differ_from_the_slot_before() {
     );
     assert_eq!(ids(&noon, Kind::AlsoGoing), ["cleo", "sofia"]);
     assert_eq!(ids(&noon, Kind::CatchUp), ["lena"]);
-    assert_eq!(ids(&noon, Kind::Week), ["potluck", "walk"]);
+    assert_eq!(ids(&noon, Kind::Week), ["walk", "potluck"]);
     assert_eq!(ids(&noon, Kind::Friends), ["kickflip"]);
 
     let evening = next(&input, &noon, at(0, 18, 50));
@@ -600,4 +600,63 @@ fn json_in_and_out() {
     assert_eq!(serde_json::from_str::<History>(&text).unwrap(), h);
     assert!(socialhub_home::call("plan", "[").is_err());
     assert!(socialhub_home::call("other", "{}").is_err());
+}
+
+#[test]
+fn hiding_through_the_binding_survives_javascript_numbers() {
+    let answer = socialhub_home::call(
+        "hide",
+        r#"{"history":{},"key":"person:a","now_ms":1,"utc_offset":0,"for_good":true}"#,
+    )
+    .unwrap();
+    assert!(answer.contains("\"person:a\":9007199254740991"), "{answer}");
+}
+
+#[test]
+fn finer_topics_are_those_near_here_most_first() {
+    let tags = |ids: &[&str]| {
+        ids.iter()
+            .map(|s| s.to_string())
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let event = |id: &str, km: f64, ids: &[&str]| Event {
+        id: id.into(),
+        start_ms: 2_000,
+        end_ms: 3_000,
+        distance_km: Some(km),
+        interests: tags(ids),
+        ..Default::default()
+    };
+    let input = VisitorInput {
+        now_ms: 1_000,
+        picks: vec![Pick {
+            category: "crafts".into(),
+            interests: tags(&["sewing"]),
+        }],
+        topics: vec![
+            Pick {
+                category: "crafts".into(),
+                interests: tags(&["knitting", "sewing", "ceramics"]),
+            },
+            Pick {
+                category: "games".into(),
+                interests: tags(&["chess", "darts"]),
+            },
+        ],
+        people: vec![Person {
+            id: "p".into(),
+            interests: tags(&["sewing"]),
+            ..Default::default()
+        }],
+        events: vec![
+            event("a", 3.0, &["knitting", "chess"]),
+            event("b", 3.0, &["sewing"]),
+            event("far", 400.0, &["ceramics", "darts"]),
+        ],
+        ..Default::default()
+    };
+    let topics = visitor(&input).topics;
+    assert_eq!(topics["crafts"], ["sewing", "knitting"]);
+    // Only chess is near: one topic is no choice.
+    assert!(!topics.contains_key("games"));
 }

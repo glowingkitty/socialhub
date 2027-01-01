@@ -11,7 +11,7 @@ pub use visitor::visitor;
 
 use anyhow::{Context, Result};
 
-/// `{"op":"plan"|"visitor"|"catch_up", …input}` → the result as JSON (the one entry point of
+/// `"plan"`, `"visitor"`, `"catch_up"` or `"hide"` with its input as JSON → the result as JSON (the one entry point of
 /// the web and Apple bindings).
 pub fn call(op: &str, input: &str) -> Result<String> {
     Ok(match op {
@@ -28,6 +28,18 @@ pub fn call(op: &str, input: &str) -> Result<String> {
                 .map(|p| p.id.as_str())
                 .collect();
             serde_json::to_string(&ids)?
+        }
+        "hide" => {
+            let mut input: model::Hide =
+                serde_json::from_str(input).context("invalid_home_input")?;
+            hide(
+                &mut input.history,
+                &input.key,
+                input.now_ms,
+                input.utc_offset,
+                input.for_good,
+            );
+            serde_json::to_string(&input.history)?
         }
         _ => anyhow::bail!("unknown_home_op"),
     })

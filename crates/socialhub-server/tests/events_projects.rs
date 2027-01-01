@@ -1310,3 +1310,41 @@ fn an_in_person_event_needs_an_existing_visible_space() {
     online["online"] = json!({"url":"https://meet.example.org/abc"});
     create(&mut host, online, "public", &[]);
 }
+
+/// A guest joins public events, three new ones a week. The host's list has the guest's account
+/// without a name; everyone else learns only how many are going.
+#[test]
+fn guests_join_public_events_and_only_count_for_others() {
+    let s = system();
+    let mut host = s.user("guest_join_host", true);
+    let mut reader = s.user("guest_join_reader", true);
+    let ids: Vec<String> = (0..4)
+        .map(|n| {
+            create(
+                &mut host,
+                event(&format!("Open evening {n}")),
+                "public",
+                &[],
+            )
+        })
+        .collect();
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("cli").unwrap();
+    for id in &ids[..3] {
+        guest.rsvp(id, "going").unwrap();
+    }
+    // Answering again is no new event; a fourth is refused until one is left.
+    guest.rsvp(&ids[0], "going").unwrap();
+    fail(guest.rsvp(&ids[3], "going"), "guest_event_limit");
+    guest.leave_event(&ids[0]).unwrap();
+    guest.rsvp(&ids[3], "going").unwrap();
+
+    let seen = reader.event_get(&ids[1]).unwrap()["rsvp"].clone();
+    assert_eq!(seen["going"], 1);
+    assert_eq!(seen["connections_going"], json!([]));
+    fail(reader.attendees(&ids[1]), "host_only");
+    let list = host.attendees(&ids[1]).unwrap();
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["username"], "");
+}

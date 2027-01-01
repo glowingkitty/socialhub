@@ -30,6 +30,7 @@ pub mod diagnostic_reports;
 pub mod directory;
 pub mod email;
 pub mod error;
+pub mod event_guard;
 pub mod gatherings;
 pub mod group_links;
 pub mod http;
@@ -126,6 +127,7 @@ pub fn app(state: AppState) -> Router {
         .merge(share_links::router())
         .merge(short_links::router())
         .merge(gatherings::router())
+        .merge(event_guard::router())
         .merge(checkins::router())
         .merge(catalog_map_images::router())
         .merge(reports::router())

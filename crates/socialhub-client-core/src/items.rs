@@ -261,6 +261,9 @@ pub fn check_answers(questions: &[Value], answers: &Value) -> Result<Value> {
     Ok(Value::Object(out))
 }
 
+/// Who can join an event: everyone (guests too), or people with Plus and guests the host has met.
+pub const WHO_CAN_JOIN: [&str; 2] = ["everyone", "plus"];
+
 /// The encryption context of one person's sign-up answers to one event's host.
 fn answers_context(post_id: &str, account_id: &Value, host_id: &Value) -> Value {
     crate::purpose(
@@ -275,6 +278,7 @@ fn answers_context(post_id: &str, account_id: &Value, host_id: &Value) -> Value 
 /// state and the sign-up policy come along.
 pub(crate) fn merge_place(view: &mut Value, record: &Value) {
     view["signup_policy"] = record["signup_policy"].clone();
+    view["who_can_join"] = record["who_can_join"].clone();
     let place = &view["item"]["place"];
     if place["visibility"] != "attendees" {
         return;
@@ -412,6 +416,18 @@ impl<T: Transport> Client<T> {
         existing: Option<&str>,
     ) -> Result<Value> {
         ensure!(ITEM_KINDS.contains(&kind), "invalid_item");
+        // Who can join is a setting beside the signed event, so it can change at any time.
+        let mut payload = payload;
+        let who = payload
+            .as_object_mut()
+            .and_then(|p| p.remove("who_can_join"))
+            .filter(|w| !w.is_null());
+        ensure!(
+            who.as_ref().is_none_or(
+                |w| kind == "event" && w.as_str().is_some_and(|w| WHO_CAN_JOIN.contains(&w))
+            ),
+            "invalid_joining"
+        );
         validate_item(kind, &payload)?;
         ensure!(
             ["public", "met", "close"].contains(&audience)
@@ -478,7 +494,6 @@ impl<T: Transport> Client<T> {
         // signed payload, which carries only its salted digest; the server stores the place
         // apart and shows it to the host and accepted attendees. Private events keep their
         // place inside the ciphertext, readable by their chosen audience.
-        let mut payload = payload;
         let mut hidden_place = Value::Null;
         if kind == "event" && payload["place"].is_object() {
             let attendees = payload["place"]["visibility"] == "attendees";
@@ -573,13 +588,24 @@ impl<T: Transport> Client<T> {
             request["signup"] = signup;
         }
         match existing {
-            Some(id) => self.call(
-                "PUT",
-                &format!("/items/{id}"),
-                Some(request),
-                BTreeMap::new(),
-            ),
-            None => self.post_json("/posts", request),
+            Some(id) => {
+                let r = self.call(
+                    "PUT",
+                    &format!("/items/{id}"),
+                    Some(request),
+                    BTreeMap::new(),
+                )?;
+                if let Some(who) = who.as_ref().and_then(Value::as_str) {
+                    self.set_event_joining(id, who)?;
+                }
+                Ok(r)
+            }
+            None => {
+                if let Some(who) = who {
+                    request["event_who"] = who;
+                }
+                self.post_json("/posts", request)
+            }
         }
     }
 
@@ -939,6 +965,44 @@ impl<T: Transport> Client<T> {
             "PUT",
             &format!("/events/{id}/attendees/{account}"),
             Some(json!({"decision":decision})),
+            BTreeMap::new(),
+        )
+    }
+
+    /// The host accepts or declines every request in `accounts` (exactly those the host saw), and
+    /// optionally changes who can join in the same step. `{decided: [id…], joining}`.
+    pub fn decide_signups(
+        &mut self,
+        id: &str,
+        accounts: &[String],
+        decision: &str,
+        who: Option<&str>,
+    ) -> Result<Value> {
+        ensure!(
+            decision == "accepted" || decision == "declined",
+            "invalid_decision"
+        );
+        ensure!(!accounts.is_empty(), "invalid_request");
+        let mut body = json!({"accounts":accounts,"decision":decision});
+        if let Some(who) = who {
+            ensure!(WHO_CAN_JOIN.contains(&who), "invalid_joining");
+            body["who"] = json!(who);
+        }
+        self.post_json(&format!("/events/{id}/attendees/decide"), body)
+    }
+
+    /// The host's view of who can join: `{who, waiting, rush_until}`.
+    pub fn event_joining(&mut self, id: &str) -> Result<Value> {
+        self.get(&format!("/events/{id}/joining"))
+    }
+
+    /// Change who can join (`everyone` | `plus`). Nobody who is in, or already waits, is removed.
+    pub fn set_event_joining(&mut self, id: &str, who: &str) -> Result<Value> {
+        ensure!(WHO_CAN_JOIN.contains(&who), "invalid_joining");
+        self.call(
+            "PUT",
+            &format!("/events/{id}/joining"),
+            Some(json!({"who":who})),
             BTreeMap::new(),
         )
     }

@@ -59,6 +59,7 @@
   "errorEventRateLimited": "Du hast in letzter Zeit viele Events erstellt. Versuch es später noch mal. Dein Entwurf ist noch da.",
   "errorProjectRateLimited": "Du hast in letzter Zeit viele Projekte erstellt. Versuch es später noch mal. Dein Entwurf ist noch da.",
   "errorEditRateLimited": "Du hast in letzter Zeit viel geändert. Versuch es in ein paar Minuten noch mal.",
+  "errorGuestEventLimit": "Ohne Konto kannst du pro Woche an drei neuen Events teilnehmen. Sag eins ab oder versuch es in ein paar Tagen noch mal.",
   "errorRsvpRateLimited": "Das waren viele Antworten auf einmal. Versuch es gleich noch mal.",
   "errorPublicPaused": "Öffentliches Posten ist für dein Konto pausiert. Wähle „Leute, die du getroffen hast“ oder „Enge Freunde“ oder versuch es später. Dein Entwurf ist noch da.",
   "errorSuspended": "Dein Konto ist gesperrt, daher kannst du gerade nichts erstellen.",
@@ -411,5 +412,7 @@
   "filterImInterested": "Ich bin interessiert",
   "showEvents": "{count, plural, =0 {Keine Events} one {# Event anzeigen} other {# Events anzeigen}}",
   "sectionAbout": "Über das Event",
-  "projectAbout": "Über das Projekt"
+  "projectAbout": "Über das Projekt",
+  "noticeRush": "{count, plural, one {# neuer Gast wartet darauf, an {title} teilzunehmen.} other {# neue Gäste warten darauf, an {title} teilzunehmen.}}",
+  "errorPlusOnly": "Dieses Event ist für Menschen mit Plus und Gäste, die der Gastgeber schon getroffen hat."
 }

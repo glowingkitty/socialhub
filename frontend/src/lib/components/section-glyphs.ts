@@ -4,6 +4,10 @@
  * Same Figma artwork as in /static/figma, painted in the colour of the text around it.
  */
 export const SECTION_GLYPHS: Readonly<Record<string, { size: number; paths: readonly string[]; stroke?: number }>> = {
+  home: {
+    size: 35,
+    paths: ["M17.5 3.1 3.6 14.6a2.2 2.2 0 0 0-.8 1.7v13.1c0 1.6 1.3 2.8 2.9 2.8h6.6c.8 0 1.5-.7 1.5-1.5v-7.3c0-.8.7-1.5 1.5-1.5h4.4c.8 0 1.5.7 1.5 1.5v7.3c0 .8.7 1.5 1.5 1.5h6.6c1.6 0 2.9-1.2 2.9-2.8V16.3c0-.7-.3-1.3-.8-1.7L17.5 3.1Z"],
+  },
   people: {
     size: 35,
     paths: [

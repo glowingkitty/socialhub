@@ -200,6 +200,7 @@ async function onPush(event) {
   if (data && data.message && typeof data.message === "object") return onMessagePush(data.message);
   if (data && data.like && typeof data.like === "object") return onActivityPush("like", data.like);
   if (data && data.comment && typeof data.comment === "object") return onActivityPush("comment", data.comment);
+  if (data && data.event_rush && typeof data.event_rush === "object") return onEventRushPush(data.event_rush);
   if (data && data.request === true) return onRequestPush();
   if (data && data.group_join_request === true) return onGroupJoinPush(data.chat);
   if (data && data.test === true) return onTestPush();
@@ -359,6 +360,15 @@ async function onActivityPush(kind, push) {
   for (const client of windows) client.postMessage({ type: "socialhub-activity", kind, post: opaque(push.post) ? push.post : null });
   const preview = await openSealed(push.sealed);
   await show(format(kind, push, preview, "", await texts()));
+}
+/** Many new guests ask to join your event: the number of people waiting, no names. */
+async function onEventRushPush(push) {
+  const text = typeof push.text === "string" ? push.text.slice(0, 200) : "";
+  if (!text) return;
+  await self.registration.showNotification(text, {
+    tag: `event-rush-${opaque(push.post) ? push.post : "event"}`,
+    data: { href: "/events" },
+  });
 }
 /**
  * A new connection request (docs/specs/invite-links.md). The push names no one; an open page

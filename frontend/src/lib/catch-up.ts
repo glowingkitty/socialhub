@@ -2,7 +2,7 @@
  * Catch-up nudges (docs/specs/catch-up-nudges.md), web side: the browser cannot schedule local
  * notifications, so the same on-device choice shows as one in-app suggestion at the top of Chats.
  * This is a port of the Apple logic (SocialHubKit `CatchUp.swift`): the same levels, thresholds,
- * cooldowns, hash spread and synced state, so both pick the same person and share the choices
+ * cooldowns, order and synced state, so both pick the same person and share the choices
  * (nudged, "we're in touch", "don't suggest", on/off) through the encrypted `catch_up` setting.
  * Dates in the synced JSON are whole seconds since 1970.
  *
@@ -228,7 +228,6 @@ function meetingDate(value: string | undefined): Date | null {
 
 /** Eligible SocialHub contacts, best first. */
 export function contactCandidates(input: CatchUpInput, at: Date = input.now): Candidate[] {
-  const week = weekKey(at);
   const now = input.now.getTime();
   const byId = new Map<string, Person>();
   for (const person of input.people) if (!byId.has(person.id)) byId.set(person.id, person);
@@ -270,11 +269,11 @@ export function contactCandidates(input: CatchUpInput, at: Date = input.now): Ca
     if (old && old.level !== null && old.level <= level) continue;
     best.set(personId, candidate);
   }
-  const order = (c: Candidate): [number, bigint] => [c.level ?? 9, spread(`${week}|${c.key}`)];
-  return [...best.values()].sort((x, y) => {
-    const a = order(x), b = order(y);
-    return a[0] !== b[0] ? a[0] - b[0] : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0;
-  });
+  // Home's order (crates/socialhub-home/src/catch_up.rs; Marco, 1 Jan 2027): a forgotten reply, then
+  // close friends, people met in person, other contacts; the longest quiet first.
+  const closeness = (c: Candidate) => { const person = byId.get(c.key); return person?.connected && person.closeFriend ? 0 : person?.connected ? 1 : 2; };
+  return [...best.values()].sort((x, y) => Number(x.level !== 0) - Number(y.level !== 0) || closeness(x) - closeness(y)
+    || (x.since?.getTime() ?? 0) - (y.since?.getTime() ?? 0) || (x.key < y.key ? -1 : 1));
 }
 
 export const wasImported = (contact: SavedContact) => contact.imported ?? (!!contact.importSource || !!contact.notMet);

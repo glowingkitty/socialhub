@@ -1,17 +1,20 @@
 import { shortPostId } from "./post-share-route";
 import { ownPostTarget } from "./own-post-route";
 import type {Section} from './types';
+import { HOME } from './home/switch';
 
-export const sections:readonly Section[]=['people','posts','events','spaces','chats','add_contact','profile'];
+export const sections:readonly Section[]=['home','people','posts','events','spaces','chats','add_contact','profile'];
 const isSection=(value:string):value is Section=>sections.includes(value as Section);
-/** Product fragments select a section; unknown fragments safely show People. */
+/** Where the app starts. */
+export const startSection:Section=HOME?'home':'people';
+/** Product fragments select a section; unknown fragments safely show the start. */
 export const testFlightInvite = "https://testflight.apple.com/join/fhNxjpA7";
 
 export function currentSection(hash:string):Section {
  let value=hash.replace(/^#/,'');
- try{value=decodeURIComponent(value);}catch{return 'people';}
+ try{value=decodeURIComponent(value);}catch{return startSection;}
  if(value==='communities')return 'spaces';
- return isSection(value)?value:'people';
+ return isSection(value)&&(HOME||value!=='home')?value:startSection;
 }
 export function sectionFromPath(path:string):Section|null {
  const value=path.replace(/^\/+|\/+$/g,'');

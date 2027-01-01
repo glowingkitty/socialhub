@@ -16,11 +16,11 @@ import { t, type MessageKey as AnyMessageKey, type MessageParams } from "#lib/i1
 type MessageKey = { [K in AnyMessageKey]: MessageParams[K] extends undefined ? K : never }[AnyMessageKey];
 
 const FILTER_KEYS: Record<Section, MessageKey> = {
-  people: "shell.filterPeople", posts: "shell.filterPosts", events: "shell.filterEvents", spaces: "shell.filterSpaces",
+  home: "home.filter", people: "shell.filterPeople", posts: "shell.filterPosts", events: "shell.filterEvents", spaces: "shell.filterSpaces",
   chats: "shell.filterChats", add_contact: "shell.filterAddContact", profile: "shell.filterProfile",
 };
 const SEARCH_KEYS: Record<Section, MessageKey> = {
-  people: "shell.searchPeople", posts: "shell.searchPosts", events: "shell.searchEvents", spaces: "shell.searchSpaces",
+  home: "home.search", people: "shell.searchPeople", posts: "shell.searchPosts", events: "shell.searchEvents", spaces: "shell.searchSpaces",
   chats: "shell.searchChats", add_contact: "shell.searchAddContact", profile: "shell.searchProfile",
 };
 

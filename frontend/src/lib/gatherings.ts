@@ -39,7 +39,8 @@ export const RSVP_LABELS = {
   join: "events.rsvpJoin", leave: "events.rsvpLeave", interested: "events.rsvpInterested", notGoing: "events.rsvpNotGoing",
   ask: "events.rsvpAsk", pending: "events.rsvpPending", declined: "events.rsvpDeclined",
 } as const satisfies Record<string, PlainKey>;
-export const NOTICE_TEXT: Record<ItemNotice["kind"], (title: string) => string> = {
+export const NOTICE_TEXT: Record<ItemNotice["kind"], (title: string, count?: number) => string> = {
+  rush: (title, count) => t("events.noticeRush", { title, count: count ?? 1 }),
   invited: (title) => t("events.noticeInvited", { title }),
   changed: (title) => t("events.noticeChanged", { title }),
   cancelled: (title) => t("events.noticeCancelled", { title }),
@@ -66,6 +67,8 @@ export const APPROVAL_TEXT: Record<SignupApproval, PlainKey> = { pending: "event
 export const questionsOf = (event: Pick<EventItem, "body">): SignupQuestion[] => event.body?.signup?.questions ?? [];
 /** Signing up opens the form (questions) or asks the host (approval). */
 export const needsSignupForm = (event: Pick<EventItem, "body">) => questionsOf(event).length > 0;
+/** Whether your sign-up to this event waits for the host right now. */
+export const joinWaits = (id: string) => demo.events.find((event) => event.id === id)?.rsvp?.approval === "pending";
 export const needsApproval = (event: Pick<EventItem, "body">) => !!event.body?.signup?.approval;
 /** A fresh question id (letters and digits, unique within the form). */
 export function questionId(existing: SignupQuestion[]): string {
@@ -97,6 +100,7 @@ const ITEM_ERRORS: [RegExp, PlainKey][] = [
   [/event_rate_limited/, "events.errorEventRateLimited"],
   [/project_rate_limited/, "events.errorProjectRateLimited"],
   [/item_edit_rate_limited/, "events.errorEditRateLimited"],
+  [/guest_event_limit/, "events.errorGuestEventLimit"],
   [/rsvp_rate_limited/, "events.errorRsvpRateLimited"],
   [/public_posting_paused/, "events.errorPublicPaused"],
   [/account_suspended/, "events.errorSuspended"],
@@ -107,6 +111,7 @@ const ITEM_ERRORS: [RegExp, PlainKey][] = [
   [/host_only/, "events.errorHostOnly"],
   [/answers_required/, "events.errorAnswersRequired"],
   [/answer_too_long/, "events.errorAnswerTooLong"],
+  [/event_plus_only/, "events.errorPlusOnly"],
   [/signup_declined/, "events.errorSignupDeclined"],
   [/address_choice_public_only/, "events.errorAddressChoicePublic"],
   [/question_required|invalid_signup/, "events.errorQuestionRequired"],
@@ -193,7 +198,7 @@ export interface CoreItemView {
   joined?: boolean;
   /** Interested: private, kept in the encrypted preferences, never sent to the server. */
   interested?: boolean;
-  rsvp?: { going: number; interested: number; mine: RsvpStatus | null; connections_going: { id: string; username: string }[]; approval?: SignupApproval | null; pending?: number } | null;
+  rsvp?: { going: number; interested: number; mine: RsvpStatus | null; connections_going: { id: string; username: string }[]; approval?: SignupApproval | null; pending?: number; may_ask_again?: boolean } | null;
   /** Signed-out catalog: the area circle of a hidden address (signed in, the core puts it into `item.place.area`). */
   area?: EventArea | null;
   invitees?: string[] | null;
@@ -283,7 +288,7 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
       interested: view.rsvp?.interested ?? 0,
       mine: view.rsvp?.mine ?? null,
       connectionsGoing: (view.rsvp?.connections_going ?? []).map((p) => person(p.id, p.username)),
-      approval: view.rsvp?.approval ?? null,
+      approval: view.rsvp?.may_ask_again ? null : view.rsvp?.approval ?? null,
       pending: view.rsvp?.pending ?? 0,
     },
     ...(cover ? { cover: cover.mime.startsWith("video/") ? "video" as const : "image" as const } : {}),

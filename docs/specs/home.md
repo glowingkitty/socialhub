@@ -36,9 +36,31 @@ Eight pictures, one or several; "Apply filters" sets the app's own interest filt
 catalogue category with its interest ids. `/public/events` and the other public lists load whole and
 are narrowed on the device, so the picks are never sent: do not use `/public/events?interests=`.
 
-After "Apply filters" (Marco, 1 January 2027) the picks stand at the top as chips with an x. There is
-no filter button beside them: the one at the bottom left opens the filter menu with the picks
-selected and shows that filters are on and how many, as in the other sections (web
-`.filter-fab[data-active]` and `.filter-count`, Apple `FloatingButtons.swift`). One pick counts as 1,
-however many interests it stands for; none shows no mark. Chips, menu and count read the same
-filter, so a change in one shows in the others at once. Web and Apple alike.
+After "Apply filters" the picks are **not** shown at the top of Home (Marco, 1 January 2027, second
+correction): no chips and no filter button there. They are seen and changed only in the existing
+filter menu, opened by the button at the bottom left, which shows that filters are on and how many,
+as in the other sections (web `.filter-fab[data-active]` and `.filter-count`, Apple
+`FloatingButtons.swift`). One pick counts as 1, however many interests it stands for; none shows no
+mark. Web and Apple alike.
+
+### Finer topics
+
+Marco, 1 January 2027. Tapping a picture opens a row below the grid: "Crafts: what exactly?" and up
+to four topics of that picture, those with an event, person or place near the chosen city, most
+first; fewer than two, no row. Counted on the device by `visitor` (`topics`), from the lists the page
+already has. Rows show for the two pictures tapped last; a chosen topic stays chosen when its row
+closes, and goes when its picture is taken back. Optional: a picture alone is everything in it, with
+topics only these. Each topic counts as one in the filter's number, and the filter menu shows them.
+
+## Joining an event without an account
+
+Marco, 1 January 2027. The shared first step "Introduce yourself" (built with the scan flow) opens
+through `requireLocalProfile("event", { host })`, once; Home and the event page only call it. `host`
+stays false until the guest's name and picture reach the host sealed.
+
+- The server takes "going" from a guest on public events: three new ones in seven days
+  (`guest_event_limit`), and counts answers per address.
+- Others learn only the number. `/events/{id}/attendees` is the host's, `connections_going` is empty,
+  and a guest's row has no name. People who have met the guest see them through the encrypted cards.
+- A public calendar's entry is remembered on the device only. Both kinds are kept sealed
+  (`lib/guest-joins.ts`); calendar entries move into the account's list after signing in.

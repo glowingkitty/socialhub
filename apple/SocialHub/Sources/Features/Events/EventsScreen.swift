@@ -176,7 +176,7 @@ struct ItemNoticesView: View {
             ForEach(model.itemNotices.prefix(3)) { notice in
                 let event = model.event(notice.postId)
                 let title = event?.title ?? notice.title ?? L10n.Events.noticeSomeEvent
-                let text = ItemCopy.notice(notice.kind, title: title)
+                let text = ItemCopy.notice(notice.kind, title: title, count: notice.count)
                 HStack(spacing: 10) {
                     Text(text).font(.lexend(14.4)).foregroundStyle(theme.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)

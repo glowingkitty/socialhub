@@ -2,8 +2,8 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { tick } from "#lib/haptics";
 import { backend } from "#lib/backend";
 import { demo, notify, saveDemo } from "#lib/demo";
-import { applyJoined } from "#lib/join-state";
-import { itemError, needsApproval, needsSignupForm, RSVP_LABELS } from "#lib/gatherings";
+import { applyJoined, readyToJoin } from "#lib/join-state";
+import { itemError, joinWaits, needsApproval, needsSignupForm, RSVP_LABELS } from "#lib/gatherings";
 import { t } from "#lib/i18n";
 import type { EventItem } from "#lib/types";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -67,8 +67,10 @@ export default function JoinButton({ event, compact = false, round = false, now,
     if (optimistic) { setShown({ going: calendar, interested: false }); tick(); }
     try {
       await action();
-      notify(t(notice));
-      if (calendar && !round) askCalendar(event, "going");
+      // During a rush of new guests the host lets people in, also on an open event.
+      const waits = notice === "events.rsvpNoticeGoing" && joinWaits(event.id);
+      notify(t(waits ? "events.askedHost" : notice));
+      if (calendar && !waits && !round) askCalendar(event, "going");
     } catch (error) {
       notify(itemError(error));
     } finally {
@@ -79,7 +81,6 @@ export default function JoinButton({ event, compact = false, round = false, now,
   const interested = (shown ? shown.interested : !!event.interested) && !going && !pending && !declined;
   async function toggleInterest(click: MouseEvent) {
     click.stopPropagation();
-    if (guest) return notify(t("events.joinNeedsAccount"));
     if (busy) return;
     setBusy(true);
     const next = !interested;
@@ -100,12 +101,16 @@ export default function JoinButton({ event, compact = false, round = false, now,
   const asks = !own && !listing && needsApproval(event);
   async function signUp(answers: Record<string, string>) {
     await backend().events!.signup(event.id, answers);
-    notify(t(asks ? "events.askedHost" : "events.rsvpNoticeGoing"));
-    if (!asks) askCalendar(event, "going");
+    const waits = asks || joinWaits(event.id);
+    notify(t(waits ? "events.askedHost" : "events.rsvpNoticeGoing"));
+    if (!waits) askCalendar(event, "going");
   }
   function press(click: MouseEvent) {
     click.stopPropagation();
-    if (guest) return notify(t("events.joinNeedsAccount"));
+    if (guest && !going && !pending) return void readyToJoin(true).then((ready) => { if (ready) proceed(); }, (error) => notify(itemError(error)));
+    proceed();
+  }
+  function proceed() {
     if (going || pending) return void run(() => set(false), "events.rsvpNoticeLeave", false);
     if (!own && !listing && needsSignupForm(event)) return setForm(true);
     if (asks) return void run(() => backend().events!.signup(event.id, {}), "events.askedHost", false);
@@ -114,7 +119,8 @@ export default function JoinButton({ event, compact = false, round = false, now,
   const label = compact
     ? t(pending ? RSVP_LABELS.pending : going ? REFINED ? "events.statusGoing" : "events.leave" : "events.join")
     : t(pending ? RSVP_LABELS.pending : going ? RSVP_LABELS.leave : asks ? RSVP_LABELS.ask : RSVP_LABELS.join);
-  const star = !own && !pending && !declined && !over ? (
+  // Marking an event is kept in an account.
+  const star = !guest && !own && !pending && !declined && !over ? (
     <button type="button" data-component="JoinButton" aria-pressed={interested} disabled={!!event.dummy || locked}
       aria-label={compact ? `${t(RSVP_LABELS.interested)}, ${event.title}` : undefined} // i18n-ignore: translated parts
       className={["interest-button", compact ? "compact" : "", interested ? "on" : ""].filter(Boolean).join(" ")}

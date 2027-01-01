@@ -20,7 +20,8 @@ const MAX_PEOPLE: usize = 4;
 const MAX_EVENTS: usize = 2;
 const MAX_MORE: usize = 3;
 /// A card hidden for good.
-pub const NEVER: i64 = i64::MAX;
+/// The largest whole number JavaScript keeps exact: the web reads and writes the history too.
+pub const NEVER: i64 = (1 << 53) - 1;
 
 fn person_key(id: &str) -> String {
     format!("person:{id}")
@@ -357,7 +358,8 @@ impl<'a> Planner<'a> {
         fits: impl Fn(&Event) -> bool,
         most: usize,
     ) -> Option<Section> {
-        let list = self.pick(self.suggested(fits), |e| event_key(&e.id), most);
+        let mut list = self.pick(self.suggested(fits), |e| event_key(&e.id), most);
+        list.sort_by_key(|e| (e.start_ms, &e.id));
         let cards = list.into_iter().map(|e| self.event_card(e)).collect();
         section(kind, None, cards)
     }

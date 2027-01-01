@@ -173,6 +173,9 @@ pub struct IpTier {
     /// Private profile fetches by guests from one address.
     #[serde(default = "default_guest_profile_fetches")]
     pub guest_profile_fetches: Window,
+    /// Event answers by guests from one address (a venue's network is shared by many).
+    #[serde(default = "default_rsvps")]
+    pub guest_rsvps: Window,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -257,6 +260,9 @@ pub struct Limits {
     /// on the post within this many seconds are counted into one push when it ends.
     #[serde(default = "default_like_push_window")]
     pub like_push_window_seconds: i64,
+    /// Floods of new guests into one event (docs/specs/events-projects.md).
+    #[serde(default)]
+    pub event_guard: crate::event_guard::EventGuard,
     /// Accounts created (signup and guest upgrade) per client address (a keyed hash, in
     /// Dragonfly only, gone when its window ends). Requests with the honoured test-account
     /// secret are not counted.
@@ -542,6 +548,7 @@ impl Default for Limits {
                 guest_registrations: Window::new(None, Some(20), None),
                 username_checks: Window::new(Some(30), None, None),
                 guest_profile_fetches: default_guest_profile_fetches(),
+                guest_rsvps: default_rsvps(),
             },
             guest_message_bytes: 16 * 1024,
             account_message_bytes: 256_000,
@@ -567,6 +574,7 @@ impl Default for Limits {
             notices: default_notices(),
             group_links: GroupLinkLimits::default(),
             like_push_window_seconds: default_like_push_window(),
+            event_guard: Default::default(),
             signups_per_ip: default_signups_per_ip(),
             guest_pow: PowSpike::default(),
             lookups: LookupLimits::default(),

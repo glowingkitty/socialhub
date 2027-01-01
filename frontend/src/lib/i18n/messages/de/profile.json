@@ -245,6 +245,7 @@
   "localReasonConnect": "Gib deinen Namen ein, bevor du dich mit jemandem verbindest.",
   "localReasonChat": "Gib deinen Namen ein, bevor du loschattest.",
   "localReasonContact": "Gib deinen Namen ein, bevor du Kontakte speicherst.",
+  "localReasonEvent": "Damit wir wissen, wie du beim Event heißt.",
   "localConsentError": "Akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung, um weiterzumachen.",
   "localMoreLegal": "Siehe auch die <guidelines>Community-Richtlinien</guidelines> und das <imprint>Impressum</imprint>.",
   "usernameTooShort": "Verwende mindestens 3 Zeichen.",

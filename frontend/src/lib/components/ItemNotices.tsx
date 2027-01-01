@@ -23,7 +23,7 @@ export default function ItemNotices({ onOpen, preview }: Props) {
     let live = true;
     // Only a real change re-renders the page (no extra pass for an empty or unchanged list).
     const load = () => void backend().events?.notices().then((list) => {
-      const unseen = list.filter((n) => !n.seen && !dismissed.current.has(n.id));
+      const unseen = list.filter((n) => !n.seen && !!NOTICE_TEXT[n.kind] && !dismissed.current.has(n.id));
       if (!live) return;
       setNotices((current) => (unseen.length && unseen.map((n) => n.id).join() !== current.map((n) => n.id).join() ? unseen : current));
     }).catch(() => {});
@@ -45,11 +45,11 @@ export default function ItemNotices({ onOpen, preview }: Props) {
         const title = event?.title ?? notice.title ?? t("posts.itemNoticeEvent");
         return (
           <li key={notice.id} className="item-notice" data-kind={notice.kind} role="status">
-            <p>{NOTICE_TEXT[notice.kind](title)}</p>
+            <p>{NOTICE_TEXT[notice.kind](title, notice.count)}</p>
             {event && notice.kind !== "cancelled" ? (
               <button className="button outline" onClick={() => { dismiss([notice.id]); onOpen(event.id); }}>{t("posts.itemNoticeView")}</button>
             ) : null}
-            <button className="button" aria-label={t("posts.a11yDismissNotice", { text: NOTICE_TEXT[notice.kind](title) })} onClick={() => dismiss([notice.id])}>×</button>
+            <button className="button" aria-label={t("posts.a11yDismissNotice", { text: NOTICE_TEXT[notice.kind](title, notice.count) })} onClick={() => dismiss([notice.id])}>×</button>
           </li>
         );
       })}

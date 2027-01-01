@@ -94,6 +94,10 @@ export default defineConfig(({ mode }) => {
   const vadDir = fileURLToPath(new URL("./src/lib/voice-pauses-wasm/generated/", import.meta.url));
   const vad = existsSync(`${vadDir}socialhub_vad.js`);
   const vadStub = fileURLToPath(new URL("./src/lib/voice-pauses-wasm/stub.ts", import.meta.url));
+  // Home's picking logic (scripts/build-home.sh): builds without it show Home's start only.
+  const homeDir = fileURLToPath(new URL("./src/lib/home/generated/", import.meta.url));
+  const home = existsSync(`${homeDir}socialhub_home.js`);
+  const homeStub = fileURLToPath(new URL("./src/lib/home/stub.ts", import.meta.url));
   return {
   plugins: [optionalMediabunny(), idleShutdown(), react(), ...(real ? [connectClaimFirst(), pwaBuild()] : [])],
   resolve: {
@@ -108,6 +112,8 @@ export default defineConfig(({ mode }) => {
       { find: /^socialhub-face-wasm$/, replacement: face ? `${faceDir}socialhub_face.js` : faceStub },
       { find: /^socialhub-whistle-wasm$/, replacement: whistle ? `${whistleDir}socialhub_whistle.js` : whistleStub },
       { find: /^socialhub-whistle-wasm-binary\?url$/, replacement: whistle ? `${whistleDir}socialhub_whistle_bg.wasm?url` : `${whistleStub}?url` },
+      { find: /^socialhub-home-wasm$/, replacement: home ? `${homeDir}socialhub_home.js` : homeStub },
+      { find: /^socialhub-home-wasm-binary\?url$/, replacement: home ? `${homeDir}socialhub_home_bg.wasm?url` : `${homeStub}?url` },
       { find: /^socialhub-vad-wasm$/, replacement: vad ? `${vadDir}socialhub_vad.js` : vadStub },
       { find: /^socialhub-vad-wasm-binary\?url$/, replacement: vad ? `${vadDir}socialhub_vad_bg.wasm?url` : `${vadStub}?url` },
       { find: /^socialhub-face-wasm-binary\?url$/, replacement: face ? `${faceDir}socialhub_face_bg.wasm?url` : `${faceStub}?url` },

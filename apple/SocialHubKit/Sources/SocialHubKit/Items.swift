@@ -131,7 +131,7 @@ public enum ItemCopy {
         rsvp.map { L10n.Events.rsvpSummary(going: "\($0.going)") }
     }
 
-    public static func notice(_ kind: ItemNoticeKind, title: String) -> String {
+    public static func notice(_ kind: ItemNoticeKind, title: String, count: Int? = nil) -> String {
         switch kind {
         case .invited: L10n.Events.noticeInvited(title: title)
         case .changed: L10n.Events.noticeChanged(title: title)
@@ -139,6 +139,7 @@ public enum ItemCopy {
         case .signup: L10n.Events.noticeSignup(title: title)
         case .accepted: L10n.Events.noticeAccepted(title: title)
         case .declined: L10n.Events.noticeDeclined(title: title)
+        case .rush: L10n.Events.noticeRush(count: count ?? 1, title: title)
         }
     }
 
@@ -204,6 +205,7 @@ public enum ItemCopy {
         ("host_only", L10n.Events.errorHostOnly),
         ("answers_required", L10n.Events.errorAnswersRequired),
         ("answer_too_long", L10n.Events.errorAnswerTooLong),
+        ("event_plus_only", L10n.Events.errorPlusOnly),
         ("signup_declined", L10n.Events.errorSignupDeclined),
         ("address_choice_public_only", L10n.Events.errorAddressChoicePublic),
         ("question_required", L10n.Events.errorQuestionRequired),
@@ -344,7 +346,7 @@ public enum ItemValidation {
 
 // MARK: Notices
 
-public enum ItemNoticeKind: String, Codable, Sendable { case invited, changed, cancelled, signup, accepted, declined }
+public enum ItemNoticeKind: String, Codable, Sendable { case invited, changed, cancelled, signup, accepted, declined, rush }
 
 public struct ItemNotice: Equatable, Identifiable, Sendable {
     public var id: String
@@ -352,8 +354,10 @@ public struct ItemNotice: Equatable, Identifiable, Sendable {
     public var kind: ItemNoticeKind
     public var title: String?
     public var seen: Bool
-    public init(id: String, postId: String, kind: ItemNoticeKind, title: String? = nil, seen: Bool = false) {
-        self.id = id; self.postId = postId; self.kind = kind; self.title = title; self.seen = seen
+    /// `rush`: how many people wait for the host.
+    public var count: Int?
+    public init(id: String, postId: String, kind: ItemNoticeKind, title: String? = nil, seen: Bool = false, count: Int? = nil) {
+        self.id = id; self.postId = postId; self.kind = kind; self.title = title; self.seen = seen; self.count = count
     }
 }
 
@@ -503,7 +507,7 @@ public enum ItemViews {
         (result["notices"].array ?? []).compactMap { n in
             guard let id = n["id"].text, let post = n["post_id"].text,
                   let kind = n["kind"].string.flatMap(ItemNoticeKind.init(rawValue:)) else { return nil }
-            return ItemNotice(id: id, postId: post, kind: kind, title: n["title"].text, seen: n["seen"].bool ?? false)
+            return ItemNotice(id: id, postId: post, kind: kind, title: n["title"].text, seen: n["seen"].bool ?? false, count: n["count"].int)
         }
     }
 

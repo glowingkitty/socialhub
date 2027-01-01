@@ -13,6 +13,7 @@ const why: Record<ProfileReason, PlainKey> = {
   connect: "profile.localReasonConnect",
   chat: "profile.localReasonChat",
   contact: "profile.localReasonContact",
+  event: "profile.localReasonEvent",
 };
 
 /**

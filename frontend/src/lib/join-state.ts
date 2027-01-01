@@ -1,4 +1,6 @@
 /** Which community listings are joined, and which events are interested in, applied to every loaded copy. */
+import { backend } from "./backend";
+import { errorCode } from "./backend/errors";
 import { demo } from "./demo";
 import { congressEvents } from "./conference-schedule";
 import { sessionCache } from "./conference-cache";
@@ -27,3 +29,18 @@ export function applyJoined(ids: string[], interested?: string[]) {
 
 /** The ids marked interested in the encrypted preferences (`i:<id>` entries). */
 export const interestedIds = (marks: string[] | undefined) => (marks ?? []).filter((m) => m.startsWith("i:")).map((m) => m.slice(2));
+
+/**
+ * Before the first event someone joins without an account: the shared step asks for name, picture and
+ * terms once. False when it was closed. The host line stays off until the name reaches the host sealed.
+ */
+export async function readyToJoin(guest: boolean): Promise<boolean> {
+  if (!guest) return true;
+  try {
+    await backend().ensureIdentity?.("event", { host: false });
+    return true;
+  } catch (error) {
+    if (errorCode(error) === "profile_required") return false;
+    throw error;
+  }
+}
