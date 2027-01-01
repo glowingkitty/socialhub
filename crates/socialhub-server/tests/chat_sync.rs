@@ -14,6 +14,8 @@ fn system(early: bool) -> System {
         s.anonymous_pow_bits = 0;
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
         s.chat_relay_early_delete = early;
+        // Long histories are seeded in one go: a fast machine would hit the per-minute limit.
+        s.limits.account.messages = socialhub_server::limits::Window::new(None, None, None);
     })
 }
 

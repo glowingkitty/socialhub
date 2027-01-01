@@ -119,7 +119,7 @@ fn forged_swapped_and_replayed_evidence_is_refused() {
     let good = proof(&bob, &calm);
     assert_eq!(good.as_array().unwrap().len(), 1);
     let second = proof(&bob, &other);
-    let mut send = |c: &mut Sdk, target: &str, chat: &str, messages: Value| {
+    let send = |c: &mut Sdk, target: &str, chat: &str, messages: Value| {
         c.report(
             "message",
             target,
