@@ -73,6 +73,8 @@ struct MetSheet: View {
                 if !tiles.isEmpty {
                     HStack(alignment: .top, spacing: 10) {
                         ForEach(tiles, id: \.self) { tile($0) }
+                        // Always thirds, like the web.
+                        ForEach(0..<max(0, 3 - tiles.count), id: \.self) { _ in Color.clear.frame(maxWidth: .infinity).frame(height: 72) }
                     }
                 }
                 search
@@ -83,7 +85,7 @@ struct MetSheet: View {
 
     @ViewBuilder private func picture(_ place: MeetingPlace) -> some View {
         if let point {
-            MapPreviewView(point: point).id(point)
+            MapPreviewView(point: point, fills: true).id(point)
         } else {
             MetPicture(place: place, disc: 72) { look = $0 }
         }

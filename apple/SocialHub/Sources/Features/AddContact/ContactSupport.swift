@@ -497,6 +497,8 @@ struct MapPreviewView: View {
     let point: GeoPoint
     var label: String?
     var small = false
+    /// Fills the place it is given, without corners of its own (a sheet's picture).
+    var fills = false
     /// Visible span in metres (the web shows zoom 14–16).
     var span: CLLocationDistance = 900
 
@@ -524,10 +526,10 @@ struct MapPreviewView: View {
                     .padding(.horizontal, 8)
             }
         }
-        .frame(height: small ? 120 : 180)
-        .frame(maxWidth: .infinity)
+        .frame(height: fills ? nil : small ? 120 : 180)
+        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil)
         .background(theme.surfaceSoft)
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: fills ? 0 : 11, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label.map { L10n.People.a11yMapOf(place: $0) } ?? L10n.People.a11yMapMeetingPlace)
         .accessibilityAddTraits(.isImage)
