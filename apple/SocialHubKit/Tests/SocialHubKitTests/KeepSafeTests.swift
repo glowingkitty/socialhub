@@ -23,7 +23,10 @@ final class KeepSafeTests: XCTestCase {
     func testOnlyPeopleReallyMetCountTheLatestFirst() throws {
         let people = try [person("old", at: "2026-12-01"), person("sample", at: "2027-01-01", dummy: true),
                           person("stranger", connected: false), person("new", at: "2026-12-31")]
-        XCTAssertEqual(KeepSafe.metPeople(people).map(\.id), ["new", "old"])
+        XCTAssertEqual(KeepSafe.metPeople(people, live: false).map(\.id), ["new", "old"])
+        // The live app counts accounts only, never example people.
+        let mixed = [try person("maya", at: "2026-12-31"), try person("acct:1", at: "2026-12-30")]
+        XCTAssertEqual(KeepSafe.metPeople(mixed, live: true).map(\.id), ["acct:1"])
     }
 
     func testFirstNamesOnly() throws {

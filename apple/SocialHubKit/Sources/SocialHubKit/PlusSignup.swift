@@ -23,9 +23,9 @@ public enum PlusSignup {
     public struct Kept: Equatable, Sendable {
         public let people: Int, chats: Int, notes: Int
         public init(people: Int, chats: Int, notes: Int) { self.people = people; self.chats = chats; self.notes = notes }
-        public init(_ state: DemoState) {
-            people = KeepSafe.metPeople(state.people).count
-            chats = state.conversations.count
+        public init(_ state: DemoState, live: Bool) {
+            people = KeepSafe.metPeople(state.people, live: live).count
+            chats = state.conversations.count { $0.request == nil }
             notes = state.contacts.count { !$0.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         }
     }
