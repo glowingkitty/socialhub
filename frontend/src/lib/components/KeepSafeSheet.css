@@ -1,3 +1,5 @@
+/* No fade over the faces: this picture has no background of its own. */
+[data-design] .keep-safe .bottom-sheet-picture::after { content: none; }
 .keep-safe-faces { display: flex; justify-content: center; padding: 44px 20px 26px; }
 .keep-safe-faces img { display: block; width: 76px; height: 76px; border: 4px solid var(--sheet-top, var(--surface)); border-radius: 50%; object-fit: cover; }
 .keep-safe-faces img + img { margin-inline-start: -14px; }

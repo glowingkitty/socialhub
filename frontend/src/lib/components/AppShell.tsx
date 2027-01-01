@@ -122,7 +122,7 @@ import { bufferState } from "#lib/crosspost";
 import ModerationStatus from "./ModerationStatus";
 import { PlansPage } from "./PlansSettings";
 import { UpgradeHost } from "./UpgradeSheet";
-import { KeepSafeHost } from "./KeepSafeSheet";
+import KeepSafeHost from "./KeepSafeHost";
 import { startModerationNotices } from "#lib/moderation-notices";
 import { openAccountSheet } from "#lib/backend/account-sheet";
 import ProfilePage from "#lib/pages/ProfilePage";

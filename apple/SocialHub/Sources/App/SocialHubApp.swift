@@ -394,6 +394,7 @@ struct RootView: View {
     /// Plans, lockdown and the app lock: the lock and the lockdown cover lie over everything before them.
     private func privacy(_ content: some View) -> some View {
         content
+            .modifier(KeepSafeHost())
             // Paid plans (Features/Plans): the upgrade sheet and the launch promo's welcome note
             // over the whole app; StoreKit's transaction listener from launch.
             // Lockdown mode's code setup (Features/Privacy/Lockdown.swift).

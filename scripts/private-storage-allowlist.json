@@ -300,6 +300,13 @@
     "userDefaults": 1
    }
   },
+  "apple/SocialHub/Sources/Features/Plans/KeepSafeSheet.swift": {
+   "class": "preference",
+   "reason": "When a guest was last asked to sign up for Plus (a time, no personal data).",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
   "apple/SocialHub/Sources/Features/Posts/AppModel+AiFilter.swift": {
    "class": "preference",
    "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
