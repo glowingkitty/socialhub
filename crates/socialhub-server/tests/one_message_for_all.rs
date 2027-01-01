@@ -368,3 +368,96 @@ fn a_notice_can_be_reported_and_goes_to_a_person() {
     assert_eq!(kept["evidence"]["copies_differ"], true);
     assert_eq!(s.count("SELECT count(*) FROM strikes"), 0);
 }
+
+/// A real second device of a member: the same answer as on the first one, for what it reads from
+/// the archive and, once it is in the chat, for what it receives itself.
+#[test]
+fn a_second_device_shows_the_same_as_the_first() {
+    let s = System::new();
+    let mut g = group(&s);
+    let (yes, no) = (json!({"text":YES}), json!({"text":NO}));
+    let before = send_two(&mut g.sender, &g.chat, &yes, &no, Commits::Live);
+    let honest = id(&g.sender.send_chat(&g.chat, "Good morning").unwrap());
+    g.member.sync_chat(&g.chat).unwrap();
+
+    let mut second = s.client();
+    let pairing = second.start_pairing().unwrap();
+    let fragment = pairing.url.split_once('#').unwrap().1.to_owned();
+    let link: std::collections::BTreeMap<String, String> =
+        url::form_urlencoded::parse(fragment.as_bytes())
+            .into_owned()
+            .collect();
+    g.member
+        .approve_pairing(&pairing.id, &link["receiving_public_key"])
+        .unwrap();
+    let approval = second.poll_pairing(&pairing).unwrap().unwrap();
+    second
+        .finish_pairing(&pairing, &approval, "local device password 2026")
+        .unwrap();
+    second.publish_device().unwrap();
+    second.history(&g.chat).unwrap();
+    for c in [&g.member, &second] {
+        assert!(copies::is_notice(&row(c, &g.chat, &before)["body"]));
+        assert_eq!(row(c, &g.chat, &honest)["body"]["text"], "Good morning");
+    }
+
+    second.enrol_pending(&[g.chat.clone()]).unwrap();
+    g.member.maintain_group(&g.chat).unwrap();
+    assert_eq!(second.sync_chat(&g.chat).unwrap()["live_state"], "ready");
+    for commits in [Commits::Live, Commits::Archived, Commits::Nothing] {
+        let after = send_two(&mut g.sender, &g.chat, &yes, &no, commits);
+        for c in [&mut g.member, &mut second] {
+            c.sync_chat(&g.chat).unwrap();
+            let seen = row(c, &g.chat, &after);
+            assert!(copies::is_notice(&seen["body"]), "{commits:?}: {seen}");
+        }
+    }
+}
+
+/// A community channel, and its history handed to someone new by another member.
+#[test]
+fn community_members_and_their_handed_over_history_hold_to_it_too() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut owner = s.user("om_owner", true);
+    owner.publish_device().unwrap();
+    let community = owner.community_create("Bike kitchen", None).unwrap();
+    let chat = owner
+        .create_community_channel(&community, "General", &[])
+        .unwrap();
+    let join = |owner: &mut Sdk, name: &str| {
+        let mut c = s.user(name, false);
+        c.publish_device().unwrap();
+        c.community_join(&community, &[]).unwrap();
+        owner.maintain_group(&chat).unwrap();
+        c.sync_chat(&chat).unwrap();
+        c
+    };
+    let mut holder = join(&mut owner, "om_holder");
+    let honest = id(&owner.send_chat(&chat, "Good morning").unwrap());
+    let (yes, no) = (json!({"text":YES}), json!({"text":NO}));
+    let differs = send_two(&mut owner, &chat, &yes, &no, Commits::Live);
+    holder.sync_chat(&chat).unwrap();
+    assert!(copies::is_notice(&row(&holder, &chat, &differs)["body"]));
+    // It isn't kept for handing over. An app that hands it over anyway changes nothing.
+    assert!(holder.state["community_records"][&chat][&differs].is_null());
+    let mut record = holder.state["community_records"][&chat][&honest].clone();
+    assert!(record.is_object());
+    record["packet"] = s.json(&format!(
+        "SELECT packet FROM chat_messages WHERE id='{differs}'"
+    ));
+    holder.state["community_records"][&chat][&differs] = record;
+
+    let mut newcomer = join(&mut owner, "om_newcomer");
+    assert_eq!(newcomer.community_history_sync().unwrap()["keys"], 1);
+    assert_eq!(holder.community_history_serve().unwrap()["served"], 1);
+    assert_eq!(newcomer.community_history_sync().unwrap()["imported"], 2);
+    assert_eq!(
+        row(&newcomer, &chat, &honest)["body"]["text"],
+        "Good morning"
+    );
+    assert!(copies::is_notice(&row(&newcomer, &chat, &differs)["body"]));
+}
