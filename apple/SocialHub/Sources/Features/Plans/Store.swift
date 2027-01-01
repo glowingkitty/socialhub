@@ -189,6 +189,13 @@ final class PlanStore {
         price(plan: plan, interval: interval).map { interval == "year" ? L10n.Billing.priceYear(price: $0) : L10n.Billing.priceMonth(price: $0) }
     }
 
+    /// Plus by the month and by the year for the overview, both or none. Screenshots get the web's prices.
+    var plusPrices: (month: String, year: String)? {
+        if Self.testing, Self.arguments.contains("-SHGuestPlusPrices") { return ("€3", "€30") }
+        guard let month = price(plan: "plus", interval: "month"), let year = price(plan: "plus", interval: "year") else { return nil }
+        return (month, year)
+    }
+
     // MARK: Purchase
 
     /// Buys (or switches to; the same subscription group) a plan. Returns true once the plan applies.

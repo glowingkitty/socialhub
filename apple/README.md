@@ -5600,3 +5600,8 @@ v2 codes, same server errors). No differences; the views themselves did not chan
   post viewer the "…" (report, hide) sits top right, drawn like the close button; like, comment and
   share stay in the side stack. `ViewControlsPlacementUITests` is written and unrun (screenshots
   `posts-view-controls-bottom-left`, `viewer-options-top-right`).
+
+- Guest and Plus overview (1 January 2027), off behind `GuestPlus.released`:
+  `PlansOverviewView`, `PlansOverviewArt`, `PlansOverviewUITests`. Not built on a Mac yet and not compared
+  side by side. Allowed differences: prices come from the App Store, and the page shows none until they
+  load; failures appear as the app's notice instead of a line on the page.
