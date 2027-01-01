@@ -13,6 +13,8 @@ fn system(early: bool) -> System {
     System::configured(|s| {
         s.anonymous_pow_bits = 0;
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        // Whole histories are written in one go; a fast machine ran into the limit per minute (1 Jan 2027).
+        s.limits.account.messages = socialhub_server::limits::Window::default();
         s.chat_relay_early_delete = early;
     })
 }
