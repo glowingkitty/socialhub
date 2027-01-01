@@ -118,6 +118,18 @@ pub fn people(
             ),
         ),
         (
+            "account-frozen",
+            crate::strikes::notice_email(
+                lang,
+                s,
+                ID,
+                "account_frozen",
+                ID,
+                "threat",
+                &step("server.nextStepFrozen"),
+            ),
+        ),
+        (
             "notice-receipt",
             crate::notices::receipt_email(lang, product, ID),
         ),

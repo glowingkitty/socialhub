@@ -209,7 +209,8 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("strikes", "strikes", "SELECT id, post_id, category, reason, source, created_at, expires_at, revoked_at, revoked_note FROM strikes WHERE account_id=$1"),
         ("rejected_attempts", "rejected_attempts", "SELECT post_id, category, created_at, strike_id FROM rejected_attempts WHERE account_id=$1 ORDER BY created_at"),
         ("moderation_notices", "moderation_notices", "SELECT id, kind, post_id, category, reason, strike_id, created_at, seen_at, emailed_at, pushed_at FROM moderation_notices WHERE account_id=$1 ORDER BY created_at"),
-        ("appeals", "appeals", "SELECT id, post_id, strike_id, note, status, decision, created_at, decided_at FROM appeals WHERE account_id=$1"),
+        ("appeals", "appeals", "SELECT id, post_id, strike_id, freeze_id, note, status, decision, created_at, decided_at FROM appeals WHERE account_id=$1"),
+        ("freezes", "account_freezes", "SELECT id, category, created_at, lifted_at FROM account_freezes WHERE account_id=$1 ORDER BY created_at"),
         ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, note, updated_at FROM account_restrictions WHERE account_id=$1"),
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
         ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, crop, version, updated_at FROM profile_images WHERE account_id=$1"),
@@ -1017,6 +1018,11 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     //     hold lasts exactly as long as the restriction (owner, 6 Dec 2026): a 10-year CSAM
     //     suspension is not lifted after 90 days.
     if exists(c, "account_restrictions").await? {
+        // A freeze has no end date: its hold lasts at least 30 more days.
+        sqlx::query("UPDATE account_restrictions r SET suspended_until=greatest(r.suspended_until, now()+interval '30 days') WHERE r.account_id=$1 AND EXISTS(SELECT 1 FROM account_freezes f WHERE f.account_id=$1 AND f.lifted_at IS NULL)")
+            .bind(id)
+            .execute(&mut *c)
+            .await?;
         if let Some(email) = &a.email {
             sqlx::query(
                 "INSERT INTO moderation_holds(email_hash,suspended_until,public_posts_until,retain_until)
@@ -1044,6 +1050,7 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         "billing_refs",
         "strikes",
         "appeals",
+        "account_freezes",
         "account_restrictions",
         "rejected_posts",
         "image_checks",
@@ -1239,12 +1246,14 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         ("removal_notices", format!("DELETE FROM removal_notices WHERE coalesce(decided_at, created_at) < now() - interval '{REPORT_DAYS} days'")),
         // Owner decisions 28 Nov 2026: strikes 90 days after they end, image checks after a day
         // unless a profile image uses them, reported CSAM records after their retention date.
-        ("strikes", format!("DELETE FROM strikes WHERE coalesce(revoked_at, expires_at) < now() - interval '90 days' AND account_id NOT IN ({H})")),
+        ("strikes", format!("DELETE FROM strikes WHERE coalesce(revoked_at, expires_at) < now() - interval '90 days' AND NOT EXISTS(SELECT 1 FROM account_freezes f WHERE f.id=strikes.freeze_id AND f.lifted_at IS NULL) AND account_id NOT IN ({H})")),
+        // Lifted freezes like the strikes they came with.
+        ("account_freezes", format!("DELETE FROM account_freezes WHERE lifted_at < now() - interval '90 days' AND account_id NOT IN ({H})")),
         // Owner decisions 30 Nov 2026: rejected attempts (account, time, category) count for 7
         // days and are kept 30; hidden-post notices 90 days.
         ("rejected_attempts", format!("DELETE FROM rejected_attempts WHERE created_at < now() - interval '30 days' AND account_id NOT IN ({H})")),
         ("moderation_notices", format!("DELETE FROM moderation_notices WHERE created_at < now() - interval '90 days' AND account_id NOT IN ({H})")),
-        ("account_restrictions", format!("DELETE FROM account_restrictions WHERE coalesce(suspended_until, now() - interval '91 days') < now() - interval '90 days' AND coalesce(public_posts_until, now() - interval '91 days') < now() - interval '90 days' AND account_id NOT IN ({H})")),
+        ("account_restrictions", format!("DELETE FROM account_restrictions WHERE NOT review_required AND coalesce(suspended_until, now() - interval '91 days') < now() - interval '90 days' AND coalesce(public_posts_until, now() - interval '91 days') < now() - interval '90 days' AND account_id NOT IN ({H})")),
         // Owner decision 5 Dec 2026: a replaced verified private picture is kept 30 days for
         // "Restore previous picture"; then its row goes and its media objects expire.
         ("previous_private_images", "WITH gone AS (DELETE FROM previous_private_images WHERE expires_at < now() RETURNING account_id) DELETE FROM profile_images i USING gone WHERE i.account_id=gone.account_id AND i.kind='private_previous'".into()),

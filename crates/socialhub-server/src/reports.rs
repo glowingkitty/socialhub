@@ -30,8 +30,8 @@
 //! `socialhub-server moderation queue|decide`. Evidence is erased with the report after the
 //! complaint window (privacy::retention).
 //!
-//! Priority reasons (`PRIORITY`: sextortion, intimate image without consent, fake or AI image,
-//! impersonation, child safety) go to the top of the queue and email the admin (ids only, once
+//! Priority reasons (`PRIORITY`: threats, hate, sextortion, intimate image without consent, fake
+//! or AI image, impersonation, child safety) go to the top of the queue and email the admin (ids only, once
 //! per reported item a day). The model may still remove a verified post, but it never
 //! dismisses such a report; unverified evidence still never leads to a strike. Removal requests
 //! from anyone (DSA Art. 16) are in `notices`.
@@ -73,11 +73,12 @@ pub const REASONS: [&str; 15] = [
     "fake_image",
     "impersonation",
 ];
-/// What a reporter chooses (the DSA reason): ads and spam are `spam`. The last five are the
-/// priority reasons: their reports go to the top of the human queue.
-pub const CATEGORIES: [&str; 11] = [
+/// What a reporter chooses (the DSA reason): ads and spam are `spam`. The reports of the
+/// [`PRIORITY`] ones go to the top of the human queue.
+pub const CATEGORIES: [&str; 12] = [
     "harassment",
     "hate",
+    "threat",
     "violence",
     "sexual",
     "spam",
@@ -90,9 +91,11 @@ pub const CATEGORIES: [&str; 11] = [
 ];
 /// Reasons a person looks at first (owner decision 6 Dec 2026): threats to share intimate
 /// images (sextortion), intimate images shared without consent, fake or AI images of the
-/// reporter, impersonation and child safety. A model may still remove a verified post at once,
+/// reporter, impersonation and child safety; since 1 Jan 2027 also threats and hate. A model may still remove a verified post at once,
 /// but it never dismisses such a report: a person decides, and the admin gets an email.
-pub const PRIORITY: [&str; 5] = [
+pub const PRIORITY: [&str; 7] = [
+    "threat",
+    "hate",
     "sextortion",
     "intimate_image",
     "fake_image",
@@ -108,7 +111,8 @@ pub fn category_of(reason: &str) -> &'static str {
     match reason {
         "harassment" | "toxic" => "harassment",
         "hate" => "hate",
-        "threat" | "violence" => "violence",
+        "threat" => "threat",
+        "violence" => "violence",
         "sexual" => "sexual",
         "spam" => "spam",
         "sextortion" => "sextortion",
@@ -1099,7 +1103,7 @@ pub async fn queue(state: &AppState) -> anyhow::Result<Vec<Value>> {
             r
         })
         .collect();
-    let appeals: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','appeal','id',a.id,'account',a.account_id,'post_id',a.post_id,'strike_id',a.strike_id,'note',a.note,'category',t.category,'reason',t.reason,'created_at',a.created_at) FROM appeals a LEFT JOIN strikes t ON t.id=a.strike_id WHERE a.status='open' ORDER BY a.created_at")
+    let appeals: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','appeal','id',a.id,'account',a.account_id,'post_id',a.post_id,'strike_id',a.strike_id,'freeze_id',a.freeze_id,'note',a.note,'category',t.category,'reason',t.reason,'created_at',a.created_at) FROM appeals a LEFT JOIN strikes t ON t.id=a.strike_id WHERE a.status='open' ORDER BY a.created_at")
         .fetch_all(&state.pool)
         .await?;
     let reports: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','report','priority',(reason=ANY($1) OR category=ANY($1)),'id',id,'target_kind',target_kind,'target_id',target_id,'reason',reason,'category',category,'note',note,'verified',verified,'verdict',verdict,'evidence',evidence,'review_requested_at',review_requested_at,'review_note',review_note,'created_at',created_at) FROM reports WHERE status='open' ORDER BY review_requested_at IS NULL, created_at")
@@ -1134,12 +1138,13 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
         matches!(action, "allow" | "remove" | "dismiss"),
         "action must be allow, remove or dismiss"
     );
-    let appeal: Option<(String, Option<String>)> =
-        sqlx::query_as("SELECT post_id,strike_id FROM appeals WHERE id=$1 AND status='open'")
-            .bind(id)
-            .fetch_optional(&state.pool)
-            .await?;
-    if let Some((post, strike)) = appeal {
+    let appeal: Option<(String, Option<String>, Option<String>, String)> = sqlx::query_as(
+        "SELECT post_id,strike_id,freeze_id,account_id FROM appeals WHERE id=$1 AND status='open'",
+    )
+    .bind(id)
+    .fetch_optional(&state.pool)
+    .await?;
+    if let Some((post, strike, freeze, account)) = appeal {
         let upheld = action == "allow";
         sqlx::query("UPDATE appeals SET status=$2,decision=$3,decided_at=now() WHERE id=$1")
             .bind(id)
@@ -1148,6 +1153,23 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
             .execute(&state.pool)
             .await?;
         let mut changed = json!({"appeal":id,"upheld":upheld});
+        if let (true, Some(freeze)) = (upheld, &freeze) {
+            // The freeze was wrong: it ends, its strikes go and its posts come back.
+            let posts: Vec<String> = sqlx::query_scalar(
+                "SELECT DISTINCT post_id FROM strikes WHERE freeze_id=$1 AND revoked_at IS NULL AND post_id IS NOT NULL",
+            )
+            .bind(freeze)
+            .fetch_all(&state.pool)
+            .await?;
+            changed["standing"] =
+                crate::strikes::uphold_freeze(state, &account, "appeal upheld").await?;
+            let mut restored = vec![];
+            for post in posts {
+                restored.push(decide_post(state, &post, "allow", note, None).await?);
+            }
+            changed["posts"] = json!(restored);
+            return Ok(changed);
+        }
         if upheld {
             // A rejected attempt the person found fine stops counting towards a strike.
             sqlx::query("DELETE FROM rejected_attempts WHERE post_id=$1 AND strike_id IS NULL")

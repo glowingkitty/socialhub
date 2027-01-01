@@ -61,6 +61,7 @@ pub mod profile_images;
 pub mod profile_links;
 pub mod profile_pictures;
 pub mod provider_health;
+pub mod public_access;
 pub mod push_test;
 mod qr_keys;
 pub mod quota;

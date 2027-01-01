@@ -18,6 +18,14 @@
 //! (`review_required`): no posts or comments of any audience and no new connection requests,
 //! and the admin is emailed. Moderation never deletes an account; only a person can.
 //!
+//! A credible threat is the exception (owner, 1 Jan 2027): a VERIFIED one (a rejected attempt to
+//! publish it, or a reported post or comment whose content the server verified) freezes the
+//! account at once ([`freeze`]), whatever the number of strikes. Frozen is what suspended means.
+//! It lasts until a person lifts it, and lifting it removes its strikes. The person is told why
+//! and can ask once per freeze for a human review ([`freeze_review`]). Unverified reports (chats,
+//! profiles, message requests) never reach this module, so nobody can get someone else frozen
+//! with a made-up report. Interest tags give a strike, never a freeze.
+//!
 //! Every decision comes with a statement of reasons (DSA Art. 17, [`statement`]): what was
 //! decided, the category and guideline, that it was automated, and how to appeal
 //! (`POST /posts/{id}/appeal`, decided by a person in `socialhub-server moderation queue`).
@@ -55,6 +63,12 @@ pub const ATTEMPT_WINDOW_DAYS: i64 = 7;
 /// Categories whose rejected attempt is a strike at once: credible threats of violence.
 pub const IMMEDIATE_CATEGORIES: &[&str] = &["threat"];
 
+/// Whether a strike freezes the account at once: a credible threat in something published or
+/// about to be. A single word in an interest tag is not enough.
+pub fn freezes(category: &str, source: &str) -> bool {
+    category == "threat" && matches!(source, "attempt" | "report")
+}
+
 /// Guideline categories in plain words (the apps' `CATEGORY_LABELS`), in `lang`.
 pub fn category_label(lang: &str, category: &str) -> String {
     let key = match category {
@@ -78,6 +92,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/me/moderation", get(mine))
         .route("/me/moderation/notices/seen", post(notices_seen))
+        .route("/me/moderation/freeze/review", post(freeze_review))
         .route("/posts/{id}/appeal", post(appeal))
         .route("/development/clock", post(dev_clock))
 }
@@ -137,6 +152,9 @@ type StandingRow = (
     i64,
     Option<DateTime<Utc>>,
 );
+
+/// freeze id, category, since, review status, review asked at
+type FreezeRow = (String, String, DateTime<Utc>, Option<String>, When);
 
 /// What the account's active strikes mean next, in plain words (emails, notices and the
 /// Moderation status page say the same), in `lang`. Moderation never deletes an account.
@@ -198,6 +216,12 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
     .bind(now - Duration::days(30))
     .fetch_all(&mut *c)
     .await?;
+    let freeze: Option<FreezeRow> = sqlx::query_as(
+        "SELECT f.id,f.category,f.created_at,a.status,a.created_at FROM account_freezes f LEFT JOIN appeals a ON a.freeze_id=f.id WHERE f.account_id=$1 AND f.lifted_at IS NULL",
+    )
+    .bind(account)
+    .fetch_optional(&mut *c)
+    .await?;
     let (public_until, suspended_until, review) = r.unwrap_or((None, None, false));
     let public_until = public_until.filter(|t| *t > now);
     let suspended = suspended_until.is_some_and(|t| t > now) || review;
@@ -216,7 +240,9 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
             "",
             &crate::i18n::t(
                 lang,
-                if review {
+                if freeze.is_some() {
+                    "server.restrictionFrozen"
+                } else if review {
                     "server.restrictionReview"
                 } else {
                     "server.restrictionSuspended"
@@ -262,7 +288,19 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
         "restrictions": restrictions,
         // What one more strike would lead to.
         "next": match n { 0 => "warning", 1 => "public_pause", _ => "suspension" },
-        "next_step": next_step(lang, n, public_until, suspended),
+        "next_step": match &freeze {
+            Some((_, _, _, None, _)) => crate::i18n::t(lang, "server.nextStepFrozen", &[]),
+            Some((_, _, _, Some(status), _)) if status == "open" => crate::i18n::t(lang, "server.nextStepFrozenAsked", &[]),
+            Some(_) => crate::i18n::t(lang, "server.nextStepFrozenKept", &[]),
+            None => next_step(lang, n, public_until, suspended),
+        },
+        // Frozen at once for a verified threat; `review`: null (can still ask, once), open or
+        // rejected.
+        "freeze": freeze.as_ref().map(|(id, category, at, review, asked)| json!({
+            "id":id,"category":category,"created_at":at.to_rfc3339(),
+            "review":review,"review_requested_at":asked.map(|t| t.to_rfc3339()),
+            "can_request_review":review.is_none(),
+        })),
         // Hidden posts and comments the author was told about (never who reported them).
         "notices": notices.iter().map(|(id, kind, post, category, reason, at, seen)| json!({
             "id":id,"kind":kind,"post_id":post,"category":category,"reason":reason,
@@ -338,6 +376,20 @@ async fn appeal(
     if strike.is_none() && !removed {
         return Err(ApiError::new(409, "nothing_to_appeal"));
     }
+    // A post that froze the account: its appeal is the freeze's one review request.
+    let freeze: Option<String> = sqlx::query_scalar(
+        "SELECT f.id FROM strikes t JOIN account_freezes f ON f.id=t.freeze_id AND f.lifted_at IS NULL WHERE t.id=$1",
+    )
+    .bind(&strike)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if let Some(freeze) = freeze {
+        let (appeal, status) = request_freeze_review(&mut tx, &a.id, &freeze, &note).await?;
+        tx.commit().await?;
+        return Ok(Json(
+            json!({"id":appeal,"post_id":id,"status":status,"strike_id":strike}),
+        ));
+    }
     if let Some((existing, status)) = sqlx::query_as::<_, (String, String)>(
         "SELECT id,status FROM appeals WHERE account_id=$1 AND post_id=$2 AND status='open'",
     )
@@ -367,6 +419,67 @@ async fn appeal(
     Ok(Json(
         json!({"id":appeal_id,"post_id":id,"status":"open","strike_id":strike}),
     ))
+}
+
+/// "This is wrong": the frozen person asks for a human review, once per freeze (owner, 1 Jan
+/// 2027). Asking again returns the same request, also after a person rejected it.
+async fn freeze_review(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    body: Option<Json<AppealBody>>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let note = body.map(|b| b.0.note).unwrap_or_default();
+    if note.chars().count() > 2000 {
+        return Err(ApiError::invalid("invalid_appeal"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let freeze: Option<String> = sqlx::query_scalar(
+        "SELECT id FROM account_freezes WHERE account_id=$1 AND lifted_at IS NULL FOR UPDATE",
+    )
+    .bind(&a.id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let freeze = freeze.ok_or_else(|| ApiError::new(409, "not_frozen"))?;
+    let (id, status) = request_freeze_review(&mut tx, &a.id, &freeze, &note).await?;
+    tx.commit().await?;
+    Ok(Json(json!({"id":id,"status":status})))
+}
+
+/// The freeze's review request: id and status. Made once; later calls return the first one.
+async fn request_freeze_review(
+    tx: &mut PgConnection,
+    account: &str,
+    freeze: &str,
+    note: &str,
+) -> Result<(String, String)> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let added = sqlx::query(
+        "INSERT INTO appeals(id,account_id,post_id,strike_id,note,freeze_id)
+         SELECT $1,$2,coalesce(t.post_id,t.id),t.id,$3,$4 FROM strikes t
+          WHERE t.freeze_id=$4 ORDER BY t.created_at LIMIT 1
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(&id)
+    .bind(account)
+    .bind(note)
+    .bind(freeze)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected()
+        > 0;
+    if added {
+        sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('appeal.created',$1)")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        return Ok((id, "open".into()));
+    }
+    sqlx::query_as("SELECT id,status FROM appeals WHERE freeze_id=$1")
+        .bind(freeze)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or_else(|| ApiError::new(409, "nothing_to_appeal"))
 }
 
 async fn mine(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
@@ -480,8 +593,28 @@ pub async fn reject_post(s: &AppState, post_id: &str, verdict: &Verdict) -> Resu
         "attempt",
     )
     .await?;
+    // Frozen: told why by email, push and notice, not only in the composer.
+    let notice = match &strike {
+        Some(id) if suspended && freezes(&verdict.category, "attempt") => Some(
+            create_notice(
+                &mut tx,
+                s,
+                &author,
+                post_id,
+                None,
+                Some(id),
+                &verdict.category,
+                &verdict.reason,
+            )
+            .await?,
+        ),
+        _ => None,
+    };
     tx.commit().await?;
     after_strike(s, &author, &standing, suspended).await;
+    if let Some(notice) = notice {
+        notify_author(s, &notice).await;
+    }
     Ok((standing, strike.is_some()))
 }
 
@@ -603,7 +736,9 @@ pub async fn add_strike(
     .fetch_one(&mut *tx)
     .await?;
     let mut suspended = false;
-    if active == 2 {
+    if freezes(category, source) {
+        suspended = freeze(tx, s, account, &id, category).await?;
+    } else if active == 2 {
         sqlx::query("INSERT INTO account_restrictions(account_id,public_posts_until,updated_at)VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET public_posts_until=greatest(account_restrictions.public_posts_until,excluded.public_posts_until),updated_at=excluded.updated_at")
             .bind(account).bind(now + Duration::days(m.public_block_days)).bind(now)
             .execute(&mut *tx).await?;
@@ -615,6 +750,39 @@ pub async fn add_strike(
             .execute(&mut *tx).await?;
     }
     Ok((standing(tx, s, account).await?, suspended, Some(id)))
+}
+
+/// Freeze the account for a verified threat until a person lifts it, and tie the strike to the
+/// freeze. A further threat joins the open freeze. Returns whether this call froze it.
+async fn freeze(
+    tx: &mut PgConnection,
+    s: &AppState,
+    account: &str,
+    strike: &str,
+    category: &str,
+) -> Result<bool> {
+    let now = s.now();
+    let new = sqlx::query("INSERT INTO account_freezes(id,account_id,category,created_at)VALUES($1,$2,$3,$4) ON CONFLICT (account_id) WHERE lifted_at IS NULL DO NOTHING")
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(account)
+        .bind(category)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected()
+        > 0;
+    sqlx::query("UPDATE strikes SET freeze_id=(SELECT id FROM account_freezes WHERE account_id=$1 AND lifted_at IS NULL) WHERE id=$2")
+        .bind(account)
+        .bind(strike)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO account_restrictions(account_id,suspended_until,updated_at,review_required)VALUES($1,$2,$3,true) ON CONFLICT(account_id) DO UPDATE SET suspended_until=greatest(account_restrictions.suspended_until,excluded.suspended_until),updated_at=excluded.updated_at,review_required=true,reviewed_at=NULL")
+        .bind(account)
+        .bind(now + Duration::days(s.settings.moderation.suspension_days))
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+    Ok(new)
 }
 
 /// After the strike's transaction committed: tell the admin about a suspension.
@@ -640,6 +808,15 @@ pub async fn notify_admin(s: &AppState, account: &str, standing: &Value) -> Resu
         .fetch_optional(&s.pool)
         .await?
         .flatten();
+    if let Some(freeze) = standing["freeze"]["id"].as_str() {
+        return crate::email::to_admin(
+            s,
+            &to,
+            freeze_text(&s.settings.product_name, account, freeze),
+            json!({"kind":"freeze","account":account,"freeze":freeze}),
+        )
+        .await;
+    }
     crate::email::to_admin(
         s,
         &to,
@@ -653,6 +830,16 @@ pub async fn notify_admin(s: &AppState, account: &str, standing: &Value) -> Resu
         json!({"kind":"suspension","account":account}),
     )
     .await
+}
+
+/// The admin's email about a freeze: ids and the review commands only, never content or a name.
+pub(crate) fn freeze_text(product: &str, account: &str, freeze: &str) -> (String, String) {
+    (
+        format!("{product}: account frozen for a threat, review needed"),
+        format!(
+            "An account was frozen automatically because of a verified threat. It stays frozen until a person lifts it.\n\nAccount: {account}\nFreeze: {freeze}\n\nNo content is attached. Review on the server:\n  socialhub-server moderation account {account}\n  socialhub-server moderation queue\n  socialhub-server moderation lift {account} --reason \"…\"   # a mistake: lifts the freeze and removes its strike\n"
+        ),
+    )
 }
 
 pub(crate) fn suspension_text(
@@ -704,7 +891,15 @@ pub async fn create_notice(
     reason: &str,
 ) -> Result<String> {
     let id = uuid::Uuid::new_v4().to_string();
-    let kind = if root_id.is_some_and(|r| r != post_id) {
+    let frozen: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM strikes t JOIN account_freezes f ON f.id=t.freeze_id AND f.lifted_at IS NULL WHERE t.id=$1)",
+    )
+    .bind(strike_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let kind = if frozen {
+        "account_frozen"
+    } else if root_id.is_some_and(|r| r != post_id) {
         "comment_hidden"
     } else {
         "post_hidden"
@@ -737,10 +932,10 @@ pub fn notice_email(
     category: &str,
     next: &str,
 ) -> crate::email::Email {
-    let name = if kind == "comment_hidden" {
-        "hiddenComment"
-    } else {
-        "hiddenPost"
+    let name = match kind {
+        "account_frozen" => "accountFrozen",
+        "comment_hidden" => "hiddenComment",
+        _ => "hiddenPost",
     };
     let category = category_label(lang, category);
     let args = [
@@ -757,7 +952,15 @@ pub fn notice_email(
                 notice_link(notice, kind, post_id)
             ),
         )
-        .small(crate::i18n::t(lang, "email.hiddenAppeal", &[]))
+        .small(crate::i18n::t(
+            lang,
+            if kind == "account_frozen" {
+                "email.accountFrozenReview"
+            } else {
+                "email.hiddenAppeal"
+            },
+            &[],
+        ))
 }
 
 /// After the strike for a hidden post committed: email the author (if the account has an
@@ -995,6 +1198,14 @@ pub async fn remove_strike(s: &AppState, strike: &str, note: &str) -> anyhow::Re
 /// After strikes were removed: lift the restrictions fewer strikes no longer cause.
 async fn recompute_restrictions(s: &AppState, account: &str) -> anyhow::Result<()> {
     let now = s.now();
+    // A freeze ends when all of its strikes were removed.
+    sqlx::query("UPDATE account_freezes f SET lifted_at=$2 WHERE f.account_id=$1 AND f.lifted_at IS NULL
+                   AND EXISTS(SELECT 1 FROM strikes t WHERE t.freeze_id=f.id)
+                   AND NOT EXISTS(SELECT 1 FROM strikes t WHERE t.freeze_id=f.id AND t.revoked_at IS NULL)")
+        .bind(account)
+        .bind(now)
+        .execute(&s.pool)
+        .await?;
     let active: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM strikes WHERE account_id=$1 AND revoked_at IS NULL AND expires_at>$2",
     )
@@ -1002,9 +1213,12 @@ async fn recompute_restrictions(s: &AppState, account: &str) -> anyhow::Result<(
     .bind(now)
     .fetch_one(&s.pool)
     .await?;
-    // Fewer strikes than the threshold: lift what no longer applies.
+    // Fewer strikes than the threshold: lift what no longer applies. A freeze, a known-CSAM
+    // suspension and a removal order do not come from the number of strikes and stay.
     if active < 3 {
-        sqlx::query("UPDATE account_restrictions SET suspended_until=NULL,review_required=false,reviewed_at=$2,updated_at=$2 WHERE account_id=$1")
+        sqlx::query("UPDATE account_restrictions SET suspended_until=NULL,review_required=false,reviewed_at=$2,updated_at=$2 WHERE account_id=$1
+                       AND note<>'csam match' AND note NOT LIKE 'removal order%'
+                       AND NOT EXISTS(SELECT 1 FROM account_freezes f WHERE f.account_id=$1 AND f.lifted_at IS NULL)")
             .bind(account).bind(now).execute(&s.pool).await?;
     }
     if active < 2 {
@@ -1210,9 +1424,53 @@ async fn backfill_attempt(
     Ok(id)
 }
 
-/// Lift a suspension (and a public-posting pause) now.
+/// End the account's open freeze and remove its strikes. Returns whether there was one.
+async fn lift_freeze(s: &AppState, account: &str, note: &str) -> anyhow::Result<bool> {
+    let now = s.now();
+    let mut tx = s.pool.begin().await?;
+    let freeze: Option<String> = sqlx::query_scalar(
+        "UPDATE account_freezes SET lifted_at=$2 WHERE account_id=$1 AND lifted_at IS NULL RETURNING id",
+    )
+    .bind(account)
+    .bind(now)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some(freeze) = freeze else {
+        return Ok(false);
+    };
+    sqlx::query("UPDATE strikes SET revoked_at=$2,revoked_note=$3 WHERE freeze_id=$1 AND revoked_at IS NULL")
+        .bind(&freeze)
+        .bind(now)
+        .bind(note)
+        .execute(&mut *tx)
+        .await?;
+    // A request still waiting was answered by lifting.
+    sqlx::query("UPDATE appeals SET status='upheld',decision=$2,decided_at=$3 WHERE freeze_id=$1 AND status='open'")
+        .bind(&freeze)
+        .bind(json!({"action":"allow","note":note,"by":"person"}))
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// A person found the freeze wrong (an upheld review request): lift it with its strikes. Other
+/// strikes still count.
+pub async fn uphold_freeze(s: &AppState, account: &str, note: &str) -> anyhow::Result<Value> {
+    if lift_freeze(s, account, note).await? {
+        recompute_restrictions(s, account).await?;
+    }
+    let mut c = s.pool.acquire().await?;
+    standing(&mut c, s, account)
+        .await
+        .map_err(|e| anyhow::anyhow!(e.detail))
+}
+
+/// Lift a suspension or freeze (and a public-posting pause) now. A freeze's strikes go with it.
 pub async fn lift(s: &AppState, who: &str, note: &str) -> anyhow::Result<Value> {
     let id = resolve(s, who).await?;
+    lift_freeze(s, &id, note).await?;
     sqlx::query("UPDATE account_restrictions SET suspended_until=NULL,public_posts_until=NULL,review_required=false,reviewed_at=$3,note=$2,updated_at=$3 WHERE account_id=$1")
         .bind(&id).bind(note).bind(s.now()).execute(&s.pool).await?;
     let mut c = s.pool.acquire().await?;

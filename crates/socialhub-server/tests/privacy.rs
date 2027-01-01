@@ -79,6 +79,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     // Posting branch tables (checked when present).
     ("strikes", "account_id"),
     ("appeals", "account_id"),
+    ("account_freezes", "account_id"),
     ("account_restrictions", "account_id"),
     ("rejected_posts", "account_id"),
     // Invite links, email settings and alert tokens (invite-links.md): deleted with the account.

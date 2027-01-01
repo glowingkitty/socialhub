@@ -1,7 +1,9 @@
 //! Message requests from people one hasn't met, and server-side blocks
 //! (docs/specs/message-requests.md).
 //!
-//! - Only signed-up accounts send them; guests get `403 signup_required`.
+//! - Only accounts with a plan send them, a gift month included (owner, 1 Jan 2027): `402
+//!   plan_required` otherwise, and guests get `403 signup_required`. Requests already sent or
+//!   accepted, and their chats, stay.
 //! - The first message is sealed on the sender's device to the recipient's receiving key
 //!   (`message`) and to the sender's own (`sender_copy`). The server stores the ciphertext and
 //!   routing data only.
@@ -148,6 +150,14 @@ async fn send(
     .await?;
     if !open || suspended || blocked(&mut tx, &a.id, &d.recipient_id).await? {
         return Err(ApiError::new(403, "message_requests_off"));
+    }
+    if s.settings.limits.message_requests_need_plan
+        && !crate::quota::effective_plan(&mut tx, &s, &a)
+            .await?
+            .0
+            .publishes()
+    {
+        return Err(crate::quota::plan_required("message_request"));
     }
     limits::check_actor_strict(
         &s,

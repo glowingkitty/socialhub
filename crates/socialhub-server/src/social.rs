@@ -843,6 +843,9 @@ async fn accept(
     {
         crate::photo_confirmation::schedule(&mut tx, &sender, s.now()).await?;
         crate::photo_confirmation::schedule(&mut tx, &a.id, s.now()).await?;
+        // Remembered now, so a later disconnect or deletion does not take it away.
+        crate::public_access::unlocked(&mut tx, &sender).await?;
+        crate::public_access::unlocked(&mut tx, &a.id).await?;
     }
     sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('connection.accepted',$1)")
         .bind(id)
@@ -1866,6 +1869,9 @@ async fn post_create(
     let public = h["visibility"] == "public";
     if kind != "post" || h["parent_id"].as_str().is_none() {
         let plan = crate::quota::require_publishing(&mut tx, &s, &a, kind).await?;
+        if public {
+            crate::public_access::require(&mut tx, &s, &a.id).await?;
+        }
         if kind == "event" && public {
             crate::gatherings::within_horizon(&s, plan, &d.payload)?;
         }
@@ -2952,6 +2958,7 @@ async fn post_audience(
         if old.visibility == "public" {
             return Err(ApiError::new(409, "audience_unchanged"));
         }
+        crate::public_access::require(&mut tx, &s, &a.id).await?;
         crate::moderation_flow::validate_public_documents(&s, &d.payload["media"]).await?;
         // Owner decisions, 23 Dec 2026: the post was already counted when it was made, so only
         // its media take public units now (after the checks above; moderation runs below).
