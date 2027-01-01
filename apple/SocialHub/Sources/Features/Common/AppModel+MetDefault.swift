@@ -10,15 +10,21 @@ import SocialHubKit
 extension AppModel {
     /// Events, spaces and own check-ins as the kit's input.
     func metDefaultInput(position: GeoPoint? = nil, hint: MetHint? = nil) -> MetDefault.Input {
-        MetDefault.Input(now: Date(), events: catalogEvents, spaces: catalogSpaces, ownEvent: checkins.event,
-                         ownSpace: checkins.space, position: position, hint: hint, fixtures: fixtures)
+        var input = MetDefault.Input(now: Date(), events: catalogEvents, spaces: catalogSpaces, ownEvent: checkins.event,
+                                     ownSpace: checkins.space, position: position, hint: hint, fixtures: fixtures)
+        input.off = noMeetingPlace
+        return input
     }
+
+    /// Lockdown (docs/specs/lockdown.md LD-5): no place is suggested, named in the own code or asked
+    /// for. The same until this device has read the account's switch.
+    var noMeetingPlace: Bool { lockdownOn || !lockdownKnown }
 
     /// The default place for a new contact, or nil. The position (only if location is already
     /// allowed) is read last, when nothing else decided.
     func defaultMetPlace(hint: MetHint? = nil) async -> MeetingPlace? {
         if let found = MetDefault.defaultPlace(metDefaultInput(hint: hint)) { return found.place }
-        guard LocationFetcher.isGranted, let location = try? await LocationFetcher().current() else { return nil }
+        guard !noMeetingPlace, LocationFetcher.isGranted, let location = try? await LocationFetcher().current() else { return nil }
         let here = GeoPoint(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
         return MetDefault.defaultPlace(metDefaultInput(position: here, hint: hint))?.place
     }

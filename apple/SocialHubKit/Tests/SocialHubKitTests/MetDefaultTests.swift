@@ -125,6 +125,22 @@ final class MetDefaultTests: XCTestCase {
         XCTAssertNil(MetDefault.hintForOwnCode(input(position: GeoPoint(latitude: 52.51325, longitude: 13.4538))))
     }
 
+    /// docs/specs/lockdown.md LD-5.
+    func testLockdownSuggestsAndNamesNoPlace() {
+        var joined = congress
+        joined.going = true
+        let checkedIn = Checkins.SpaceCheckin(spaceId: "xhain", until: now.addingTimeInterval(1), audience: .nobody, notify: false)
+        for open in [input(events: [joined]), input(ownSpace: checkedIn),
+                     input(events: [joined], hint: MetHint(kind: .event, id: "40c3")),
+                     input(position: GeoPoint(latitude: 52.51325, longitude: 13.4538))] {
+            XCTAssertNotNil(MetDefault.defaultPlace(open))
+            var locked = open
+            locked.off = true
+            XCTAssertNil(MetDefault.defaultPlace(locked))
+            XCTAssertNil(MetDefault.hintForOwnCode(locked))
+        }
+    }
+
     func testHintEncodingAndTheCodeFragment() {
         XCTAssertEqual(MetDefault.encodeHint(MetHint(kind: .event, id: "40c3")), "e.40c3")
         XCTAssertEqual(MetDefault.parseHint(MetDefault.encodeHint(MetHint(kind: .event, id: "40c3"))), MetHint(kind: .event, id: "40c3"))

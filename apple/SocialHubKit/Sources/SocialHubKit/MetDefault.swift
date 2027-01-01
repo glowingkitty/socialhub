@@ -57,6 +57,8 @@ public enum MetDefault {
         public var position: GeoPoint?
         public var hint: MetHint?
         public var fixtures: DemoFixtures?
+        /// Lockdown (docs/specs/lockdown.md LD-5): no place is suggested or named in the own code.
+        public var off = false
         public init(now: Date, events: [EventItem], spaces: [SpaceItem], ownEvent: Checkins.EventCheckin? = nil,
                     ownSpace: Checkins.SpaceCheckin? = nil, position: GeoPoint? = nil, hint: MetHint? = nil,
                     fixtures: DemoFixtures? = nil) {
@@ -93,6 +95,7 @@ public enum MetDefault {
 
     /// The default place for a new contact, or nil (the picker then behaves as before).
     public static func defaultPlace(_ input: Input) -> MetDefaultResult? {
+        if input.off { return nil }
         let now = input.now, events = input.events, spaces = input.spaces, fixtures = input.fixtures
         // 1. Checked in now (an event check-in belongs to the conference, not a talk).
         if let own = input.ownEvent, own.endsAt > now, let event = events.first(where: { $0.id == own.eventId }) {

@@ -110,7 +110,8 @@ struct ConnectionScanSheet: View {
             guard !Task.isCancelled, model.connectionScan == code else { return }
             model.mirrorLive()
             model.openScannedProfile(scan.personId)
-            openedProfile = true
+            // Lockdown (docs/specs/lockdown.md LD-5): "Where did you meet?" isn't asked.
+            if model.lockdownOn { close() } else { openedProfile = true }
         } catch {
             if error as? CoreError == .profileRequired { close() }
             else { self.error = CoreErrors.message(error, fallback: L10n.AddContact.connectionOpenFailedApple) }
