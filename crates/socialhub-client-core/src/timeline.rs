@@ -211,7 +211,7 @@ impl<T: Transport> Client<T> {
                 "lockdown_public_like"
             );
             let excerpt = record.and_then(|record| self.post_excerpt(&record));
-            let previews = self.like_previews(post_id, excerpt.as_deref())?;
+            let previews = self.like_previews(post_id, excerpt.as_deref());
             self.post_json(&path, json!({"previews": previews}))
         } else {
             self.call("DELETE", &path, None, BTreeMap::new())

@@ -223,7 +223,9 @@ Clarifications made while implementing; they refine the contract above.
   push) and the latest liker's while likes are grouped (`like_pushes.previews`, dropped when sent).
 - **`sealed` is left out** of a push when the sender had no preview for that device. Web call
   payloads carry it inside `call`: `{"v":1,"call":{"id","chat","media","state","sealed"}}`.
-- **Preview text**: the core sends `from` = own private name, else the username; `group` = the
+- **Preview text**: the core sends `from` = own private name to connections and to the
+  members of a private group; everyone else (a community's members, a public post's author, someone who
+  gets a message request) gets the username; `group` = the
   group's name; `post` is `null` for now (likes and comments don't decrypt the post).
 - **Apple payloads** (all alerts: `sound: default`, `mutable-content: 1`, generic text in
   `aps.alert.title`, the device's preview in `sealed`):

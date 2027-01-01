@@ -642,6 +642,48 @@ fn messages_push_each_device_its_own_sealed_preview_and_respect_mutes_switches_a
     quiet_path(&stub, &browser.path);
 }
 
+/// Someone the sender isn't connected with never learns the private name from a push: not a public
+/// post's author, and not the members of a community.
+#[test]
+fn previews_for_strangers_name_the_username_never_the_private_name() {
+    let stub = Stub::start();
+    let s = content_system(&stub, "push-admin-names@example.test", 600);
+    let mut anna = s.user("pnauthor", true);
+    let mut eve = s.user("pnstranger", false);
+    eve.set_private_name("Evelyn Private").unwrap();
+    eve.publish_device().unwrap();
+    anna.publish_device().unwrap();
+    let username = eve.account["username"].clone();
+    assert!(username.as_str().is_some_and(|n| !n.is_empty()));
+    let key = notification_key(&mut anna);
+    let phone = "e1".repeat(32);
+    register_device(&mut anna, &phone, "ios");
+
+    let post = id(&anna.post("Open to all", "public", None).unwrap());
+    stub.clear();
+    eve.like(&post, true).unwrap();
+    let hit = apns_to(&stub, &phone, 1);
+    assert_eq!(hit.len(), 1);
+    let sealed = body(&hit[0])["sealed"].as_str().unwrap().to_owned();
+    assert_eq!(open_preview(&key, &sealed).unwrap()["from"], username);
+
+    let community = anna.community_create("Makers", None).unwrap();
+    let channel = anna
+        .create_community_channel(&community, "General", &[])
+        .unwrap();
+    eve.community_join(&community, &[]).unwrap();
+    anna.maintain_group(&channel).unwrap();
+    eve.sync_chat(&channel).unwrap();
+    stub.clear();
+    eve.send_chat(&channel, "Hello makers").unwrap();
+    let hit = apns_to(&stub, &phone, 1);
+    assert_eq!(hit.len(), 1);
+    let sealed = body(&hit[0])["sealed"].as_str().unwrap().to_owned();
+    let preview = open_preview(&key, &sealed).unwrap();
+    assert_eq!(preview["text"], "Hello makers");
+    assert_eq!(preview["from"], username);
+}
+
 #[test]
 fn likes_push_at_once_then_grouped_per_window_and_comments_reach_the_author() {
     let stub = Stub::start();

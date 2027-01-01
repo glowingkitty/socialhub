@@ -372,7 +372,7 @@ impl<T: Transport> Client<T> {
         self.call_archive_key(chat_id, &epoch)?;
         let id = uid();
         // The callee's devices show "Anna" on the incoming call (docs/specs/push-notifications.md).
-        let previews = self.call_previews(chat_id);
+        let previews = self.call_previews(chat_id, &info);
         let mut started = self.post_json(
             "/calls",
             json!({"id":id,"conversation_id":chat_id,"media":media,"previews":previews}),
@@ -394,7 +394,7 @@ impl<T: Transport> Client<T> {
         self.call_archive_key(chat_id, &epoch)?;
         let id = uid();
         let participant = self.call_participant();
-        let previews = self.call_previews(chat_id);
+        let previews = self.call_previews(chat_id, &info);
         let mut started = self.post_json(
             "/calls",
             json!({"id":id,"conversation_id":chat_id,"media":media,"previews":previews,"epoch_id":epoch,"participant":participant}),
