@@ -144,3 +144,41 @@ test('German fits: no text in the sheets is cut off', async ({ page }) => {
   const wide = () => dialog.evaluate((node) => [...node.querySelectorAll('*')].filter((child) => child.scrollWidth > child.clientWidth + 1 && getComputedStyle(child).display !== 'inline' && child.clientWidth > 0 && !child.closest('svg')).map((child) => child.className));
   await expect.poll(wide).toEqual([]);
 });
+
+test.describe('no place on its own (LD-5)', () => {
+  test.use({ timezoneId: 'Europe/Berlin' });
+  test('a joined event that is on now is neither on the code screen, in the code nor in a new contact', async ({ page }) => {
+    // The sample "Neurodivergent Crafting Night" runs Fri, Oct 23, 18:00–21:00.
+    await page.clock.setFixedTime(new Date('2026-10-23T18:30:00+02:00'));
+    const codeNames = () => page.evaluate(async () => {
+      const path = '/src/lib/met-context.ts';
+      const { ownCodeMet, resolveMetDefault } = await import(/* @vite-ignore */ path);
+      return { own: await ownCodeMet(), contact: (await resolveMetDefault())?.place.name ?? null, scanned: (await resolveMetDefault('e.crafting', true))?.place.name ?? null };
+    });
+    await page.goto('/?panel=event:crafting#events');
+    await page.evaluate(async () => {
+      const path = '/src/lib/demo.ts';
+      const { demo, saveDemo } = await import(/* @vite-ignore */ path);
+      demo.events.find((event: { id: string }) => event.id === 'crafting').going = true;
+      saveDemo();
+      // Sealed before the next page load.
+      await (globalThis as unknown as { __shFlush: () => Promise<void> }).__shFlush();
+    });
+    await page.goto('/?panel=share#people');
+    await expect(page.getByTestId('share-meeting')).toContainText('Neurodivergent Crafting Night');
+    expect(await codeNames()).toEqual({ own: { met: 'e.crafting', picked: false }, contact: 'Neurodivergent Crafting Night', scanned: 'Neurodivergent Crafting Night' });
+
+    await page.goto('/');
+    await turnOn(page);
+    await page.goto('/?panel=share#people');
+    await expect(page.locator('[data-component="ShareLook"]')).toBeVisible();
+    await expect(page.getByTestId('share-meeting')).toHaveCount(0);
+    // Still joined, so it's lockdown that leaves it out.
+    expect(await page.evaluate(async () => {
+      const path = '/src/lib/demo.ts';
+      return (await import(/* @vite-ignore */ path)).demo.events.find((event: { id: string }) => event.id === 'crafting').going;
+    })).toBe(true);
+    expect(await codeNames()).toEqual({ own: { met: null, picked: false }, contact: null, scanned: null });
+    await healthy(page);
+  });
+});

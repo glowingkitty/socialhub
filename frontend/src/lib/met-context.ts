@@ -6,6 +6,7 @@
 import { checkinState, loadCheckins, timedEvents } from "./checkin-state";
 import { backend, REAL_BACKEND } from "./backend";
 import { demo, draftFromContact } from "./demo";
+import { lockdownMayBeOn } from "./lockdown";
 import { currentPosition, locationGranted } from "./places";
 import { privatePrefs } from "./secure-store";
 import { observable } from "./store";
@@ -14,6 +15,12 @@ import {
   activePick, checkinKey, defaultMetPlace, encodeMetHint, endOfEvening, hintForOwnCode, linkMeetingPlace, parseMetHint, pickedFor, publicHint,
   type MetDefault, type OwnPick,
 } from "./met-default";
+
+/**
+ * Lockdown (docs/specs/lockdown.md LD-5): no place is suggested, named in the own code or sent
+ * along. The same until this device has read the account's switch.
+ */
+export const noMeetingPlace = () => lockdownMayBeOn();
 
 const context = () => ({
   now: Date.now(), events: timedEvents(demo.events), spaces: demo.spaces,
@@ -41,7 +48,7 @@ export function pickOwnMeeting(place: MeetingPlace | null) {
 }
 
 /** The place you chose, for someone who scanned your code at `at`; null without a choice. */
-export const pickedMeetingFor = (at: number): MeetingPlace | null => pickedFor(storedPick(), at);
+export const pickedMeetingFor = (at: number): MeetingPlace | null => noMeetingPlace() ? null : pickedFor(storedPick(), at);
 
 /**
  * What the code you show says: `met`, a public event or space (your choice, else your check-in or
@@ -49,6 +56,7 @@ export const pickedMeetingFor = (at: number): MeetingPlace | null => pickedFor(s
  * not public is never in the code: it follows end to end encrypted once you are connected.
  */
 export async function ownCodeMet(): Promise<{ met: string | null; picked: boolean }> {
+  if (noMeetingPlace()) return { met: null, picked: false };
   const pick = currentPick();
   // Never holds the QR up: the check-ins load in the background and the next rotation names them.
   if (!checkinState.loaded) void loadCheckins();
@@ -59,6 +67,7 @@ export async function ownCodeMet(): Promise<{ met: string | null; picked: boolea
 /** "You're meeting here": your choice, else your check-in, else the joined event on now. No position. */
 export function ownMeetingPlace(): MeetingPlace | null {
   void ownPick.rev;
+  if (noMeetingPlace()) return null;
   const pick = currentPick();
   return pick ? pick.place : defaultMetPlace(context())?.place ?? null;
 }
@@ -70,6 +79,7 @@ export function ownMeetingPlace(): MeetingPlace | null {
  * choice on the code screen over what the app would suggest.
  */
 export async function resolveMetDefault(code?: string | null, picked = false): Promise<MetDefault | null> {
+  if (noMeetingPlace()) return null;
   const hint = parseMetHint(code);
   const nowhere = { now: Date.now(), events: timedEvents(demo.events), spaces: demo.spaces, own: { event: null, space: null } };
   // Their place only; nothing when this device doesn't know it or it is not public (it follows encrypted).

@@ -71,6 +71,8 @@ export function refusedInLockdown(reason: LockdownReason, again?: () => void): b
 }
 /** False until this device has read this account's switch once (just after a first sign-in). */
 export const lockdownKnown = () => !core || lockdownState.on || !!privatePrefs.get(KEY)?.endsWith(` ${account()}`);
+/** On, or an account whose switch this device hasn't read yet (a guest's is always here). */
+export const lockdownMayBeOn = () => lockdownState.on || (account() !== "guest" && !lockdownKnown());
 let learning: Promise<boolean> | null = null;
 /** Reads the switch; without an answer nothing public goes out, and the person is told to try again. */
 export function learnLockdown(): Promise<boolean> {
