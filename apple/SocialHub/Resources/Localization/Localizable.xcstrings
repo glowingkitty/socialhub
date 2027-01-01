@@ -41377,13 +41377,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not what you write. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it."
+            "value": "Not what you write, unless someone in the chat reports a message: then we get that message. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicht, was du schreibst. Er sieht aber, wer wann eine wie große Nachricht an welchen Chat geschickt hat, wer in welchem Chat ist und wann jedes Gerät sie empfangen hat."
+            "value": "Nicht, was du schreibst, außer jemand im Chat meldet eine Nachricht: Dann bekommen wir diese Nachricht. Er sieht aber, wer wann eine wie große Nachricht an welchen Chat geschickt hat, wer in welchem Chat ist und wann jedes Gerät sie empfangen hat."
           }
         }
       }

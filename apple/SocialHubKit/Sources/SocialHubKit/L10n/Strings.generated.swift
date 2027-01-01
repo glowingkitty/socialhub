@@ -4680,8 +4680,8 @@ extension L10n {
         public static var dataCallsWhere: String { L10n.string("featurePrivacy.dataCallsWhere", "Not recorded. Audio and video are end-to-end encrypted on top of the usual call encryption.") }
         /// The people in the call.
         public static var dataCallsWho: String { L10n.string("featurePrivacy.dataCallsWho", "The people in the call.") }
-        /// Not what you write. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it.
-        public static var dataChatsServer: String { L10n.string("featurePrivacy.dataChatsServer", "Not what you write. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it.") }
+        /// Not what you write, unless someone in the chat reports a message: then we get that message. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it.
+        public static var dataChatsServer: String { L10n.string("featurePrivacy.dataChatsServer", "Not what you write, unless someone in the chat reports a message: then we get that message. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it.") }
         /// Chats
         public static var dataChatsTitle: String { L10n.string("featurePrivacy.dataChatsTitle", "Chats") }
         /// On your devices. Our server keeps the encrypted messages and attachments for up to 30 days, so all your devices can fetch them, then deletes them. Encryption: MLS; new chats use an experimental post-quantum hybrid.

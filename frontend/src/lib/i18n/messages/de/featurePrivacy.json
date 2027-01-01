@@ -57,7 +57,7 @@
   "dataChatsTitle": "Chats",
   "dataChatsWho": "Die Menschen im Chat.",
   "dataChatsWhere": "Auf deinen Geräten. Unser Server hält die verschlüsselten Nachrichten und Anhänge bis zu 30 Tage, damit alle deine Geräte sie abholen können, und löscht sie dann. Verschlüsselung: MLS; neue Chats nutzen ein experimentelles Post-Quanten-Hybridverfahren.",
-  "dataChatsServer": "Nicht, was du schreibst. Er sieht aber, wer wann eine wie große Nachricht an welchen Chat geschickt hat, wer in welchem Chat ist und wann jedes Gerät sie empfangen hat.",
+  "dataChatsServer": "Nicht, was du schreibst, außer jemand im Chat meldet eine Nachricht: Dann bekommen wir diese Nachricht. Er sieht aber, wer wann eine wie große Nachricht an welchen Chat geschickt hat, wer in welchem Chat ist und wann jedes Gerät sie empfangen hat.",
   "dataCallsTitle": "Anrufe",
   "dataCallsWho": "Die Menschen im Anruf.",
   "dataCallsWhere": "Nicht aufgezeichnet. Ton und Bild sind zusätzlich zur üblichen Anrufverschlüsselung Ende-zu-Ende-verschlüsselt.",
