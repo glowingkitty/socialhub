@@ -103,7 +103,7 @@ public struct LockdownSheetFlow: Equatable, Sendable {
 /// What someone in lockdown can't do (LD-18 to LD-21), each with its one line why. Decided on this
 /// device: nothing is sent, so neither the server nor the other person learns why nothing happened.
 public enum LockdownRefusal: String, CaseIterable, Identifiable, Sendable {
-    case comment, like, picture, post, project
+    case comment, like, picture, post, project, request
 
     public var id: String { rawValue }
 
@@ -114,12 +114,13 @@ public enum LockdownRefusal: String, CaseIterable, Identifiable, Sendable {
         case .picture: L10n.Privacy.lockdownNoPictureLike
         case .post: L10n.Privacy.lockdownNoPost
         case .project: L10n.Privacy.lockdownNoProject
+        case .request: L10n.Privacy.lockdownNoRequest
         }
     }
 
     public var icon: LucideIcon {
         switch self {
-        case .comment: .messageCircle
+        case .comment, .request: .messageCircle
         case .like, .picture: .heart
         case .post: .globe
         case .project: .folderX

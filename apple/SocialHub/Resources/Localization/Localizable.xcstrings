@@ -85743,6 +85743,24 @@
       },
       "comment": "Why contributing to a project isn't possible in lockdown mode"
     },
+    "privacy.lockdownNoRequest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message requests show your username"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichtenanfragen zeigen deinen Benutzernamen"
+          }
+        }
+      },
+      "comment": "Why sending a message request isn't possible in lockdown mode"
+    },
     "privacy.lockdownNoTitle": {
       "extractionState": "manual",
       "localizations": {

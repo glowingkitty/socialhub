@@ -4917,6 +4917,7 @@ export interface MessageParams {
   "privacy.lockdownNoPictureLike": undefined;
   "privacy.lockdownNoPost": undefined;
   "privacy.lockdownNoProject": undefined;
+  "privacy.lockdownNoRequest": undefined;
   "privacy.lockdownNoTitle": undefined;
   "privacy.lockdownOffBody": undefined;
   "privacy.lockdownOffPhoto": undefined;

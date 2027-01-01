@@ -140,6 +140,9 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "signup_required");
         let plain = plaintext_with(message, picture_reply)?;
+        // Lockdown (docs/specs/lockdown.md LD-24): a request shows its sender's username. Every
+        // sender reads the encrypted setting first; a refusal sends nothing.
+        ensure!(!self.lockdown_certain()?, "lockdown_message_request");
         let peer = self.get(&format!("/public/people/{recipient_id}"))?;
         ensure!(peer["id"] == recipient_id, "unavailable");
         ensure!(peer["message_requests"] != false, "message_requests_off");

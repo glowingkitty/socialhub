@@ -17,6 +17,7 @@ const REASONS: Record<LockdownReason, [LucideName, () => string]> = {
   picture: ["heart", () => t("privacy.lockdownNoPictureLike")],
   post: ["globe", () => t("privacy.lockdownNoPost")],
   project: ["folder-x", () => t("privacy.lockdownNoProject")],
+  request: ["message-circle", () => t("privacy.lockdownNoRequest")],
 };
 
 export default function LockdownNotice({ reason, onClose }: { reason: LockdownReason; onClose: () => void }) {

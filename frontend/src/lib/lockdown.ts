@@ -48,7 +48,7 @@ function readOpen(): Open | null {
 }
 
 /** What someone in lockdown can't do (LD-18 to LD-20). */
-export type LockdownReason = "comment" | "like" | "picture" | "post" | "project";
+export type LockdownReason = "comment" | "like" | "picture" | "post" | "project" | "request";
 /** The reason shown right now by LockdownNotice. */
 export const lockdownNotice = observable<{ reason: LockdownReason | null }>({ reason: null });
 /**

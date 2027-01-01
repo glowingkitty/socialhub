@@ -127,7 +127,7 @@ test('public posts: no like and no comment, with the reason; encrypted posts wor
   if (id) await expect(page.locator(`#main-content [data-post-id="${id}"] [data-post-action="like"]`).first()).toHaveAttribute('aria-pressed', 'true');
 });
 
-for (const [variant, why] of [['', 'Joining a project shows it on your profile'], ['picture', 'The person would see who liked it'], ['post', 'Public posts show your username']] as const)
+for (const [variant, why] of [['', 'Joining a project shows it on your profile'], ['picture', 'The person would see who liked it'], ['post', 'Public posts show your username'], ['request', 'Message requests show your username']] as const)
   test(`"Not in lockdown mode" says why: ${why} (LD-20)`, async ({ page }) => {
     await openRefined(page, 'LockdownNotice', variant);
     await listen(page);

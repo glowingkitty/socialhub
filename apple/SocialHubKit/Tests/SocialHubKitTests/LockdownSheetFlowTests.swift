@@ -56,10 +56,12 @@ final class LockdownSheetFlowTests: XCTestCase {
         XCTAssertEqual(LockdownRefusal.allCases.map(\.why), [
             "Public comments show your username", "Likes on public posts aren’t anonymous",
             "The person would see who liked it", "Public posts show your username", L10n.Privacy.lockdownNoProject,
+            "Message requests show your username",
         ])
         // The core's own refusals read the same.
         for (code, reason) in [("lockdown_public_comment", LockdownRefusal.comment), ("lockdown_public_like", .like),
-                               ("lockdown_picture_like", .picture), ("lockdown_public_post", .post)] {
+                               ("lockdown_picture_like", .picture), ("lockdown_public_post", .post),
+                               ("lockdown_message_request", .request)] {
             XCTAssertEqual(CoreErrors.message(CoreError(code)), reason.why)
         }
     }

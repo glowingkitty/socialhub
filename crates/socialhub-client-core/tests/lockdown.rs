@@ -516,3 +516,21 @@ fn no_public_post() {
     );
     assert!(mock.0.borrow().log.iter().all(|r| r.method == "GET"));
 }
+
+/// LD-24: no message request in lockdown, and nothing about it reaches the server.
+#[test]
+fn no_message_request() {
+    let (mut c, mock) = client();
+    c.set_lockdown(true, "keep").unwrap();
+    // As on a device that hasn't read the encrypted settings since.
+    c.state["lockdown_on"] = json!(false);
+    mock.0.borrow_mut().log.clear();
+    let refused = c.send_message_request("acct-2", "Hello").unwrap_err();
+    assert_eq!(refused.to_string(), "lockdown_message_request");
+    let mock = mock.0.borrow();
+    assert!(mock.log.iter().all(|r| r.method == "GET"));
+    assert!(!mock
+        .log
+        .iter()
+        .any(|r| r.path.contains("people") || r.path.contains("message-requests")));
+}

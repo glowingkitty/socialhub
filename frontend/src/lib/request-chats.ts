@@ -9,6 +9,7 @@
  * The chat is `request:<acct:id>`: built on this device from the requests you sent
  * (`social.messageOutgoing`), never sent to the server as a chat id. Native: RequestChats.swift.
  */
+import { lockdownState } from "#lib/lockdown";
 import { backend } from "./backend";
 import { demo } from "./demo";
 import { avatarSrc } from "./media";
@@ -131,6 +132,7 @@ export async function sendRequestChat(chat: Conversation, text: string) {
       ...(pictureReply ? { pictureReply } : {}),
     };
   } else {
+    if (lockdownState.on) throw new Error("lockdown_message_request");
     request = {
       id: `demo-sent-${personId}`, personId, name: person?.name ?? chat.title, username: person?.handle ?? "",
       city: person?.homeCity ?? null, avatar: person ? avatarSrc(person) : "", text: body, state: "pending", chatId: null,

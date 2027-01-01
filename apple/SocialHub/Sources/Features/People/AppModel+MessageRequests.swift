@@ -150,6 +150,7 @@ extension AppModel {
         if let live = guest.live {
             try await live.sendMessageRequest(to: personId, text: text, pictureReply: pictureReply)
         } else {
+            if lockdownOn { throw CoreError("lockdown_message_request") }
             let checked: String
             switch MessageRequestText.checked(text) {
             case .success(let value): checked = value

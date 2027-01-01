@@ -268,6 +268,16 @@ impl<T: Transport> Client<T> {
             .map_or_else(|_| self.lockdown_cached(), |state| state["on"] == true)
     }
 
+    /// Like `lockdown_now`, but fails when nobody knows: this device never read the switch and
+    /// can't now (LD-22).
+    pub(crate) fn lockdown_certain(&mut self) -> Result<bool> {
+        match self.lockdown() {
+            Ok(state) => Ok(state["on"] == true),
+            Err(error) if self.state["lockdown_on"].is_null() => Err(error),
+            Err(_) => Ok(self.lockdown_cached()),
+        }
+    }
+
     /// `{"on": bool}` from the encrypted record (guests: this device).
     pub fn lockdown(&mut self) -> Result<Value> {
         if self.is_anonymous() || self.token.is_null() {

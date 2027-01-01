@@ -179,6 +179,7 @@
   "lockdownNoPost": "Public posts show your username",
   "lockdownNoLike": "Likes on public posts aren’t anonymous",
   "lockdownNoPictureLike": "The person would see who liked it",
+  "lockdownNoRequest": "Message requests show your username",
   "lockdownNoProject": "Joining a project shows it on your profile",
   "communityPublicNotice": "Others here will see your public username."
 }

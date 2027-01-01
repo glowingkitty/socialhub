@@ -51,6 +51,7 @@
   "lockdownNoPost": "Why posting publicly isn't possible in lockdown mode",
   "lockdownNoLike": "Why liking a public post isn't possible in lockdown mode",
   "lockdownNoPictureLike": "Why liking a profile picture isn't possible in lockdown mode",
+  "lockdownNoRequest": "Why sending a message request isn't possible in lockdown mode",
   "lockdownNoProject": "Why contributing to a project isn't possible in lockdown mode",
   "communityPublicNotice": "Lockdown mode (docs/specs/lockdown.md): communityPublicNotice. Never say \"in lockdown\" about other people."
 }

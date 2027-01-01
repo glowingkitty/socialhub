@@ -5,6 +5,7 @@
  * RequestComposer in ChatScreen.swift.
  */
 import { notify } from "#lib/demo";
+import { lockdownNotice } from "#lib/lockdown";
 import { MESSAGE_REQUEST_CHARS, messageRequestError, sendRequestChat } from "#lib/request-chats";
 import type { Conversation } from "#lib/types";
 import { upgradeFromError } from "#lib/upgrade";
@@ -32,7 +33,9 @@ export default function RequestComposer({ chat, draft }: { chat: Conversation; d
         draft={draft}
         onSend={(text) => sendRequestChat(chat, text).catch((error: Error) => {
           // No plan: the upgrade sheet opens; the text stays in the field.
-          if (!upgradeFromError(error, "message")) notify(messageRequestError(error.message));
+          // The core refuses in lockdown and sends nothing (docs/specs/lockdown.md LD-24).
+          if (/lockdown_message_request/.test(error.message)) lockdownNotice.reason = "request";
+          else if (!upgradeFromError(error, "message")) notify(messageRequestError(error.message));
           throw error;
         })}
         attachLockedReason={t("requests.composerTextOnly")}

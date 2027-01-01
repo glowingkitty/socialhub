@@ -816,6 +816,11 @@ struct RequestComposer: View {
             } catch {
                 // No plan: the upgrade sheet opens over the chat.
                 if PlanStore.shared.handle(error, reason: .message) != nil { return }
+                // The core refuses in lockdown and sends nothing (docs/specs/lockdown.md LD-24).
+                if (error as? CoreError)?.raw.contains("lockdown_message_request") == true {
+                    model.lockdownNotice = .request
+                    return
+                }
                 let message = MessageRequestCopy.error((error as? CoreError)?.raw ?? String(describing: error))
                 model.notify(message)
             }

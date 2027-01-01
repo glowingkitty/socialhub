@@ -9695,6 +9695,8 @@ extension L10n {
         public static var lockdownNoPost: String { L10n.string("privacy.lockdownNoPost", "Public posts show your username") }
         /// Joining a project shows it on your profile
         public static var lockdownNoProject: String { L10n.string("privacy.lockdownNoProject", "Joining a project shows it on your profile") }
+        /// Message requests show your username
+        public static var lockdownNoRequest: String { L10n.string("privacy.lockdownNoRequest", "Message requests show your username") }
         /// Not in lockdown mode
         public static var lockdownNoTitle: String { L10n.string("privacy.lockdownNoTitle", "Not in lockdown mode") }
         /// People can find you again
