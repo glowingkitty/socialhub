@@ -39,7 +39,8 @@ import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
 import { fetchShortLink } from "../short-link";
-import { homeFromPlace, sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
+import { pickedMeetingFor } from "../met-context";
+import { homeFromPlace, sharedToDraft, toCoreForm, toCorePlace, toSavedContact } from "./contact-map";
 import type { CommunityBackend, CommunityRequest, CommunityView, GroupBackend, GroupPhoto, SpaceCommunity } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
@@ -2250,7 +2251,7 @@ export const GUEST_EXPIRY_NOTICE: PlainMessageKey = "onboarding.guestExpiryNotic
 // ---- live connection state (requests, E2E usernames, chat activity) ----------------------
 
 type CoreIntro = { name?: string | null; photo?: { mime: string; data: string } | null };
-type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: string | null; direction?: "incoming" | "outgoing"; intro?: CoreIntro | null; via?: string | null };
+type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: string | null; direction?: "incoming" | "outgoing"; intro?: CoreIntro | null; via?: string | null; created_at?: string };
 /** A request row for People and Settings: the private name and photo they sealed to us, if any. */
 function requestView(row: CoreRequest): PendingRequest {
   const person = row.sender ?? row.peer!;
@@ -2287,6 +2288,32 @@ async function messageRequestList(declined = false) {
 }
 
 let displayedConnectionRevision: number | undefined;
+/** Connections that still get the place chosen on the code screen; kept until it went through. */
+const placesDue = new Map<string, { peer: string; at: string }>();
+const placesDone = new Set<string>();
+let agreedPlaces: Record<string, unknown> = {};
+/**
+ * Someone scanned the code while a chosen place counted ("You're meeting here"): it goes to them in
+ * the sealed peer card, like a later edit of "where we met". A place they already chose stays.
+ */
+async function sharePickedPlaces(rows: CoreRequest[]) {
+  for (const row of rows) {
+    if (row.direction !== "incoming" || row.via !== "qr" || !row.created_at || placesDone.has(row.id) || placesDue.has(row.id)) continue;
+    const peer = (row.sender ?? row.peer)?.id;
+    if (peer && pickedMeetingFor(Date.parse(row.created_at))) placesDue.set(row.id, { peer, at: row.created_at });
+    else placesDone.add(row.id);
+  }
+  if (!placesDue.size) return;
+  // What they may have sent since the last look.
+  await socialSource.names();
+  for (const [id, { peer, at }] of [...placesDue]) {
+    const place = pickedMeetingFor(Date.parse(at));
+    if (place && !agreedPlaces[peer]) await core("meeting_place_share", { peer_id: peer, place: toCorePlace({ ...place, date: new Date(at).toISOString() }) });
+    placesDue.delete(id);
+    placesDone.add(id);
+  }
+}
+
 const socialSource = {
   async messageRequests() {
     if (session.phase !== "signed_in") return { incoming: [], outgoing: [] };
@@ -2298,6 +2325,7 @@ const socialSource = {
   async acceptanceNotices() {
     const rows = await core<CoreRequest[]>("connection_acceptance_notices");
     if (rows.length) await refreshConnections().catch(() => {});
+    if (rows.length || placesDue.size) await sharePickedPlaces(rows).catch(() => {});
     return rows.map((row) => ({ ...requestView(row), automatic: row.direction === "incoming" }));
   },
   async requests() {
@@ -2331,7 +2359,8 @@ const socialSource = {
     // Another own device may have replaced the own private picture or background.
     refreshOwnMediaIfDue();
     applyMutuals(synced.mutuals);
-    for (const [peer, place] of Object.entries(synced.meeting_places ?? {})) {
+    agreedPlaces = synced.meeting_places ?? {};
+    for (const [peer, place] of Object.entries(agreedPlaces as Record<string, import("../types").MeetingPlace>)) {
       const connected = demo.people.find(({ id }) => id === personId(peer));
       if (connected && JSON.stringify(connected.meetingPlace) !== JSON.stringify(place)) connected.meetingPlace = place;
     }

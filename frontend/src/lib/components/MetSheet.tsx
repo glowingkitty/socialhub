@@ -16,8 +16,12 @@ import PlaceChooser from "./PlaceChooser";
 import "./MetSheet.css";
 
 interface Props {
-  /** First name of the person. */
-  name: string;
+  /** First name of the person; not with `own`. */
+  name?: string;
+  /** Where you are meeting now (the code screen): for whoever scans your code, so without a date. */
+  own?: boolean;
+  /** Takes the place away. */
+  onRemove?: () => void;
   value?: MeetingPlace | null;
   onSave: (place: MeetingPlace) => Promise<void> | void;
   onClose: () => void;
@@ -27,7 +31,7 @@ interface Props {
  * "Where you met" (docs/ui/refined, `PopPhMet4`, `S4PhPlace`): the place's picture, when, the last
  * places as tiles, and the place picker behind the search field. Saved only with "Save", for you.
  */
-export default function MetSheet({ name, value, onSave, onClose }: Props) {
+export default function MetSheet({ name = "", own = false, value, onSave, onRemove, onClose }: Props) {
   const [place, setPlace] = useState<MeetingPlace | null>(value ?? null);
   const [date, setDate] = useState(value?.date);
   const [tiles, setTiles] = useState(() => metSuggestions(value));
@@ -59,16 +63,19 @@ export default function MetSheet({ name, value, onSave, onClose }: Props) {
   }
 
   return <>
-    <BottomSheet className="met-sheet" heading={place?.name ?? t("people.metPlaceNone")} onClose={onClose} tint={tint}
-      note={place && !photo && place.address ? t("people.metWhereAddress", { name, address: place.address }) : t("people.metWhere", { name })}
+    <BottomSheet className="met-sheet" heading={place?.name ?? t(own ? "profile.meetingWhere" : "people.metPlaceNone")} onClose={onClose} tint={tint}
+      note={own ? t("profile.meetingNote") : place && !photo && place.address ? t("people.metWhereAddress", { name, address: place.address }) : t("people.metWhere", { name })}
       picture={place ? <div className="met-sheet-picture" data-map={mapped || undefined}><MetPicture place={place} disc={72} map /></div> : undefined}
-      footer={<MainButton icon="check" label={t("common.save")} disabled={!place || busy} onClick={() => void save()} />} data-component="MetSheet">
+      footer={<>
+        {onRemove ? <button type="button" className="met-sheet-remove" onClick={onRemove}>{t("places.remove")}</button> : null}
+        <MainButton icon="check" label={t("common.save")} disabled={!place || busy} onClick={() => void save()} />
+      </>} data-component="MetSheet">
       <div className="met-sheet-body">
-        <button type="button" className="met-sheet-when" aria-expanded={dating} onClick={() => setDating(!dating)}>
+        {own ? null : <button type="button" className="met-sheet-when" aria-expanded={dating} onClick={() => setDating(!dating)}>
           <Lucide name="calendar" size={18} />{when ?? t("people.metWhenAdd")}<Lucide name={dating ? "chevron-up" : "chevron-down"} size={16} />
-        </button>
+        </button>}
         {dating ? <MeetingDateInput value={date} onChange={setDate} /> : null}
-        {tiles.length ? <ul className="met-sheet-tiles" aria-label={t("people.metPlaceNone")}>
+        {tiles.length ? <ul className="met-sheet-tiles" aria-label={t(own ? "profile.meetingWhere" : "people.metPlaceNone")}>
           {tiles.map((tile) => {
             const on = !!place && samePlaceAs(tile, place);
             return <li key={`${tile.eventId ?? tile.spaceId ?? ""}|${tile.name}`}>

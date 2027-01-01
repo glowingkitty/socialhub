@@ -29,6 +29,8 @@ export default function ConnectionScanSheet() {
   const [connected, setConnected] = useState(false);
   const [saving, setSaving] = useState(false);
   const [place, setPlace] = useState<MeetingPlace | null>(null);
+  /** The person chose the place here themselves. */
+  const [chosen, setChosen] = useState(false);
   const [error, setError] = useState("");
   const [closing, setClosing] = useState(false);
   const active = useRef<symbol | null>(null);
@@ -57,6 +59,7 @@ export default function ConnectionScanSheet() {
       setContact(null);
       setConnected(false);
       setPlace(null);
+      setChosen(false);
       setError("");
       setSaving(false);
       setClosing(false);
@@ -70,7 +73,7 @@ export default function ConnectionScanSheet() {
     // Where you most likely met (docs/specs/met-default.md), worked out on this device while the
     // connection is made; never holds the sheet up for more than a moment.
     const defaultPlace = Promise.race([
-      resolveMetDefault(code.met).catch(() => null),
+      resolveMetDefault(code.met, code.picked).catch(() => null),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
     ]);
     void (async () => {
@@ -112,9 +115,14 @@ export default function ConnectionScanSheet() {
     };
   }, [code]);
 
+  // The place they chose arrives end to end encrypted, right after connecting.
+  const theirs = code?.picked && preview ? demo.people.find(({ id }) => id === `acct:${preview.peer.id}`)?.meetingPlace : undefined;
+  useEffect(() => { if (connected && theirs) setPlace((current) => current ?? theirs); }, [connected, theirs]);
+
   async function finish(share: boolean) {
     if (saving || closing) return;
-    if (share && place && preview && contact) {
+    // Their own place stays as they sent it.
+    if (share && place && preview && contact && (chosen || !theirs)) {
       setSaving(true);
       setError("");
       try {
@@ -149,7 +157,7 @@ export default function ConnectionScanSheet() {
       <div className="local-profile-form">
         <h2 id="connection-scan-title">{connected ? t("addContact.whereDidYouMeet") : preview ? t("addContact.connectWith", { name: preview.draft.name }) : t("addContact.openingConnection")}</h2>
         {connected ? <>
-          <PlacePicker value={place} onChange={setPlace} autoLocate socialhub={{ events: demo.events, spaces: demo.spaces }} previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])} />
+          <PlacePicker value={place} onChange={(next) => { setChosen(true); setPlace(next); }} autoLocate={!code.picked} socialhub={{ events: demo.events, spaces: demo.spaces }} previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])} />
           {error ? <p role="alert" className="local-profile-error">{error}</p> : null}
           <div className="local-profile-actions">
             <button type="button" className="button outline" disabled={saving} onClick={() => void finish(false)}>{t("addContact.skip")}</button>

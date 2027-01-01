@@ -8,13 +8,16 @@ export interface ConnectionCode {
   key?: string;
   /** The event or space the person showing the code is at (`met-default.ts` `parseMetHint`), a public id. */
   met?: string;
+  /** They chose the place themselves: it wins over this device's own default. Without `met` it is not public and follows encrypted. */
+  picked?: boolean;
 }
 
-export function connectionQrText(token: string, username: string, key?: string | null, origin = location.origin, met?: string | null) {
+export function connectionQrText(token: string, username: string, key?: string | null, origin = location.origin, met?: string | null, picked = false) {
   const fields = new URLSearchParams({ c: token });
   if (username) fields.set("u", username);
   if (key) fields.set("k", key);
   if (met) fields.set("m", met);
+  if (picked) fields.set("p", "1");
   return new URL(`/connect#${fields}`, origin).href;
 }
 
@@ -35,5 +38,5 @@ export function parseConnectionQr(text: string): ConnectionCode | null {
   const username = /^[a-z][a-z0-9_]{2,39}$/.test(params.get("u") ?? "") ? params.get("u")! : "";
   const key = params.get("k") ?? "";
   const met = /^[es]\.[a-zA-Z0-9_.-]{1,128}$/.test(params.get("m") ?? "") ? params.get("m")! : "";
-  return { token, username, ...(KEY.test(key) ? { key } : {}), ...(met ? { met } : {}) };
+  return { token, username, ...(KEY.test(key) ? { key } : {}), ...(met ? { met } : {}), ...(params.get("p") === "1" ? { picked: true } : {}) };
 }

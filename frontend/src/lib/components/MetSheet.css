@@ -16,3 +16,6 @@
 .met-sheet-map { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--surface-strong); color: var(--accent); }
 .met-sheet-error { margin: 0; color: var(--error, var(--accent)); text-align: center; }
 .met-sheet .meeting-date-fields { padding: 14px; border-radius: 22px; background: var(--sheet-field); }
+.met-sheet .bottom-sheet-footer { gap: 10px; }
+.met-sheet .bottom-sheet-footer .met-sheet-remove { flex: 0 1 auto; min-height: 56px; padding: 0 18px; border-radius: 28px; background: var(--sheet-field); color: var(--ink); font-size: 1rem; font-weight: var(--weight-semibold); }
+.met-sheet .bottom-sheet-footer:has(.met-sheet-remove) .main-button { min-width: 140px; }

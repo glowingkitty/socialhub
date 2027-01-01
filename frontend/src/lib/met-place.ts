@@ -36,7 +36,9 @@ export function placeFromChoice(choice: PlaceChoice): MeetingPlace {
   return choice.place;
 }
 
-const same = (a: MeetingPlace, b: MeetingPlace) => a.eventId || b.eventId ? a.eventId === b.eventId : a.spaceId || b.spaceId ? a.spaceId === b.spaceId : a.name.trim() === b.name.trim();
+// A space noted before it was linked is the same place as the linked one: then the name decides.
+const same = (a: MeetingPlace, b: MeetingPlace) => a.eventId && b.eventId ? a.eventId === b.eventId
+  : !a.eventId && !b.eventId && a.spaceId && b.spaceId ? a.spaceId === b.spaceId : a.name.trim() === b.name.trim();
 
 /** Up to `limit` places offered as tiles: the chosen one, then where you met others most recently.
  * The live build keeps the sample people in the store (`real`): nobody met them anywhere. */

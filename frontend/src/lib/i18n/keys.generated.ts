@@ -5082,7 +5082,11 @@ export interface MessageParams {
   "profile.mediaBackgrounds": undefined;
   "profile.mediaPictures": undefined;
   "profile.meetRequestSent": { "name": string | number };
+  "profile.meetingAdd": undefined;
+  "profile.meetingChange": undefined;
   "profile.meetingHere": undefined;
+  "profile.meetingNote": undefined;
+  "profile.meetingWhere": undefined;
   "profile.message": undefined;
   "profile.messengerHidden": { "field": string | number };
   "profile.messengerRemoved": { "field": string | number };

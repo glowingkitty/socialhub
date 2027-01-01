@@ -90033,6 +90033,41 @@
         }
       }
     },
+    "profile.meetingAdd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add where you’re meeting"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort eures Treffens hinzufügen"
+          }
+        }
+      },
+      "comment": "button on the code screen when no place is known"
+    },
+    "profile.meetingChange": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change where you’re meeting"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort des Treffens ändern"
+          }
+        }
+      }
+    },
     "profile.meetingHere": {
       "extractionState": "manual",
       "localizations": {
@@ -90049,6 +90084,42 @@
           }
         }
       }
+    },
+    "profile.meetingNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For people who scan your code today"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für alle, die heute deinen Code scannen"
+          }
+        }
+      },
+      "comment": "small line under the place's name in that sheet"
+    },
+    "profile.meetingWhere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where are you meeting?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wo trefft ihr euch?"
+          }
+        }
+      },
+      "comment": "title of the sheet before a place is chosen: where you and whoever scans your code are right now"
     },
     "profile.message": {
       "extractionState": "manual",

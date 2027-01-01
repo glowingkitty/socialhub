@@ -10198,8 +10198,16 @@ extension L10n {
         public static var mediaPictures: String { L10n.string("profile.mediaPictures", "Profile pictures") }
         /// Request sent. {name} will be asked to confirm.
         public static func meetRequestSent(name: String) -> String { L10n.format("profile.meetRequestSent", "Request sent. %1$@ will be asked to confirm.", [L10n.Arg.string(name)]) }
+        /// Add where you’re meeting
+        public static var meetingAdd: String { L10n.string("profile.meetingAdd", "Add where you’re meeting") }
+        /// Change where you’re meeting
+        public static var meetingChange: String { L10n.string("profile.meetingChange", "Change where you’re meeting") }
         /// You’re meeting here
         public static var meetingHere: String { L10n.string("profile.meetingHere", "You’re meeting here") }
+        /// For people who scan your code today
+        public static var meetingNote: String { L10n.string("profile.meetingNote", "For people who scan your code today") }
+        /// Where are you meeting?
+        public static var meetingWhere: String { L10n.string("profile.meetingWhere", "Where are you meeting?") }
         /// Message
         public static var message: String { L10n.string("profile.message", "Message") }
         /// {field} hidden from everyone.

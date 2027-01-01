@@ -1,3 +1,4 @@
+import { mockPlaces } from '../contact-helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { acceptProfileSheet, account, guestName, opened, showToCamera, signUp, signedIn } from './backend';
 
@@ -10,6 +11,7 @@ test('refined: an account shows its code, a guest scans a photo of it and is con
   test.setTimeout(300_000);
   const a = account('refshare');
   const friend = await browser.newPage();
+  await mockPlaces(page);
   try {
     await signUp(page, a);
     await page.goto(refined);
@@ -20,7 +22,17 @@ test('refined: an account shows its code, a guest scans a photo of it and is con
     await registered;
     await expect(page.getByRole('button', { name: 'Share link' })).toBeVisible();
     // Not checked in and no event on: no invented place.
-    await expect(page.getByTestId('share-meeting')).toHaveCount(0);
+    const card = page.getByTestId('share-meeting');
+    await expect(card).toHaveText('Add where you’re meeting');
+    // A place that is no public event or space: not in the code, it follows encrypted after connecting.
+    const before = await code(page).getAttribute('src');
+    await card.click();
+    await page.getByRole('button', { name: 'Search a place or event' }).click();
+    await page.locator('.place-chooser input[type=search]').fill('Drawing Room');
+    await page.locator('.place-chooser [data-section=places] .place-chooser-row').first().click();
+    await page.locator('.met-sheet').getByRole('button', { name: 'Save' }).click();
+    await expect(card).toContainText('Drawing Room Café');
+    await expect(code(page)).not.toHaveAttribute('src', before!);
     // A new account can't search people by username, so that way isn't offered.
     await page.getByRole('button', { name: 'Add someone without scanning' }).click();
     const sheet = page.getByRole('dialog', { name: 'Add someone' });
@@ -39,9 +51,11 @@ test('refined: an account shows its code, a guest scans a photo of it and is con
     await showToCamera(friend, null);
     await friend.getByRole('button', { name: 'Scan', exact: true }).click();
     await friend.getByTestId('scan-photo').setInputFiles({ name: 'code.png', mimeType: 'image/png', buffer: await page.locator('.share-code').screenshot() });
-    await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 60_000 });
+    const where = friend.getByRole('dialog', { name: 'Where did you meet?' });
+    await expect(where).toContainText('Drawing Room Café', { timeout: 60_000 });
+    await where.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(friend.locator('.share-dialog')).toHaveCount(0);
-    await expect(friend.getByRole('region', { name: 'Profile details' })).toBeVisible();
+    await expect(friend.getByRole('region', { name: 'Profile details' })).toContainText('Drawing Room Café');
   } finally {
     await friend.close();
   }

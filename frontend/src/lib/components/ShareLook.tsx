@@ -4,7 +4,7 @@ import { checkinState, loadCheckins } from "#lib/checkin-state";
 import { demo } from "#lib/demo";
 import { t, type PlainMessageKey } from "#lib/i18n";
 import { pictureSrc } from "#lib/media";
-import { ownMeetingPlace } from "#lib/met-context";
+import { ownMeetingPlace, pickOwnMeeting } from "#lib/met-context";
 import { decodeImageFile } from "#lib/qr-scanner";
 import { useStore } from "#lib/store";
 import { pictureType } from "#lib/type-pictures";
@@ -13,6 +13,8 @@ import { useQrCamera, type QrCameraState } from "#lib/use-qr-camera";
 import ActionRow from "./ActionRow";
 import AddSomeoneSheet from "./AddSomeoneSheet";
 import Lucide from "./Lucide";
+import MetPicture from "./MetPicture";
+import MetSheet from "./MetSheet";
 import RoundButton from "./RoundButton";
 import TypePicture from "./TypePicture";
 import "./ShareLook.css";
@@ -45,18 +47,29 @@ const CAMERA_NOTE: Partial<Record<QrCameraState, PlainMessageKey>> = {
   denied: "profile.scanCameraDenied", busy: "profile.scanCameraBusy",
 };
 
-/** Where the app knows you are: your check-in, else the joined event that is on now. */
-function MeetingCard({ place }: { place: MeetingPlace }) {
+/**
+ * Where you are meeting: what you chose, else your check-in, else the joined event that is on now.
+ * The whole card changes it (the pencil says so, as on "You met here" in the chat).
+ */
+function MeetingCard({ place, onEdit }: { place: MeetingPlace | null; onEdit: () => void }) {
+  if (!place) return <button type="button" className="share-meeting" data-testid="share-meeting" aria-haspopup="dialog" onClick={onEdit}>
+    <span className="share-meeting-picture"><Lucide name="map-pin" size={22} /></span>
+    <span className="share-meeting-text"><strong>{t("profile.meetingAdd")}</strong></span>
+  </button>;
+  return <button type="button" className="share-meeting" data-testid="share-meeting" aria-haspopup="dialog" title={t("profile.meetingChange")} onClick={onEdit}>
+    <span className="share-meeting-picture"><MeetingPicture place={place} /></span>
+    <span className="share-meeting-text"><small>{t("profile.meetingHere")}</small><strong>{place.name}</strong></span>
+    <span className="share-meeting-edit"><Lucide name="pencil" size={18} /></span>
+  </button>;
+}
+function MeetingPicture({ place }: { place: MeetingPlace }) {
   const event = place.eventId ? demo.events.find((item) => item.id === place.eventId) : undefined;
   const item = event ?? demo.spaces.find((space) => space.id === place.spaceId);
   const src = item?.image ? (item.live ? item.image : pictureSrc(`${event ? "event" : "space"}/${item.id}`, item.image)) : undefined;
   const [broken, setBroken] = useState("");
-  return <div className="share-meeting" data-testid="share-meeting">
-    <span className="share-meeting-picture">
-      {src && broken !== src ? <img src={src} alt="" onError={() => setBroken(src)} /> : <TypePicture type={pictureType(item ?? {})} />}
-    </span>
-    <span className="share-meeting-text"><small>{t("profile.meetingHere")}</small><strong>{place.name}</strong></span>
-  </div>;
+  // Any other place: the drawn piece of map for its kind, which needs no map server and no credit.
+  if (!item) return <MetPicture place={place} disc={32} />;
+  return src && broken !== src ? <img src={src} alt="" onError={() => setBroken(src)} /> : <TypePicture type={pictureType(item)} />;
 }
 
 /** The camera in the place of the code, with the ways out when it can't open. */
@@ -81,6 +94,7 @@ export default function ShareLook({ name, qr, qrAlt, qrMs, status, onCopyCode, o
   useStore();
   const [view, setView] = useState(start);
   const [adding, setAdding] = useState(false);
+  const [meeting, setMeeting] = useState(false);
   const [photoNote, setPhotoNote] = useState("");
   const [reading, setReading] = useState(false);
   const photo = useRef<HTMLInputElement>(null);
@@ -109,12 +123,12 @@ export default function ShareLook({ name, qr, qrAlt, qrMs, status, onCopyCode, o
       <button type="button" aria-pressed={scanning} onClick={() => show("scan")}><Lucide name="scan-line" size={19} />{t("profile.shareScan")}</button>
     </div>
     <div className="share-body">
-      {scanning ? <ScanFrame active={!adding} onCode={openScannedCode} /> : <div className="share-square share-code">
+      {scanning ? <ScanFrame active={!adding && !meeting} onCode={openScannedCode} /> : <div className="share-square share-code">
         {!image ? <span className="share-preparing">{t("profile.preparingQr")}</span>
           : onCopyCode ? <button type="button" aria-label={t("profile.a11yCopyConnectionLink")} onClick={onCopyCode}>{image}</button> : image}
       </div>}
       <h1>{scanning ? t("profile.scanTheirCode") : name}</h1>
-      {here ? <MeetingCard place={here} /> : null}
+      <MeetingCard place={here} onEdit={() => setMeeting(true)} />
       <div className="share-actions">
         <ActionRow
           start={{ icon: "user-plus", label: t("addContact.addWithoutScanning"), onClick: () => setAdding(true) }}
@@ -132,5 +146,7 @@ export default function ShareLook({ name, qr, qrAlt, qrMs, status, onCopyCode, o
       {pending ? <button type="button" className="share-pending" onClick={onPending}>{t("profile.pendingMet", { count: pending })}</button> : null}
     </div>
     {adding ? <AddSomeoneSheet onClose={() => setAdding(false)} /> : null}
+    {meeting ? <MetSheet own value={here} onSave={pickOwnMeeting} onClose={() => setMeeting(false)}
+      onRemove={here ? () => { pickOwnMeeting(null); setMeeting(false); } : undefined} /> : null}
   </section>;
 }

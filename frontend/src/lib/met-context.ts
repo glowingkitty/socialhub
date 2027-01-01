@@ -7,31 +7,76 @@ import { checkinState, loadCheckins, timedEvents } from "./checkin-state";
 import { backend, REAL_BACKEND } from "./backend";
 import { demo, draftFromContact } from "./demo";
 import { currentPosition, locationGranted } from "./places";
+import { privatePrefs } from "./secure-store";
+import { observable } from "./store";
 import type { MeetingPlace } from "./types";
-import { defaultMetPlace, encodeMetHint, hintForOwnCode, linkMeetingPlace, parseMetHint, type MetDefault } from "./met-default";
+import {
+  activePick, checkinKey, defaultMetPlace, encodeMetHint, endOfEvening, hintForOwnCode, linkMeetingPlace, parseMetHint, pickedFor, publicHint,
+  type MetDefault, type OwnPick,
+} from "./met-default";
 
 const context = () => ({
   now: Date.now(), events: timedEvents(demo.events), spaces: demo.spaces,
   own: { event: checkinState.event, space: checkinState.space },
 });
 
-/** What the code you show names (where you are checked in, else the joined event on now), or null. */
-export async function ownCodeMetHint(): Promise<string | null> {
-  // Never holds the QR up: the check-ins load in the background and the next rotation names them.
-  if (!checkinState.loaded) { void loadCheckins(); return null; }
-  return encodeMetHint(hintForOwnCode(context()));
+/* What you chose on the code screen ("You're meeting here"): sealed on this device, until the end of
+ * the evening or until your check-in changes. */
+const PICK_KEY = "socialhub-own-meeting";
+/** Reactive: the card and the code follow a change at once. */
+export const ownPick = observable({ rev: 0 });
+function storedPick(): OwnPick | null {
+  try { return JSON.parse(privatePrefs.get(PICK_KEY) ?? "null") as OwnPick | null; } catch { return null; }
+}
+const currentCheckin = () => (checkinState.loaded ? checkinKey(context().own, Date.now()) : null);
+const currentPick = () => activePick(storedPick(), Date.now(), currentCheckin());
+
+/** Choose where you are meeting; null: no place at all, also not the one the app would name. */
+export function pickOwnMeeting(place: MeetingPlace | null) {
+  const now = Date.now();
+  // The date is the day someone connects, not the day of the choice.
+  const pick: OwnPick = { place: place && linkMeetingPlace({ ...place, date: undefined }, demo.spaces), since: now, until: endOfEvening(now), checkin: currentCheckin() };
+  privatePrefs.set(PICK_KEY, JSON.stringify(pick));
+  ownPick.rev += 1;
 }
 
-/** Where this device knows you are, for "You're meeting here": your check-in, else the joined event on now. No position. */
-export const ownMeetingPlace = (): MeetingPlace | null => defaultMetPlace(context())?.place ?? null;
+/** The place you chose, for someone who scanned your code at `at`; null without a choice. */
+export const pickedMeetingFor = (at: number): MeetingPlace | null => pickedFor(storedPick(), at);
+
+/**
+ * What the code you show says: `met`, a public event or space (your choice, else your check-in or
+ * the joined event on now), and `picked`, that you chose a place yourself. A chosen place that is
+ * not public is never in the code: it follows end to end encrypted once you are connected.
+ */
+export async function ownCodeMet(): Promise<{ met: string | null; picked: boolean }> {
+  const pick = currentPick();
+  // Never holds the QR up: the check-ins load in the background and the next rotation names them.
+  if (!checkinState.loaded) void loadCheckins();
+  if (pick) return { met: pick.place && encodeMetHint(publicHint(pick.place, demo.events, demo.spaces)), picked: !!pick.place };
+  return { met: checkinState.loaded ? encodeMetHint(hintForOwnCode(context())) : null, picked: false };
+}
+
+/** "You're meeting here": your choice, else your check-in, else the joined event on now. No position. */
+export function ownMeetingPlace(): MeetingPlace | null {
+  void ownPick.rev;
+  const pick = currentPick();
+  return pick ? pick.place : defaultMetPlace(context())?.place ?? null;
+}
 
 /**
  * The default "where we met" for a new contact: check-in, joined event on now, the scanned code's
- * event or space, then a saved space you are near. `code` is the `m` field of the scanned code.
+ * event or space, then a saved space you are near. `code` is the `m` field of the scanned code. A
+ * place the other person chose themselves (`picked`) wins over all of that, and so does your own
+ * choice on the code screen over what the app would suggest.
  */
-export async function resolveMetDefault(code?: string | null): Promise<MetDefault | null> {
-  if (!checkinState.loaded) await loadCheckins();
+export async function resolveMetDefault(code?: string | null, picked = false): Promise<MetDefault | null> {
   const hint = parseMetHint(code);
+  const nowhere = { now: Date.now(), events: timedEvents(demo.events), spaces: demo.spaces, own: { event: null, space: null } };
+  // Their place only; nothing when this device doesn't know it or it is not public (it follows encrypted).
+  if (picked) return hint ? defaultMetPlace({ ...nowhere, events: nowhere.events.map((event) => ({ ...event, going: false, interested: false })), hint }) : null;
+  if (!checkinState.loaded) await loadCheckins();
+  const mine = currentPick();
+  if (mine?.place) return { place: mine.place, reason: "picked" };
   const first = defaultMetPlace({ ...context(), hint });
   if (first && first.reason !== "near") return first;
   if (!(await locationGranted())) return first;
