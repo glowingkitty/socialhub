@@ -19,6 +19,8 @@ export const isUnsent = (message: Message) => !!message.upload && message.upload
 const canEdit = (message: Message) => !message.place && (message.canEdit ?? (message.authorId === "me" && !message.media?.length && !message.sticker && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000));
 const canDelete = (message: Message) => !isUnsent(message) && (message.canDelete ?? (message.authorId === "me" && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000));
 const canForward = (message: Message) => !isUnsent(message) && !message.expiry && !message.deleted;
+/** Someone else's message, view-once media included. Stickers have their own Report (StickerMessage). */
+const canReport = (message: Message) => message.authorId !== "me" && !message.deleted && !message.sticker && !message.system && !message.call;
 const author = (message: Message) => message.authorId === "me" ? t("chats.you") : personById(message.authorId).name;
 
 /** `reply`: the draft's "Reply to …" line above the composer. */
@@ -47,6 +49,8 @@ interface WrapperProps {
   onCopy: () => void;
   onSpeak?: () => void;
   onPin: () => void;
+  /** Offered for other people's messages (docs/specs/report-evidence.md "Chats"). */
+  onReport?: () => void;
   /** Picking your current emoji removes it; another one replaces it (one reaction per person). */
   onReact: (emoji: string) => void;
   onDialog: (kind: Exclude<Dialog, "clear">, emoji?: string) => void;
@@ -62,7 +66,7 @@ interface WrapperProps {
 /**
  * Touch long press, secondary click and the desktop hover button open the message menu.
  */
-export function ChatMessageActions({ message, checked, selectingText, playing, onSelect, onSelectText, onExitTextSelection, onReply, onCopy, onSpeak, onPin, onReact, onDialog, summaryPart, summaryShown, summaryOnly, children }: WrapperProps) {
+export function ChatMessageActions({ message, checked, selectingText, playing, onSelect, onSelectText, onExitTextSelection, onReply, onCopy, onSpeak, onPin, onReport, onReact, onDialog, summaryPart, summaryShown, summaryOnly, children }: WrapperProps) {
   const summaryModel = useSummaryModel();
   const summary = useSummary(summaryPart);
   const sharedSummary = useSharedSummary(message.id, summaryPart ? summaryPartOf(summaryPart) : "");
@@ -126,6 +130,7 @@ export function ChatMessageActions({ message, checked, selectingText, playing, o
     ...(visible ? [{ id: message.pinnedAt ? "unpin" as const : "pin" as const, label: message.pinnedAt ? t("chats.actionUnpin") : t("chats.actionPin"), run: onPin }] : []),
     ...(canForward(message) ? [{ id: "forward" as const, label: t("chats.forward"), run: () => onDialog("forward") }] : []),
     { id: "delete", label: t("common.delete"), run: () => onDialog("delete"), danger: true },
+    ...(onReport && canReport(message) ? [{ id: "report" as const, label: t("moderation.reportMessage"), run: onReport, danger: true }] : []),
     { id: "select-text", label: t("chats.actionSelectText"), run: onSelectText, disabled: !visible ||
       (!voiceText && (!message.text.trim() || !!message.sticker || !!message.callTranscript || !!message.callSummary)) },
     ...(onSpeak ? [{ id: "speak" as const, label: t("voice.speakMessage"), run: onSpeak }] : []),

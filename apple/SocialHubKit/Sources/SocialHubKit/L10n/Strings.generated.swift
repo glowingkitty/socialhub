@@ -7071,8 +7071,8 @@ extension L10n {
         public static var demoReasonSuspended: String { L10n.string("moderation.demoReasonSuspended", "Your account reached three strikes, so it is suspended until a person has reviewed it.") }
         /// This event is end-to-end encrypted. To report it, your device sends this event’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
         public static var encryptedEvent: String { L10n.string("moderation.encryptedEvent", "This event is end-to-end encrypted. To report it, your device sends this event’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
-        /// This message is end-to-end encrypted. To report it, your device sends this message’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
-        public static var encryptedMessage: String { L10n.string("moderation.encryptedMessage", "This message is end-to-end encrypted. To report it, your device sends this message’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
+        /// This message is end-to-end encrypted. To report it, your device sends this message to SocialHub, with its photos and files and its first version if it was edited, so it can be checked automatically and by a person. Nothing else from this chat is shared.
+        public static var encryptedMessage: String { L10n.string("moderation.encryptedMessage", "This message is end-to-end encrypted. To report it, your device sends this message to SocialHub, with its photos and files and its first version if it was edited, so it can be checked automatically and by a person. Nothing else from this chat is shared.") }
         /// This message request is end-to-end encrypted. To report it, your device sends this message request’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
         public static var encryptedMessageRequest: String { L10n.string("moderation.encryptedMessageRequest", "This message request is end-to-end encrypted. To report it, your device sends this message request’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.") }
         /// This post is end-to-end encrypted. To report it, your device sends this post’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.
@@ -7171,6 +7171,8 @@ extension L10n {
         public static var noticeCommentHidden: String { L10n.string("moderation.noticeCommentHidden", "A comment of yours was hidden") }
         /// Your account was frozen
         public static var noticeFrozen: String { L10n.string("moderation.noticeFrozen", "Your account was frozen") }
+        /// A message of yours breaks the guidelines
+        public static var noticeMessage: String { L10n.string("moderation.noticeMessage", "A message of yours breaks the guidelines") }
         /// A post of yours was hidden
         public static var noticePostHidden: String { L10n.string("moderation.noticePostHidden", "A post of yours was hidden") }
         /// It was reported and breaks the community guidelines: {category}.
@@ -7315,6 +7317,8 @@ extension L10n {
         public static var sourceAttemptThreat: String { L10n.string("moderation.sourceAttemptThreat", "A post stopped before publishing (a threat of violence).") }
         /// {count, plural, other {# posts stopped before publishing within 7 days.}}
         public static func sourceAttempts(count: Int) -> String { L10n.plural("moderation.sourceAttempts", count: count, english: L10n.Forms(other: "%1$lld posts stopped before publishing within 7 days."), [L10n.Arg.int(count)], countIndex: 0) }
+        /// A message of yours was reported and breaks the guidelines.
+        public static var sourceMessage: String { L10n.string("moderation.sourceMessage", "A message of yours was reported and breaks the guidelines.") }
         /// A post or comment of yours was reported and breaks the guidelines.
         public static var sourceReport: String { L10n.string("moderation.sourceReport", "A post or comment of yours was reported and breaks the guidelines.") }
         /// Interest tags the check stopped before they were shown.
@@ -7577,6 +7581,8 @@ extension L10n {
         public static var moderationFrozen: String { L10n.string("notifications.moderationFrozen", "Your account is frozen") }
         /// See why, and what you can do.
         public static var moderationFrozenBody: String { L10n.string("notifications.moderationFrozenBody", "See why, and what you can do.") }
+        /// One of your messages breaks the guidelines
+        public static var moderationMessage: String { L10n.string("notifications.moderationMessage", "One of your messages breaks the guidelines") }
         /// Your post was hidden
         public static var moderationPostHidden: String { L10n.string("notifications.moderationPostHidden", "Your post was hidden") }
         /// New message

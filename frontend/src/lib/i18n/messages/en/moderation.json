@@ -177,7 +177,7 @@
   "reportNote": "Anything else we should know? (optional)",
   "encryptedPost": "This post is end-to-end encrypted. To report it, your device sends this post’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.",
   "encryptedProfile": "This profile is end-to-end encrypted. To report it, your device sends this profile’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.",
-  "encryptedMessage": "This message is end-to-end encrypted. To report it, your device sends this message’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.",
+  "encryptedMessage": "This message is end-to-end encrypted. To report it, your device sends this message to SocialHub, with its photos and files and its first version if it was edited, so it can be checked automatically and by a person. Nothing else from this chat is shared.",
   "encryptedMessageRequest": "This message request is end-to-end encrypted. To report it, your device sends this message request’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.",
   "encryptedSticker": "This sticker is end-to-end encrypted. To report it, your device sends this sticker’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.",
   "encryptedEvent": "This event is end-to-end encrypted. To report it, your device sends this event’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared.",

@@ -150,6 +150,8 @@ extension Message {
             && (sentAt.map { Date().timeIntervalSince($0) < 86_400 } ?? false)))
     }
 
+    /// Someone else's message, view-once media included. Stickers have their own Report.
+    public var mayReport: Bool { authorId != "me" && details?.deleted != true && sticker == nil && system == nil && call == nil }
     public var mayForward: Bool { !isUnsent && details?.expiry == nil && details?.deleted != true && system == nil && call == nil }
 }
 

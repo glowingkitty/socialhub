@@ -371,7 +371,7 @@ export interface AccountFreeze {
 /** A post or comment of yours was reported and hidden (docs/specs/posting.md "Strikes"). Never names who reported it. */
 export interface ModerationNotice {
   id: string;
-  kind: "post_hidden" | "comment_hidden" | "account_frozen";
+  kind: "post_hidden" | "comment_hidden" | "message_strike" | "account_frozen";
   post_id: string;
   category: string;
   reason?: string;
@@ -393,7 +393,7 @@ export interface ModerationStrike {
   appeal_decided_at?: string | null;
   statement?: ModerationStatement;
   /** What it came from: repeated rejected posts (`attempt`), a confirmed report, or an interest tag. */
-  source?: "attempt" | "report" | "tag" | string;
+  source?: "attempt" | "report" | "message" | "tag" | string;
   /** Attempt strikes: how many rejected posts it stands for (3 within 7 days, or 1 for a threat). */
   attempts_counted?: number;
 }

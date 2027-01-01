@@ -94,7 +94,7 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
         <h3 id="moderation-notices-title">{t("moderation.hiddenPosts")}</h3>
         <ul className="moderation-notices" aria-label={t("moderation.a11yHiddenPostsComments")}>
           {notices.map((notice) => <li key={notice.id} data-notice={notice.id}>
-            <p><strong>{t(notice.kind === "account_frozen" ? "moderation.noticeFrozen" : notice.kind === "comment_hidden" ? "moderation.noticeCommentHidden" : "moderation.noticePostHidden")}</strong> · {formatDate(notice.created_at)}</p>
+            <p><strong>{t(notice.kind === "account_frozen" ? "moderation.noticeFrozen" : notice.kind === "comment_hidden" ? "moderation.noticeCommentHidden" : notice.kind === "message_strike" ? "moderation.noticeMessage" : "moderation.noticePostHidden")}</strong> · {formatDate(notice.created_at)}</p>
             {notice.kind === "account_frozen" ? <p>{t("moderation.categorySentence", { category: categoryLabel(notice.category) })}</p>
               : <p>{t("moderation.noticeReported", { category: categoryLabel(notice.category) })}</p>}
             {notice.kind === "post_hidden" ? <button type="button" className="button" onClick={() => open(notice)}>{t("moderation.seePostAppeal")}</button> : null}

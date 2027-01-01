@@ -68,6 +68,8 @@ struct ChatScreen: View {
     @State private var reply: Message?
     @State private var selection: Set<String>?
     @State private var textSelection: String?
+    /// The message whose report dialog is open (web `state.reporting`).
+    @State private var reporting: Message?
     @State private var pinIndex = 0
     @State private var jumpId: String?
     @State private var jumpCount = 0
@@ -216,6 +218,7 @@ struct ChatScreen: View {
                                 close: { if activeControls?.id == presentation { showControls(nil) } },
                                 show: { if activeControls?.id == presentation { showControls($0) } },
                                 reply: { reply = $0 }, select: { toggleSelected($0.id) }, selectText: { textSelection = $0.id },
+                                report: { reporting = $0 },
                                 react: sendReaction, submit: { action in
             try await model.runMessageAction(action, in: conversationId)
             if case .hide = action { selection = nil }
@@ -459,6 +462,18 @@ struct ChatScreen: View {
         }
         .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
             ChatMediaViewer(chatId: conversationId, start: target, close: closeViewer)
+        }
+        .coverPresentation(isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } })) {
+            if let message = reporting {
+                ReportPostDialog(kind: .message, encrypted: true, close: { reporting = nil }) { reason, note in
+                    try await model.reportMessage(message, chatId: conversationId, reason: reason, note: note)
+                    model.toast(L10n.Requests.reported)
+                }
+                .environment(model)
+                .environment(\.theme, theme)
+                .environment(\.reducedMotion, reduced)
+                .presentationBackground(.clear)
+            }
         }
         .disappearingPicker(isPresented: $disappearingOpen, chat: model.conversation(conversationId), model: model, theme: theme)
         // Disappearing messages: stamp (demo) and drop expired messages once a second.

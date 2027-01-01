@@ -246,6 +246,18 @@ extension AppModel {
         state.sendMessage(message, to: conversationId)
     }
 
+    /// Reports a received message (web ChatsPage `state.reporting`). The core adds the proof of who
+    /// wrote it (docs/specs/report-evidence.md "Chats").
+    func reportMessage(_ message: Message, chatId: String, reason: ReportReason, note: String) async throws {
+        let request = ReportRequest(kind: .message, id: message.id, reason: reason, note: note,
+                                    text: message.text, chatId: chatId, images: [])
+        if guest.isLive, let live = guest.live {
+            _ = try await live.report(request)
+        } else {
+            _ = try backend.posts.report(request)
+        }
+    }
+
     /// Reports a received sticker (web StickerMessage `send`): a message report with the text
     /// "Sticker: <alt>", the chat, and the decrypted still frame (or a static image) as evidence.
     func reportSticker(_ sticker: MessageSticker, messageId: String, chatId: String?, source: StickerSource?,
