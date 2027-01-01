@@ -1409,6 +1409,12 @@ final class LiveSessionTests: XCTestCase {
 
     func testFriendlyErrors() async {
         XCTAssertEqual(CoreError("429: message_rate_limited").code, "message_rate_limited")
+        // No place for another guest: its own sentence, not the two older codes inside it.
+        let full = CoreError("403: guest_signup_full_registration_rate_limited")
+        let noRoom = "There's no room for new guests right now. You can still sign up. What you've entered stays here."
+        XCTAssertEqual(CoreErrors.message(full), noRoom)
+        XCTAssertEqual(CoreErrors.accountMessage(full), noRoom)
+        XCTAssertEqual(CoreErrors.scanMessage(full), noRoom)
         XCTAssertEqual(CoreErrors.message(CoreError("429: message_rate_limited")), "You’re sending messages very fast. Try again in a moment.")
         XCTAssertEqual(CoreErrors.message(CoreError("429: qr_rate_limited")), "Your QR code refreshed very often. Wait a moment, then try again.")
         XCTAssertEqual(CoreErrors.message(CoreError("429: rate_limited")), "That was a lot at once. Try again in a moment.")

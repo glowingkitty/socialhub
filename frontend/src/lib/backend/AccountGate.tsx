@@ -106,6 +106,7 @@ const ACCOUNT_ERRORS: Record<string, PlainMessageKey> = {
   guest_data_requires_signup: "errors.guestDataRequiresSignup",
   username_taken: "errors.usernameTakenPickAnother",
   invalid_username: "errors.invalidUsername",
+  guest_signup_full: "errors.guestsFull", // before signup_full, which it contains
   signup_full: "errors.signupFull",
   signup_email_not_allowed: "errors.signupEmailNotAllowed",
   signup_email_domain_not_allowed: "errors.signupEmailDomainNotAllowed",

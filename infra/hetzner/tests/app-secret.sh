@@ -63,6 +63,16 @@ if APP_SECRET_TTY="$work/tty" "$kit/app-secret" billing on > "$work/out" 2>&1; t
 printf 'YES\n' > "$work/tty"
 if APP_SECRET_TTY="$work/tty" "$kit/app-secret" billing on > "$work/out" 2>&1; then fail "switch kept although the server refuses billing"; fi
 ! grep -q "SOCIALHUB_STRIPE_LIVE_ENABLED='true'" "$work/local.env" || fail "switch not rolled back"
+# The guest limit changes in the running server, only after YES, and restarts nothing.
+: > "$work/argv.log"
+printf 'no\n' > "$work/tty"
+if APP_SECRET_TTY="$work/tty" "$kit/app-secret" guest-limit set 800 > "$work/out" 2>&1; then fail "guest limit without YES"; fi
+! grep -q 'guest-limit set' "$work/argv.log" || fail "guest limit sent without YES"
+printf 'YES\n' > "$work/tty"
+APP_SECRET_TTY="$work/tty" "$kit/app-secret" guest-limit set 800 > "$work/out" 2>&1 || fail "guest limit"
+grep -q 'compose exec -T server socialhub-server guest-limit set 800 --operator' "$work/argv.log" || fail "guest limit not sent"
+! grep -q 'compose up' "$work/argv.log" || fail "guest limit restarted the stack"
+if "$kit/app-secret" guest-limit set lots > "$work/out" 2>&1; then fail "guest limit takes a word"; fi
 "$kit/app-secret" billing status > "$work/out" 2>&1
 ! grep -Eq 'GOODVALUE|HOOKVALUE' "$work/out" "$work/argv.log" || fail "status leaked a value"
 grep -q "SOCIALHUB_STRIPE_SECRET_KEY: set" "$work/out" || fail "status"

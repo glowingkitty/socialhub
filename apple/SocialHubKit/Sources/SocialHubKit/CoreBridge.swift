@@ -39,6 +39,9 @@ public enum CoreErrors {
 
     /// Computed: the sentences follow the UI language (`errors.*`, the same keys as web `errors.ts`).
     static var friendly: [(String, String)] { [
+        // No place for another guest; its code contains two older ones, so it comes first
+        // (docs/specs/guest-limit-and-numbers.md).
+        ("guest_signup_full", L10n.Errors.guestsFull),
         // Group chats (docs/specs/group-chats.md); before the generic "rate_limited".
         ("community_cloud_acknowledgment_required", L10n.Groups.communityReviewCloudWarning),
         ("community_cloud_unavailable", L10n.Groups.communityReviewUnavailable),
@@ -151,6 +154,7 @@ public enum CoreErrors {
         ("guest_data_requires_signup", L10n.Errors.guestDataRequiresSignupDevice),
         ("username_taken", L10n.Errors.usernameTakenPickAnother),
         ("invalid_username", L10n.Errors.invalidUsername),
+        ("guest_signup_full", L10n.Errors.guestsFull), // before signup_full, which it contains
         ("signup_full", L10n.Errors.signupFull),
         ("signup_email_not_allowed", L10n.Errors.signupEmailNotAllowed),
         ("signup_email_domain_not_allowed", L10n.Errors.signupEmailDomainNotAllowed),

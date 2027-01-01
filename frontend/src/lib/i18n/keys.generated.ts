@@ -1917,6 +1917,7 @@ export interface MessageParams {
   "errors.guestDailyCallLimitMinutes": undefined;
   "errors.guestDataRequiresSignup": undefined;
   "errors.guestDataRequiresSignupDevice": undefined;
+  "errors.guestsFull": undefined;
   "errors.inPersonConnectionRequired": undefined;
   "errors.interestCheckRateLimited": undefined;
   "errors.interestCheckRequired": undefined;

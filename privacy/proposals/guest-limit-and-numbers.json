@@ -1,0 +1,25 @@
+{
+  "owner_chat": "guest limit and user numbers",
+  "proposals": [
+    {
+      "layer": "database",
+      "item": "server_limits(name, value, updated_at)",
+      "reason": "the guest limit; no personal data"
+    },
+    {
+      "layer": "database",
+      "item": "daily_totals, daily_counters, operator_messages",
+      "reason": "sums per day for the operator (people, activity, storage, checks, emails, cost); no ids, names, lists or places"
+    },
+    {
+      "layer": "host",
+      "item": "discord.com webhook SOCIALHUB_NUMBERS_DISCORD_WEBHOOK",
+      "reason": "the same sums to the operator's private channel"
+    },
+    {
+      "layer": "privacy policy",
+      "item": "We count how many people use SocialHub, how much storage is used and what it costs. We keep only the totals of each day, never who.",
+      "reason": "proposed sentence, needs the owner's approval; not published"
+    }
+  ]
+}
