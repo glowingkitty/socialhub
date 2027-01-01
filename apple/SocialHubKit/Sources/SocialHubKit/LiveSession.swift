@@ -1036,7 +1036,9 @@ public final class LiveSession {
         let result = try await call("peer_cards_sync")
         // A contact entry linked to a connection took the newer "where we met" from them.
         if result["contacts_changed"] == .bool(true) { onContactsChanged?() }
-        if let revisions = result["private_image_versions"].object?.compactMapValues(\.text),
+        // A drawing counts like a new private picture.
+        let drawings = result["drawings"].object?.compactMapValues { DrawnPicture(json: $0).map { "drawing:\($0.hashValue)" } } ?? [:]
+        if let revisions = result["private_image_versions"].object?.compactMapValues(\.text).merging(drawings, uniquingKeysWith: { $1 }),
            revisions != peerPrivateImageVersions {
             peerPrivateImageVersions = revisions
             lastPeerImagePoll = clock()

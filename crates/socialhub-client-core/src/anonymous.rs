@@ -199,6 +199,7 @@ impl<T: Transport> Client<T> {
             "verification_failed"
         );
         let profile = &response["profile"];
+        let mut drawing = Value::Null;
         let shared = if let Some(key) = key.filter(|_| !profile.is_null()) {
             ensure!(profile["owner_id"] == peer["id"], "verification_failed");
             let key = crate::private_profile::parse_key(key)?;
@@ -225,12 +226,16 @@ impl<T: Transport> Client<T> {
                     }
                 }
             }
+            drawing = crate::drawn_picture::open_slot(&media["drawing"]);
+            if self.state["peer_drawings"][&peer_id].is_null() {
+                self.remember_peer_drawing(&peer_id, &drawing);
+            }
             self.persist()?;
             shared
         } else {
             Value::Null
         };
-        Ok(json!({"ticket":response["ticket"],"peer":peer,"shared":shared}))
+        Ok(json!({"ticket":response["ticket"],"peer":peer,"shared":shared,"drawing":drawing}))
     }
 
     pub fn redeem_connection_code(

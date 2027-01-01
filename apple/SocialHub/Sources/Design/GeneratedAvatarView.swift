@@ -1,6 +1,7 @@
 // Generated default avatars (docs/specs/generated-avatars.md): the identicon of a person's public
 // key (SocialHubKit `GeneratedAvatar`), drawn natively with the web SVG's geometry: palette
 // background, white 20 × 20 cells from (30, 30) on a 160 × 160 tile, all cells in one path.
+// Shown only if the drawings are missing; otherwise the automatic drawing of the same key.
 // Like the web `<img>` with `object-fit: cover`, the tile covers its frame, centred.
 //
 // Web counterparts: frontend/src/lib/generated-avatar.ts (generatedAvatarSvg),
@@ -27,16 +28,22 @@ struct GeneratedAvatarCells: Shape {
     }
 }
 
-/// Fills its frame with the generated avatar of `personId` (the host clips it, like a photo).
+/// Fills its frame with the drawing of `personId`: the chosen one (Lockdown mode), else the
+/// automatic one of their key (version 2, docs/specs/drawn-pictures.md) (the host clips it, like a photo).
 struct GeneratedAvatarFill: View {
     let personId: String
 
     var body: some View {
-        let avatar = GeneratedAvatar.forPerson(personId)
-        Color.hex(avatar.backgroundRGB)
-            .overlay { GeneratedAvatarCells(avatar: avatar).fill(Color.white) }
-            .clipped()
-            .accessibilityHidden(true)
+        if let picture = DrawnPictures.shared.picture(personId)
+            ?? DrawnArt.bundled?.automatic(IdentityKeys.shared.keyBytes(personId) ?? GeneratedAvatar.fallbackKey(personId)) {
+            DrawnPictureFill(picture: picture).clipped()
+        } else {
+            let avatar = GeneratedAvatar.forPerson(personId)
+            Color.hex(avatar.backgroundRGB)
+                .overlay { GeneratedAvatarCells(avatar: avatar).fill(Color.white) }
+                .clipped()
+                .accessibilityHidden(true)
+        }
     }
 }
 

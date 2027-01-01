@@ -101,12 +101,29 @@ extension AppModel {
             }
             applyLockdownDevice(on)
             finishLockdown()
+            if !on { await guest.live?.endDrawnPicture() }
             if on, appLock.codeState == nil, !AppLockController.testing { codeSetupOpen = true }
         } else {
             LockdownLogic.setDemoOn(on)
             applyLockdownDevice(on)
+            if !on { DrawnPictures.shared.setOwn(nil) }
         }
         return true
+    }
+
+    /// Uses a drawing instead of a picture; turns Lockdown mode on first if it isn't.
+    func useDrawing(_ picture: DrawnPicture) async -> Bool {
+        if !lockdownOn, !(await setLockdown(true, places: .keep)) { return false }
+        guard let live = guest.live else {
+            DrawnPictures.shared.setOwn(picture)
+            return true
+        }
+        do {
+            try await live.setDrawnPicture(picture)
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Sends what an open switch still needs, each ordinary setting through its usual command, spaced

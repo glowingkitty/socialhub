@@ -4587,6 +4587,11 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
   both ask for one when lockdown turns on; Apple keeps it in the Keychain, the web is the
   browser's app lock (PIN) set to lock immediately. "Forgot code" uses the existing "Log out"
   label; the core's sign-out still forgets its own journal.
+- Drawings instead of a face photo in Lockdown mode (docs/specs/drawn-pictures.md):
+  `DrawnPictureSheet`, `DrawnPicturePicker` and `DrawnPersonEditor` draw the web's
+  `drawings.json`; the kit's `DrawnPictures` holds who is shown as a drawing, `GeneratedAvatarFill`
+  draws it, and without a choice the automatic drawing of the key. The Watch only shows them. Tests:
+  `DrawnPictureUITests`, `SignupFlowUITests`, kit `DrawnPictureTests`. Parity: no differences.
 - Lockdown mode in the refined design (docs/specs/lockdown.md; screens approved on 25 Dec 2026):
   `LockdownSheet.swift` draws the steps of the kit's `LockdownSheetFlow`, `LockdownNotice` says why
   something isn't possible ("Not in lockdown mode"). `AppModel.refusedInLockdown(_:)` decides on the

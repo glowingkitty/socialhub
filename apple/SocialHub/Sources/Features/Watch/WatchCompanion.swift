@@ -1,6 +1,7 @@
 // Optional pairing and call handoff. Watch data and messages use the watch's own connection.
 #if os(iOS)
 import Foundation
+import SwiftUI
 import UIKit
 import WatchConnectivity
 import SocialHubKit
@@ -65,7 +66,8 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
         let shown = Set(ordered.map(\.id))
         let people = ordered + model.state.people.filter { !shown.contains($0.id) }
         let snapshot = WatchPeopleSnapshot.make(account: account, people: people, filters: model.peopleFilterPreferences) { person in
-            ProfileImageStore.shared.data(person.avatar).flatMap(Self.thumbnail)
+            if let drawing = DrawnPictures.shared.picture(person.id) { return Self.thumbnail(drawing) }
+            return ProfileImageStore.shared.data(person.avatar).flatMap(Self.thumbnail)
         }
         guard let data = try? snapshot.encoded() else { return }
         // Unchanged except for the time: nothing to send.
@@ -85,6 +87,14 @@ final class WatchCompanion: NSObject, WCSessionDelegate {
             try? FileManager.default.removeItem(at: transfer.file.fileURL)
         }
         session.transferFile(url, metadata: ["kind": "people"])
+    }
+
+    /// The same for somebody shown as a drawing.
+    static func thumbnail(_ drawing: DrawnPicture) -> Data? {
+        let edge = CGFloat(WatchPeopleSnapshot.thumbSize)
+        let renderer = ImageRenderer(content: DrawnPictureFill(picture: drawing).frame(width: edge, height: edge))
+        renderer.scale = 1
+        return renderer.uiImage?.jpegData(compressionQuality: 0.7)
     }
 
     /// A small JPEG of an already decrypted profile picture (longest edge `thumbSize` px).

@@ -1,0 +1,106 @@
+{
+  "v": 2,
+  "about": "Automatic drawing of a key (docs/specs/drawn-pictures.md): key = hex input bytes. Checked by Rust, TypeScript and Swift tests.",
+  "vectors": [
+    {
+      "key": "",
+      "thing": "rainBoots",
+      "background": "teal"
+    },
+    {
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "thing": "lighthouse",
+      "background": "teal"
+    },
+    {
+      "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "thing": "umbrella",
+      "background": "night"
+    },
+    {
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "thing": "campfire",
+      "background": "forest"
+    },
+    {
+      "key": "b19057bc6559b496db66e2c808df28884e738f92b7535ac96485298d20e70444",
+      "thing": "teapot",
+      "background": "forest"
+    },
+    {
+      "key": "3cd25717c484228f0b7212e6d9779fe05e4500b301a10154211ad39553a7ec79",
+      "thing": "cactus",
+      "background": "rose"
+    },
+    {
+      "key": "a75d7db92f548f78c40446d447d24d0e7af022fec817b4d21e35a871c6b21540",
+      "thing": "lantern",
+      "background": "teal"
+    },
+    {
+      "key": "f8708af492f746cd898a6be96f7bf1ccf6fb50a60cc3b8987508967c313090bc",
+      "thing": "cactus",
+      "background": "ochre"
+    },
+    {
+      "key": "acacfb97fbc1536224bf21baa3608ae34e87390a7c2f8b5fd203975de3228967",
+      "thing": "guitar",
+      "background": "rose"
+    },
+    {
+      "key": "8e1ff1dea91335e4b5df8bffe848bca8ee64fb288c3c474f97bbbadbef913f54",
+      "thing": "drum",
+      "background": "plum"
+    },
+    {
+      "key": "56bde695d1335ad247466cc72481caec11845f6042de6430f0d24a42f07c25e5",
+      "thing": "hedgehog",
+      "background": "sky"
+    },
+    {
+      "key": "e180d0eff50897a8bb55a1704d70d5539fea008983aa924feff423174974a692",
+      "thing": "camera",
+      "background": "clay"
+    },
+    {
+      "key": "9ff09ac8727bdb16afcb0baf7f885fe3cfa02961702f2d1dc9ec78178099fdfa",
+      "thing": "bicycle",
+      "background": "ocean"
+    },
+    {
+      "key": "e31eeb68c61b58ce365f3ef77af6fd30ca5f2a271d5e76e7800a91995d3204cb",
+      "thing": "tram",
+      "background": "rose"
+    },
+    {
+      "key": "b89a62ec55840246c4e69f652de49cf3842432ccdb315b1bfbddc163db5972fe",
+      "thing": "hedgehog",
+      "background": "ochre"
+    },
+    {
+      "key": "624c2483820a7aee7eed8efb4288a3c0e29a5a157843c4c8e8629f9b41d71c2e",
+      "thing": "ladybird",
+      "background": "plum"
+    },
+    {
+      "key": "736f6369616c6875622d706572736f6e2f6d65",
+      "thing": "submarine",
+      "background": "ocean"
+    },
+    {
+      "key": "736f6369616c6875622d706572736f6e2f6d6172636f",
+      "thing": "butterfly",
+      "background": "night"
+    },
+    {
+      "key": "736f6369616c6875622d706572736f6e2f616363743a336632613963",
+      "thing": "pineapple",
+      "background": "ocean"
+    },
+    {
+      "key": "736f6369616c6875622d706572736f6e2f7075626c69632d707265766965773a6f6e65",
+      "thing": "pineapple",
+      "background": "rose"
+    }
+  ]
+}

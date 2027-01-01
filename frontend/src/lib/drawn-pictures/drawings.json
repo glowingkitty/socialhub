@@ -1,0 +1,1486 @@
+{
+  "about": "The drawings people can have instead of a picture (docs/specs/drawn-pictures.md). Original art of this project; the one definition for web and Apple.",
+  "size": 100,
+  "colours": {
+    "background": {
+      "forest": {"plain": "#2f5d46", "deep": "#264d3a", "light": "#3f7d5a"},
+      "ocean": {"plain": "#1d5f86", "deep": "#174d6e", "light": "#3c86ad"},
+      "plum": {"plain": "#6f4785", "deep": "#5d3a71", "light": "#8f66a6"},
+      "night": {"plain": "#2b3a6b", "deep": "#212d57", "light": "#4a5b96"},
+      "clay": {"plain": "#b4553b", "deep": "#9a4630", "light": "#cf7558"},
+      "ochre": {"plain": "#b07c22", "deep": "#97691a", "light": "#cb9a42"},
+      "rose": {"plain": "#a8486a", "deep": "#8f3a58", "light": "#c56c8b"},
+      "teal": {"plain": "#1b7377", "deep": "#155f63", "light": "#3f979a"},
+      "sky": {"plain": "#5a93bd", "deep": "#4b80a8", "light": "#83b3d6"},
+      "cocoa": {"plain": "#6e4d3b", "deep": "#5b3e2f", "light": "#8d6a56"}
+    },
+    "skin": {"1": "#f7d7c0", "2": "#f0c3a0", "3": "#e0a97f", "4": "#c98d63", "5": "#a9714a", "6": "#8a5636", "7": "#6a3f28", "8": "#4f2e1f"},
+    "hair": {
+      "black": "#1d1512",
+      "brown": "#5a3422",
+      "chest": "#8a4a2b",
+      "blond": "#e0b45c",
+      "red": "#c2562c",
+      "grey": "#b9b2ab",
+      "white": "#ece6de",
+      "pink": "#e58aa8",
+      "teal": "#3fa39a",
+      "violet": "#8d6bc4"
+    }
+  },
+  "patterns": {
+    "trees": [{"d": "M0 -26L15 0H7L20 22H-20L-7 0H-15ZM-3 22H3V32H-3Z", "fill": "@light"}],
+    "waves": [{"d": "M-26 0Q-13 -14 0 0T26 0M-26 14Q-13 0 0 14T26 14", "stroke": "@light", "width": 5, "round": true}],
+    "hills": [{"d": "M-30 14Q-15 -16 0 14Q15 -8 30 14Z", "fill": "@light"}],
+    "cups": [{"d": "M-14 -8H12V4Q12 14 -1 14T-14 4Z", "fill": "@light"}, {"d": "M13 -4Q22 -3 12 6", "stroke": "@light", "width": 3, "round": true}],
+    "stars": [{"d": "M0 -13L3.6 -3.6L13 0L3.6 3.6L0 13L-3.6 3.6L-13 0L-3.6 -3.6Z", "fill": "@light"}],
+    "clouds": [{"d": "M-22 8A9 9 0 0 1 -14 -6A13 13 0 0 1 10 -8A10 10 0 0 1 22 8Z", "fill": "@light"}],
+    "grass": [{"d": "M-12 12Q-9 -8 -6 12M-1 12Q2 -14 5 12M9 12Q12 -4 15 12", "stroke": "@light", "width": 4, "round": true}],
+    "leaves": [{"d": "M-14 12C-16 -8 0 -16 15 -14C16 2 6 14 -14 12Z", "fill": "@light"}, {"d": "M-18 16L4 -4", "stroke": "@light", "width": 3, "round": true}],
+    "fish": [{"d": "M-18 0Q-6 -13 9 0L18 -8V8L9 0Q-6 13 -18 0Z", "fill": "@light"}],
+    "snow": [{"d": "M0 -13V13M-11 -6.5L11 6.5M-11 6.5L11 -6.5", "stroke": "@light", "width": 3.6, "round": true}],
+    "bubbles": [{"circle": [-5, 3, 8], "fill": "@light"}, {"circle": [9, -7, 4.6], "fill": "@light"}],
+    "honeycomb": [{"d": "M0 -13L11.5 -6.5V6.5L0 13L-11.5 6.5V-6.5Z", "stroke": "@light", "width": 4, "round": true}],
+    "flowers": [
+      {"circle": [9, 0, 6.4], "fill": "@light"},
+      {"circle": [2.8, 8.6, 6.4], "fill": "@light"},
+      {"circle": [-7.3, 5.3, 6.4], "fill": "@light"},
+      {"circle": [-7.3, -5.3, 6.4], "fill": "@light"},
+      {"circle": [2.8, -8.6, 6.4], "fill": "@light"}
+    ],
+    "shells": [{"d": "M0 13L-15 -2A15 13 0 0 1 15 -2Z", "fill": "@light"}],
+    "drops": [{"d": "M0 -14C8 -3 10 2 10 6A10 10 0 0 1 -10 6C-10 2 -8 -3 0 -14Z", "fill": "@light"}],
+    "houses": [{"d": "M-15 0L0 -14L15 0H11V14H-11V0Z", "fill": "@light"}],
+    "notes": [{"circle": [-7, 9, 6], "fill": "@light"}, {"d": "M-2 9V-12L12 -8", "stroke": "@light", "width": 4, "round": true}],
+    "hearts": [{"d": "M0 13C-20 -1 -13 -14 -5 -12Q-1 -11 0 -6Q1 -11 5 -12C13 -14 20 -1 0 13Z", "fill": "@light"}],
+    "seeds": [{"ellipse": [-7, -3, 3.6, 7], "fill": "@light", "turn": [20, -7, -3]}, {"ellipse": [8, 5, 3.6, 7], "fill": "@light", "turn": [-20, 8, 5]}],
+    "bolts": [{"d": "M4 -16L-10 3H-1L-4 16L10 -4H1Z", "fill": "@light"}],
+    "dots": [{"circle": [0, 0, 9], "fill": "@light"}]
+  },
+  "things": {
+    "place": [9, 9, 0.82, 0.82],
+    "all": [
+      {
+        "id": "fox",
+        "pattern": "trees",
+        "backgrounds": ["forest", "teal", "night", "ocean", "plum"],
+        "shapes": [
+          {"d": "M22 24L40 40H60L78 24L80 52C80 68 64 82 50 86C36 82 20 68 20 52Z", "fill": "#e8763a"},
+          {"d": "M27 32L37 42L28 48Z", "fill": "#7a2f14"},
+          {"d": "M73 32L63 42L72 48Z", "fill": "#7a2f14"},
+          {"d": "M20 54C32 54 42 62 50 86C36 82 20 70 20 54ZM80 54C68 54 58 62 50 86C64 82 80 70 80 54Z", "fill": "#fff3e4"},
+          {"d": "M45 78L50 86L55 78Q50 74 45 78Z", "fill": "#2a1b14"},
+          {"circle": [37, 55, 10], "fill": "#fff3e4", "stroke": "#2a1b14", "width": 3, "fillOpacity": 0.35},
+          {"circle": [63, 55, 10], "fill": "#fff3e4", "stroke": "#2a1b14", "width": 3, "fillOpacity": 0.35},
+          {"d": "M47 54Q50 51 53 54", "stroke": "#2a1b14", "width": 3},
+          {"circle": [37, 56, 3.4], "fill": "#2a1b14"},
+          {"circle": [63, 56, 3.4], "fill": "#2a1b14"}
+        ]
+      },
+      {
+        "id": "whale",
+        "pattern": "waves",
+        "backgrounds": ["ocean", "clay", "ochre", "rose", "plum"],
+        "shapes": [
+          {
+            "d": "M14 58C14 40 32 32 50 34C66 36 72 48 78 48C84 48 84 40 78 34C86 34 90 38 91 44C94 38 98 38 99 40C98 50 92 56 88 62C80 76 62 80 44 78C26 76 14 72 14 58Z",
+            "fill": "#8cc7e6"
+          },
+          {"d": "M16 64C26 70 48 70 66 68C58 78 48 79 40 78C26 76 18 72 16 64Z", "fill": "#fff3e4"},
+          {"circle": [30, 55, 3.4], "fill": "#17324d"},
+          {"d": "M20 63Q26 68 33 65", "stroke": "#17324d", "width": 2.4, "round": true},
+          {"d": "M42 30C42 22 36 20 32 22M42 30C42 20 50 18 53 22M42 32V24", "stroke": "#fff3e4", "width": 3.4, "round": true}
+        ]
+      },
+      {
+        "id": "bicycle",
+        "pattern": "hills",
+        "backgrounds": ["ochre", "sky", "teal", "ocean", "plum"],
+        "shapes": [
+          {"circle": [28, 64, 16], "stroke": "#2a1b14", "width": 4},
+          {"circle": [73, 64, 16], "stroke": "#2a1b14", "width": 4},
+          {"d": "M28 64L42 40H64L50 64ZM42 40L50 64M64 40L73 64M64 40L61 31H70M42 40L39 33M33 33H45", "stroke": "#d9343a", "width": 4.6, "round": true},
+          {"circle": [50, 64, 4.5], "fill": "#2a1b14"}
+        ]
+      },
+      {
+        "id": "cactus",
+        "pattern": "hills",
+        "backgrounds": ["clay", "rose", "ochre", "night", "plum"],
+        "shapes": [
+          {"rect": [41, 24, 18, 50, 9], "fill": "#3f8f5e"},
+          {"d": "M41 56H32A7 7 0 0 1 25 49V42M59 50H68A7 7 0 0 0 75 43V36", "stroke": "#3f8f5e", "width": 10, "round": true},
+          {"d": "M47 34V38M53 42V46M47 50V54M53 60V64", "stroke": "#d8f0c8", "width": 1.8, "round": true},
+          {"circle": [50, 17, 5], "fill": "#ff9fb8"},
+          {"circle": [44, 22, 5], "fill": "#ff9fb8"},
+          {"circle": [56, 22, 5], "fill": "#ff9fb8"},
+          {"circle": [50, 21, 3.4], "fill": "#ffd166"},
+          {"d": "M32 70H68L64 90H36Z", "fill": "#fff3e4"},
+          {"d": "M30 68H70V75H30Z", "fill": "#f2d9bd"}
+        ]
+      },
+      {
+        "id": "teapot",
+        "pattern": "cups",
+        "backgrounds": ["plum", "night", "ocean", "forest", "teal"],
+        "shapes": [
+          {"d": "M28 48C28 38 38 34 50 34S72 38 72 48C76 62 68 78 50 78S24 62 28 48Z", "fill": "#ffd166"},
+          {"d": "M72 48C84 44 90 52 84 62C80 68 74 68 71 66", "stroke": "#ffd166", "width": 6},
+          {"d": "M29 56C20 56 20 44 10 42", "stroke": "#ffd166", "width": 8, "round": true},
+          {"d": "M38 35Q50 26 62 35Z", "fill": "#e4a83a"},
+          {"circle": [50, 27, 4.6], "fill": "#e4a83a"},
+          {"d": "M34 60Q42 54 50 60T66 60", "stroke": "#d9694a", "width": 4},
+          {"d": "M8 34Q4 28 8 23T8 12", "stroke": "#fff3e4", "width": 3, "round": true}
+        ]
+      },
+      {
+        "id": "owl",
+        "pattern": "stars",
+        "backgrounds": ["night", "ocean", "teal", "forest", "sky"],
+        "shapes": [
+          {"d": "M26 34L34 26Q50 20 66 26L74 34V62Q74 86 50 86T26 62Z", "fill": "#a9713f"},
+          {"d": "M36 60Q50 52 64 60Q64 80 50 80T36 60Z", "fill": "#e9c79a"},
+          {"circle": [39, 44, 12], "fill": "#fff3e4"},
+          {"circle": [61, 44, 12], "fill": "#fff3e4"},
+          {"circle": [40, 45, 5.4], "fill": "#17203f"},
+          {"circle": [60, 45, 5.4], "fill": "#17203f"},
+          {"d": "M46 52H54L50 60Z", "fill": "#ffb347"},
+          {"d": "M42 66Q45 70 48 66M52 66Q55 70 58 66M47 73Q50 77 53 73", "stroke": "#a9713f", "width": 2.4}
+        ]
+      },
+      {
+        "id": "balloon",
+        "pattern": "clouds",
+        "backgrounds": ["sky", "teal", "ocean", "ochre", "rose"],
+        "shapes": [
+          {"d": "M50 12C70 12 80 26 78 42C76 54 62 62 58 70H42C38 62 24 54 22 42C20 26 30 12 50 12Z", "fill": "#e4572e"},
+          {"d": "M50 12C60 12 64 26 63 42C62 54 55 62 53 70H47C45 62 38 54 37 42C36 26 40 12 50 12Z", "fill": "#fff3e4"},
+          {"d": "M43 70L45 78M57 70L55 78", "stroke": "#5a3a24", "width": 2},
+          {"rect": [43, 77, 14, 11, 3], "fill": "#8a5a34"}
+        ]
+      },
+      {
+        "id": "mushroom",
+        "pattern": "grass",
+        "backgrounds": ["forest", "teal", "ocean", "sky", "night"],
+        "shapes": [
+          {"d": "M40 52H60Q58 70 63 84H37Q42 70 40 52Z", "fill": "#fff3e4"},
+          {"d": "M14 54C14 30 32 18 50 18S86 30 86 54Q68 62 50 62T14 54Z", "fill": "#d9343a"},
+          {"ellipse": [36, 36, 7, 6], "fill": "#fff3e4"},
+          {"ellipse": [60, 31, 6, 5], "fill": "#fff3e4"},
+          {"ellipse": [70, 46, 7, 5.4], "fill": "#fff3e4"},
+          {"ellipse": [47, 51, 6, 4.6], "fill": "#fff3e4"},
+          {"ellipse": [25, 50, 4.4, 3.6], "fill": "#fff3e4"},
+          {"d": "M28 86Q32 74 34 86M66 86Q70 72 73 86", "stroke": "#9fd48a", "width": 4, "round": true}
+        ]
+      },
+      {
+        "id": "lighthouse",
+        "pattern": "waves",
+        "backgrounds": ["ocean", "night", "teal", "sky", "forest"],
+        "shapes": [
+          {"d": "M10 88Q50 70 90 88V100H10Z", "fill": "#8a6a52"},
+          {"d": "M40 36H60L66 80H34Z", "fill": "#fff3e4"},
+          {"d": "M38.6 46H61.4L62.8 56H37.2ZM35.8 66H64.2L65.6 76H34.4Z", "fill": "#d9343a"},
+          {"rect": [41, 24, 18, 13, 2], "fill": "#ffd166"},
+          {"d": "M37 25L50 13L63 25Z", "fill": "#d9343a"},
+          {"d": "M41 27L14 20V38L41 33ZM59 27L86 20V38L59 33Z", "fill": "#ffe9a8"}
+        ]
+      },
+      {
+        "id": "sailingBoat",
+        "pattern": "waves",
+        "backgrounds": ["sky", "teal", "ocean", "night", "ochre"],
+        "shapes": [
+          {"d": "M50 14V62H22Q42 44 50 14Z", "fill": "#fff3e4"},
+          {"d": "M54 22V62H76Q70 38 54 22Z", "fill": "#ffb347"},
+          {"d": "M52 12V68", "stroke": "#7a4a2c", "width": 3.6, "round": true},
+          {"d": "M18 66H84Q78 84 64 84H36Q24 84 18 66Z", "fill": "#d9343a"},
+          {"rect": [24, 71, 54, 4, 2], "fill": "#fff3e4"}
+        ]
+      },
+      {
+        "id": "snail",
+        "pattern": "leaves",
+        "backgrounds": ["forest", "teal", "ocean", "night", "sky"],
+        "shapes": [
+          {"d": "M12 80Q14 70 28 70H66Q74 70 74 54V46H84V60Q84 82 66 82H18Q12 82 12 80Z", "fill": "#f0c08a"},
+          {"circle": [44, 52, 24], "fill": "#d9694a"},
+          {"d": "M44 52Q44 46 50 47Q58 50 54 59Q46 68 35 60Q28 47 39 38Q52 31 62 43", "stroke": "#fff3e4", "width": 4, "round": true},
+          {"d": "M76 46L73 33M82 46L86 34", "stroke": "#f0c08a", "width": 4, "round": true},
+          {"circle": [73, 32, 3.6], "fill": "#2a1b14"},
+          {"circle": [86, 33, 3.6], "fill": "#2a1b14"},
+          {"d": "M74.4 61Q78 64.6 81.6 61", "stroke": "#2a1b14", "width": 2.4, "round": true}
+        ]
+      },
+      {
+        "id": "hedgehog",
+        "pattern": "leaves",
+        "backgrounds": ["forest", "sky", "teal", "ochre", "ocean"],
+        "shapes": [
+          {"d": "M20 70L14 60L22 56L16 44L27 44L26 32L37 36L41 24L49 33L58 25L62 36L71 36L69 47L76 52V74H24Z", "fill": "#6b4530"},
+          {"d": "M50 76Q50 52 68 52Q80 54 90 66Q88 76 74 77Z", "fill": "#f0cfa0"},
+          {"circle": [90, 66, 4], "fill": "#2a1b14"},
+          {"circle": [71, 61, 3.2], "fill": "#2a1b14"},
+          {"d": "M76.4 69Q80 72.6 83.6 69", "stroke": "#2a1b14", "width": 2.4, "round": true},
+          {"ellipse": [36, 79, 7, 4], "fill": "#f0cfa0"},
+          {"ellipse": [62, 79, 7, 4], "fill": "#f0cfa0"}
+        ]
+      },
+      {
+        "id": "cat",
+        "pattern": "fish",
+        "backgrounds": ["plum", "ocean", "teal", "night", "forest"],
+        "shapes": [
+          {"d": "M24 22L38 34H62L76 22L79 54Q78 82 50 82T21 54Z", "fill": "#f0a24a"},
+          {"d": "M29 31L37 38L29 44ZM71 31L63 38L71 44Z", "fill": "#ffd9b0"},
+          {"d": "M50 34V44M42 35L43 42M58 35L57 42", "stroke": "#c46d22", "width": 4, "round": true},
+          {"ellipse": [50, 66, 15, 11], "fill": "#fff3e4"},
+          {"circle": [37, 54, 4], "fill": "#2a1b14"},
+          {"circle": [63, 54, 4], "fill": "#2a1b14"},
+          {"d": "M46 60H54L50 65Z", "fill": "#d9596a"},
+          {"d": "M42 66Q46 70 50 66", "stroke": "#2a1b14", "width": 2.4, "round": true},
+          {"d": "M50 66Q54 70 58 66", "stroke": "#2a1b14", "width": 2.4, "round": true},
+          {"d": "M12 58L28 61M12 68L28 67M88 58L72 61M88 68L72 67", "stroke": "#fff3e4", "width": 2, "round": true}
+        ]
+      },
+      {
+        "id": "penguin",
+        "pattern": "snow",
+        "backgrounds": ["sky", "ochre", "clay", "rose", "teal"],
+        "shapes": [
+          {"ellipse": [50, 54, 27, 33], "fill": "#22304d"},
+          {"ellipse": [50, 60, 18, 25], "fill": "#fff3e4"},
+          {"d": "M31 38Q34 26 50 34Q66 26 69 38Q67 50 50 50T31 38Z", "fill": "#fff3e4"},
+          {"circle": [41, 39, 3.2], "fill": "#2a1b14"},
+          {"circle": [59, 39, 3.2], "fill": "#2a1b14"},
+          {"d": "M44 44H56L50 51Z", "fill": "#ffb347"},
+          {"d": "M27 53Q50 63 73 53L74 61Q50 71 26 61Z", "fill": "#d9343a"},
+          {"rect": [58, 60, 9, 20, 3], "fill": "#d9343a"},
+          {"ellipse": [39, 87, 9, 4], "fill": "#ffb347"},
+          {"ellipse": [61, 87, 9, 4], "fill": "#ffb347"}
+        ]
+      },
+      {
+        "id": "turtle",
+        "pattern": "waves",
+        "backgrounds": ["ocean", "night", "plum", "rose", "clay"],
+        "shapes": [
+          {"ellipse": [80, 50, 13, 11], "fill": "#8fc46f"},
+          {"ellipse": [27, 74, 9, 7], "fill": "#8fc46f", "turn": [-20, 27, 74]},
+          {"ellipse": [60, 75, 9, 7], "fill": "#8fc46f", "turn": [20, 60, 75]},
+          {"d": "M10 66Q12 34 42 34T74 66Z", "fill": "#3f7d4e"},
+          {"d": "M42 40L52 48L48 60H36L32 48Z", "fill": "#6fae6d"},
+          {"d": "M32 48L20 50M52 48L64 50M36 60L32 66M48 60L52 66", "stroke": "#6fae6d", "width": 3, "round": true},
+          {"rect": [8, 64, 68, 7, 3.5], "fill": "#e0c07a"},
+          {"circle": [84, 47, 3], "fill": "#2a1b14"},
+          {"d": "M81 54Q85 58 89 54", "stroke": "#2a1b14", "width": 2.4, "round": true}
+        ]
+      },
+      {
+        "id": "octopus",
+        "pattern": "bubbles",
+        "backgrounds": ["ocean", "night", "teal", "ochre", "forest"],
+        "shapes": [
+          {"d": "M30 60Q22 78 15.6 82", "stroke": "#f0798a", "width": 8, "round": true},
+          {"d": "M41 60Q37 78 33.8 82", "stroke": "#f0798a", "width": 8, "round": true},
+          {"d": "M59 60Q63 78 66.2 82", "stroke": "#f0798a", "width": 8, "round": true},
+          {"d": "M70 60Q78 78 84.4 82", "stroke": "#f0798a", "width": 8, "round": true},
+          {"d": "M50 62V86", "stroke": "#f0798a", "width": 8, "round": true},
+          {"d": "M24 46Q24 16 50 16T76 46Q78 68 50 68T22 60Z", "fill": "#f0798a"},
+          {"circle": [41, 46, 4.2], "fill": "#2a1b14"},
+          {"circle": [59, 46, 4.2], "fill": "#2a1b14"},
+          {"d": "M44 54Q50 60 56 54", "stroke": "#2a1b14", "width": 2.4, "round": true},
+          {"circle": [35, 28, 3.4], "fill": "#ffb3bd"},
+          {"circle": [44, 23, 2.6], "fill": "#ffb3bd"},
+          {"circle": [33, 54, 3.6], "fill": "#ffa3b0"},
+          {"circle": [67, 54, 3.6], "fill": "#ffa3b0"}
+        ]
+      },
+      {
+        "id": "bee",
+        "pattern": "honeycomb",
+        "backgrounds": ["sky", "forest", "plum", "teal", "rose"],
+        "shapes": [
+          {"ellipse": [40, 32, 13, 18], "fill": "#dcefff", "turn": [-24, 40, 32]},
+          {"ellipse": [59, 31, 12, 17], "fill": "#dcefff", "turn": [18, 59, 31]},
+          {"ellipse": [50, 58, 31, 22], "fill": "#ffd166"},
+          {"d": "M39 38Q45 36 49 36V80Q43 80 39 78ZM58 37Q64 39 68 41V75Q63 78 58 79Z", "fill": "#2a1b14"},
+          {"d": "M80 54L90 58L80 63Z", "fill": "#2a1b14"},
+          {"circle": [29, 55, 3.4], "fill": "#2a1b14"},
+          {"d": "M24 62Q28 66 32 62", "stroke": "#2a1b14", "width": 2.4, "round": true},
+          {"d": "M25 41Q20 32 14 33M32 38Q30 28 24 25", "stroke": "#2a1b14", "width": 2.6, "round": true}
+        ]
+      },
+      {
+        "id": "butterfly",
+        "pattern": "flowers",
+        "backgrounds": ["forest", "night", "ocean", "teal", "plum"],
+        "shapes": [
+          {"d": "M48 46Q30 12 14 26Q8 46 48 54ZM52 46Q70 12 86 26Q92 46 52 54Z", "fill": "#ff8f5a"},
+          {"d": "M48 54Q20 54 22 72Q32 88 48 60ZM52 54Q80 54 78 72Q68 88 52 60Z", "fill": "#ffd166"},
+          {"circle": [27, 34, 6], "fill": "#fff3e4"},
+          {"circle": [73, 34, 6], "fill": "#fff3e4"},
+          {"circle": [34, 69, 4.6], "fill": "#d9596a"},
+          {"circle": [66, 69, 4.6], "fill": "#d9596a"},
+          {"rect": [47, 36, 6, 42, 3], "fill": "#2a1b14"},
+          {"d": "M49 37Q44 24 38 22M51 37Q56 24 62 22", "stroke": "#2a1b14", "width": 2.6, "round": true}
+        ]
+      },
+      {
+        "id": "ladybird",
+        "pattern": "grass",
+        "backgrounds": ["forest", "sky", "teal", "ocean", "plum"],
+        "shapes": [
+          {"d": "M22 46L12 40M20 60H9M24 72L14 80M78 46L88 40M80 60H91M76 72L86 80", "stroke": "#2a1b14", "width": 4, "round": true},
+          {"circle": [50, 32, 16], "fill": "#2a1b14"},
+          {"ellipse": [50, 58, 31, 29], "fill": "#d9343a"},
+          {"d": "M50 31V86", "stroke": "#2a1b14", "width": 3.6, "round": true},
+          {"circle": [35, 48, 5.4], "fill": "#2a1b14"},
+          {"circle": [65, 48, 5.4], "fill": "#2a1b14"},
+          {"circle": [31, 65, 5.4], "fill": "#2a1b14"},
+          {"circle": [69, 65, 5.4], "fill": "#2a1b14"},
+          {"circle": [42, 75, 5.4], "fill": "#2a1b14"},
+          {"circle": [58, 75, 5.4], "fill": "#2a1b14"},
+          {"circle": [43, 24, 3.6], "fill": "#fff3e4"},
+          {"circle": [57, 24, 3.6], "fill": "#fff3e4"},
+          {"d": "M42 18L36 10M58 18L64 10", "stroke": "#2a1b14", "width": 2.6, "round": true}
+        ]
+      },
+      {
+        "id": "crab",
+        "pattern": "shells",
+        "backgrounds": ["teal", "ocean", "night", "sky", "forest"],
+        "shapes": [
+          {"d": "M26 64L13 70M28 72L17 82M74 64L87 70M72 72L83 82M25 56Q14 50 17 38M75 56Q86 50 83 38", "stroke": "#d9493a", "width": 5, "round": true},
+          {"d": "M17 40Q6 32 13 20L18 29L25 21Q31 34 17 40ZM83 40Q94 32 87 20L82 29L75 21Q69 34 83 40Z", "fill": "#e8604a"},
+          {"ellipse": [50, 63, 28, 19], "fill": "#e8604a"},
+          {"d": "M42 47V38M58 47V38", "stroke": "#e8604a", "width": 4, "round": true},
+          {"circle": [42, 36, 5.4], "fill": "#fff3e4"},
+          {"circle": [58, 36, 5.4], "fill": "#fff3e4"},
+          {"circle": [42, 36, 2.6], "fill": "#2a1b14"},
+          {"circle": [58, 36, 2.6], "fill": "#2a1b14"},
+          {"d": "M42 64Q50 72 58 64", "stroke": "#2a1b14", "width": 2.4, "round": true}
+        ]
+      },
+      {
+        "id": "frog",
+        "pattern": "drops",
+        "backgrounds": ["rose", "night", "plum", "clay", "ocean"],
+        "shapes": [
+          {"circle": [33, 35, 13], "fill": "#6fb85a"},
+          {"circle": [67, 35, 13], "fill": "#6fb85a"},
+          {"ellipse": [50, 58, 34, 26], "fill": "#6fb85a"},
+          {"ellipse": [50, 68, 23, 14], "fill": "#b9e08a"},
+          {"circle": [33, 34, 7.6], "fill": "#fff3e4"},
+          {"circle": [67, 34, 7.6], "fill": "#fff3e4"},
+          {"circle": [34, 35, 4], "fill": "#2a1b14"},
+          {"circle": [66, 35, 4], "fill": "#2a1b14"},
+          {"d": "M30 56Q50 74 70 56", "stroke": "#2f5d2a", "width": 3.4, "round": true},
+          {"circle": [24, 58, 4.4], "fill": "#ffa3a3"},
+          {"circle": [76, 58, 4.4], "fill": "#ffa3a3"}
+        ]
+      },
+      {
+        "id": "bear",
+        "pattern": "trees",
+        "backgrounds": ["teal", "sky", "ocean", "night", "forest"],
+        "shapes": [
+          {"circle": [27, 31, 12], "fill": "#8a5a3a"},
+          {"circle": [73, 31, 12], "fill": "#8a5a3a"},
+          {"circle": [27, 31, 6], "fill": "#d9a878"},
+          {"circle": [73, 31, 6], "fill": "#d9a878"},
+          {"circle": [50, 54, 32], "fill": "#8a5a3a"},
+          {"ellipse": [50, 65, 16, 13], "fill": "#ecc79c"},
+          {"circle": [37, 49, 3.8], "fill": "#2a1b14"},
+          {"circle": [63, 49, 3.8], "fill": "#2a1b14"},
+          {"ellipse": [50, 59, 6, 4.4], "fill": "#2a1b14"},
+          {"d": "M44 68Q50 74 56 68", "stroke": "#2a1b14", "width": 2.4, "round": true}
+        ]
+      },
+      {
+        "id": "rabbit",
+        "pattern": "grass",
+        "backgrounds": ["rose", "night", "ocean", "teal", "forest"],
+        "shapes": [
+          {"ellipse": [38, 26, 9, 23], "fill": "#e9dccf", "turn": [-8, 38, 26]},
+          {"ellipse": [62, 26, 9, 23], "fill": "#e9dccf", "turn": [8, 62, 26]},
+          {"ellipse": [38, 27, 4.4, 16], "fill": "#f2a3b0", "turn": [-8, 38, 27]},
+          {"ellipse": [62, 27, 4.4, 16], "fill": "#f2a3b0", "turn": [8, 62, 27]},
+          {"ellipse": [50, 63, 28, 25], "fill": "#e9dccf"},
+          {"circle": [39, 58, 3.8], "fill": "#2a1b14"},
+          {"circle": [61, 58, 3.8], "fill": "#2a1b14"},
+          {"d": "M46 66H54L50 71Z", "fill": "#d9596a"},
+          {"d": "M42 71Q46 75 50 71", "stroke": "#2a1b14", "width": 2.4, "round": true},
+          {"d": "M50 71Q54 75 58 71", "stroke": "#2a1b14", "width": 2.4, "round": true},
+          {"circle": [31, 68, 4.4], "fill": "#f5c0c8"},
+          {"circle": [69, 68, 4.4], "fill": "#f5c0c8"}
+        ]
+      },
+      {
+        "id": "duck",
+        "pattern": "bubbles",
+        "backgrounds": ["ocean", "sky", "teal", "plum", "rose"],
+        "shapes": [
+          {"d": "M16 58Q28 64 42 56Q36 46 40 34Q46 18 62 20Q80 24 78 42Q76 50 72 54Q86 60 82 72Q74 86 46 86Q18 84 16 58Z", "fill": "#ffd166"},
+          {"d": "M76 34Q92 34 92 41Q88 47 76 45Z", "fill": "#f0813a"},
+          {"circle": [65, 34, 3.6], "fill": "#2a1b14"},
+          {"d": "M36 64Q52 58 64 66Q58 78 46 77Q38 74 36 64Z", "fill": "#f0b83e"}
+        ]
+      },
+      {
+        "id": "elephant",
+        "pattern": "leaves",
+        "backgrounds": ["clay", "night", "forest", "ocean", "rose"],
+        "shapes": [
+          {"ellipse": [24, 46, 17, 22], "fill": "#8aa0b8"},
+          {"ellipse": [76, 46, 17, 22], "fill": "#8aa0b8"},
+          {"ellipse": [24, 47, 10, 14], "fill": "#d9a8b8"},
+          {"ellipse": [76, 47, 10, 14], "fill": "#d9a8b8"},
+          {"d": "M28 44Q28 20 50 20T72 44Q72 60 59 65V74Q59 86 70 82L73 88Q48 98 45 76L41 65Q28 60 28 44Z", "fill": "#a3b8cc"},
+          {"circle": [40, 44, 3.6], "fill": "#2a1b14"},
+          {"circle": [60, 44, 3.6], "fill": "#2a1b14"},
+          {"d": "M46 66H56M46 73H57", "stroke": "#8aa0b8", "width": 2.4, "round": true},
+          {"d": "M39 62Q34 72 27 71Q32 66 33 59ZM61 62Q63 67 69 69Q70 63 67 59Z", "fill": "#fff3e4"}
+        ]
+      },
+      {
+        "id": "rocket",
+        "pattern": "stars",
+        "backgrounds": ["night", "teal", "ocean", "sky", "forest"],
+        "shapes": [
+          {"d": "M42 74Q50 100 58 74Z", "fill": "#ffd166"},
+          {"d": "M36 52L22 72L38 70ZM64 52L78 72L62 70Z", "fill": "#d9343a"},
+          {"d": "M50 8Q70 28 66 62L62 74H38L34 62Q30 28 50 8Z", "fill": "#fff3e4"},
+          {"d": "M50 8Q59 17 63 30H37Q41 17 50 8Z", "fill": "#d9343a"},
+          {"circle": [50, 44, 9], "fill": "#2b3a6b"},
+          {"circle": [50, 44, 6], "fill": "#8cc7e6"},
+          {"rect": [38, 68, 24, 6, 2], "fill": "#8a9ab0"}
+        ]
+      },
+      {
+        "id": "submarine",
+        "pattern": "bubbles",
+        "backgrounds": ["ocean", "rose", "clay", "night", "plum"],
+        "shapes": [
+          {"d": "M44 24H58V20H66V26H60V38H44Z", "fill": "#c9d3dc"},
+          {"rect": [38, 33, 24, 12, 4], "fill": "#4fa06a"},
+          {"ellipse": [48, 60, 34, 21], "fill": "#5fb87a"},
+          {"d": "M80 48L92 42V78L80 72Z", "fill": "#4fa06a"},
+          {"circle": [28, 58, 7.4], "fill": "#fff3e4"},
+          {"circle": [28, 58, 5], "fill": "#2b5d86"},
+          {"circle": [47, 58, 7.4], "fill": "#fff3e4"},
+          {"circle": [47, 58, 5], "fill": "#2b5d86"},
+          {"circle": [66, 58, 7.4], "fill": "#fff3e4"},
+          {"circle": [66, 58, 5], "fill": "#2b5d86"},
+          {"rect": [24, 74, 46, 4, 2], "fill": "#4fa06a"}
+        ]
+      },
+      {
+        "id": "camperVan",
+        "pattern": "hills",
+        "backgrounds": ["sky", "forest", "teal", "rose", "ochre"],
+        "shapes": [
+          {"d": "M12 40Q14 28 26 28H76Q88 28 89 42L91 72H12Z", "fill": "#ef6f4a"},
+          {"d": "M12 52H90L91 72H12Z", "fill": "#fff3e4"},
+          {"rect": [18, 34, 17, 14, 3], "fill": "#bfe0f0"},
+          {"rect": [39, 34, 17, 14, 3], "fill": "#bfe0f0"},
+          {"d": "M60 34H78Q83 36 84 48H60Z", "fill": "#bfe0f0"},
+          {"circle": [30, 74, 9.6], "fill": "#2a1b14"},
+          {"circle": [72, 74, 9.6], "fill": "#2a1b14"},
+          {"circle": [30, 74, 4], "fill": "#fff3e4"},
+          {"circle": [72, 74, 4], "fill": "#fff3e4"},
+          {"rect": [32, 20, 30, 8, 3], "fill": "#8a5a34"},
+          {"circle": [87, 60, 3], "fill": "#ffd166"}
+        ]
+      },
+      {
+        "id": "tram",
+        "pattern": "houses",
+        "backgrounds": ["night", "clay", "sky", "rose", "teal"],
+        "shapes": [
+          {"d": "M50 24L38 14H62L50 24", "stroke": "#2a1b14", "width": 3, "round": true},
+          {"rect": [26, 24, 48, 56, 10], "fill": "#ffc34d"},
+          {"rect": [32, 32, 36, 22, 5], "fill": "#bfe0f0"},
+          {"d": "M50 32V54", "stroke": "#ffc34d", "width": 3.6, "round": true},
+          {"rect": [26, 60, 48, 6, 0], "fill": "#fff3e4"},
+          {"circle": [35, 72, 3.8], "fill": "#fff3e4"},
+          {"circle": [65, 72, 3.8], "fill": "#fff3e4"},
+          {"rect": [40, 69, 20, 6, 3], "fill": "#c4892a"},
+          {"rect": [32, 80, 10, 7, 2], "fill": "#2a1b14"},
+          {"rect": [58, 80, 10, 7, 2], "fill": "#2a1b14"},
+          {"rect": [40, 26, 20, 4, 2], "fill": "#fff3e4"}
+        ]
+      },
+      {
+        "id": "tent",
+        "pattern": "trees",
+        "backgrounds": ["night", "sky", "teal", "ocean", "forest"],
+        "shapes": [
+          {"d": "M50 22L88 80H12Z", "fill": "#ef8a4a"},
+          {"d": "M50 22L62 80H38Z", "fill": "#7a3a1c"},
+          {"d": "M50 22L38 80H28Z", "fill": "#ffb27a"},
+          {"d": "M50 22L46 13M50 22L54 13", "stroke": "#7a4a2c", "width": 3, "round": true},
+          {"rect": [8, 79, 84, 5, 2.5], "fill": "#6fae6d"}
+        ]
+      },
+      {
+        "id": "campfire",
+        "pattern": "stars",
+        "backgrounds": ["night", "sky", "teal", "ocean", "forest"],
+        "shapes": [
+          {"d": "M50 12Q56 30 68 40Q80 56 70 70Q62 80 50 80T30 70Q20 54 34 42Q40 50 42 52Q40 28 50 12Z", "fill": "#ef6f2a"},
+          {"d": "M51 38Q56 50 62 56Q66 70 56 76H44Q34 70 40 58Q44 62 46 62Q46 48 51 38Z", "fill": "#ffd166"},
+          {"d": "M24 88L76 76M24 76L76 88", "stroke": "#8a5a34", "width": 8, "round": true}
+        ]
+      },
+      {
+        "id": "lantern",
+        "pattern": "stars",
+        "backgrounds": ["night", "plum", "teal", "forest", "cocoa"],
+        "shapes": [
+          {"d": "M50 6V20", "stroke": "#e9c79a", "width": 3, "round": true},
+          {"rect": [38, 18, 24, 7, 3], "fill": "#2a1b14"},
+          {"ellipse": [50, 48, 29, 26], "fill": "#ef4f3a"},
+          {"d": "M50 23Q34 48 50 74M50 23Q66 48 50 74M50 23Q16 48 50 74M50 23Q84 48 50 74", "stroke": "#ff9a6a", "width": 2.4, "round": true},
+          {"ellipse": [50, 49, 10, 12], "fill": "#ffd98a"},
+          {"rect": [38, 72, 24, 7, 3], "fill": "#2a1b14"},
+          {"d": "M44 80V92M50 80V96M56 80V92", "stroke": "#ffd166", "width": 3, "round": true}
+        ]
+      },
+      {
+        "id": "umbrella",
+        "pattern": "drops",
+        "backgrounds": ["ocean", "teal", "forest", "night", "sky"],
+        "shapes": [
+          {"d": "M50 46V80Q50 90 41 88Q36 86 37 80", "stroke": "#e9c79a", "width": 4.6, "round": true},
+          {"d": "M12 50Q14 18 50 16T88 50Q80 44 71 50Q60 43 50 50Q40 43 29 50Q20 44 12 50Z", "fill": "#d9343a"},
+          {"d": "M50 16Q30 24 29 50Q40 43 50 50ZM50 16Q70 24 71 50Q80 44 88 50Q86 18 50 16Z", "fill": "#fff3e4"},
+          {"d": "M50 16V10", "stroke": "#e9c79a", "width": 4, "round": true}
+        ]
+      },
+      {
+        "id": "rainBoots",
+        "pattern": "drops",
+        "backgrounds": ["ocean", "night", "teal", "forest", "plum"],
+        "shapes": [
+          {"d": "M22 20H44V56Q54 62 54 72V78H22Z", "fill": "#ffc34d"},
+          {"d": "M50 28H72V62Q84 68 84 78V84H50Z", "fill": "#ffd166"},
+          {"rect": [20, 18, 26, 7, 3], "fill": "#e09a2a"},
+          {"rect": [48, 26, 26, 7, 3], "fill": "#e09a2a"},
+          {"rect": [20, 76, 36, 7, 2], "fill": "#8a5a34"},
+          {"rect": [48, 82, 38, 7, 2], "fill": "#8a5a34"},
+          {"d": "M55 40V56", "stroke": "#fff0b8", "width": 3, "round": true}
+        ]
+      },
+      {
+        "id": "guitar",
+        "pattern": "notes",
+        "backgrounds": ["teal", "sky", "ocean", "clay", "rose"],
+        "shapes": [
+          {"rect": [46, 2, 8, 48, 2], "fill": "#6b4530", "turn": [38, 50, 50]},
+          {"rect": [43, -4, 14, 12, 3], "fill": "#4a2f20", "turn": [38, 50, 50]},
+          {"d": "M50 42Q64 40 64 50Q63 57 68 62Q76 74 66 84Q58 92 50 92T34 84Q24 74 32 62Q37 57 36 50Q36 40 50 42Z", "fill": "#e08a3e", "turn": [38, 50, 50]},
+          {"circle": [50, 63, 8], "fill": "#5a3320", "turn": [38, 50, 50]},
+          {"rect": [41, 78, 18, 4, 2], "fill": "#5a3320", "turn": [38, 50, 50]},
+          {"d": "M48 2V80M52 2V80", "stroke": "#fff3e4", "width": 1, "round": true, "turn": [38, 50, 50]}
+        ]
+      },
+      {
+        "id": "drum",
+        "pattern": "notes",
+        "backgrounds": ["forest", "night", "ocean", "teal", "plum"],
+        "shapes": [
+          {"d": "M66 34L88 12M34 34L12 12", "stroke": "#e9c79a", "width": 4, "round": true},
+          {"circle": [88, 12, 4.6], "fill": "#fff3e4"},
+          {"circle": [12, 12, 4.6], "fill": "#fff3e4"},
+          {"d": "M20 42V72Q22 86 50 86T80 72V42Z", "fill": "#d9343a"},
+          {"d": "M22 48L34 82L45 52L55 85L66 52L77 76", "stroke": "#fff3e4", "width": 3, "round": true},
+          {"ellipse": [50, 42, 30, 12], "fill": "#ffd166"},
+          {"ellipse": [50, 41, 25, 9], "fill": "#fff3e4"}
+        ]
+      },
+      {
+        "id": "radio",
+        "pattern": "notes",
+        "backgrounds": ["clay", "rose", "night", "plum", "ochre"],
+        "shapes": [
+          {"d": "M66 32L82 10", "stroke": "#fff3e4", "width": 3, "round": true},
+          {"rect": [14, 32, 72, 50, 10], "fill": "#4fb0a8"},
+          {"circle": [36, 57, 17], "fill": "#fff3e4"},
+          {"circle": [36, 57, 12], "fill": "#2a5f63"},
+          {"circle": [31, 52, 1.8], "fill": "#fff3e4"},
+          {"circle": [31, 57, 1.8], "fill": "#fff3e4"},
+          {"circle": [31, 62, 1.8], "fill": "#fff3e4"},
+          {"circle": [36, 52, 1.8], "fill": "#fff3e4"},
+          {"circle": [36, 57, 1.8], "fill": "#fff3e4"},
+          {"circle": [36, 62, 1.8], "fill": "#fff3e4"},
+          {"circle": [41, 52, 1.8], "fill": "#fff3e4"},
+          {"circle": [41, 57, 1.8], "fill": "#fff3e4"},
+          {"circle": [41, 62, 1.8], "fill": "#fff3e4"},
+          {"rect": [59, 41, 20, 11, 3], "fill": "#ffe3a8"},
+          {"d": "M66 42V51", "stroke": "#d9343a", "width": 2.4, "round": true},
+          {"circle": [63, 65, 4.6], "fill": "#ffd166"},
+          {"circle": [76, 65, 4.6], "fill": "#ffd166"}
+        ]
+      },
+      {
+        "id": "camera",
+        "pattern": "hearts",
+        "backgrounds": ["rose", "clay", "sky", "ochre", "teal"],
+        "shapes": [
+          {"d": "M34 32L40 22H60L66 32Z", "fill": "#3a4a63"},
+          {"rect": [12, 31, 76, 48, 10], "fill": "#3a4a63"},
+          {"rect": [12, 42, 76, 24, 0], "fill": "#e8a07a"},
+          {"circle": [50, 55, 20], "fill": "#fff3e4"},
+          {"circle": [50, 55, 15], "fill": "#22304d"},
+          {"circle": [50, 55, 8], "fill": "#5a93bd"},
+          {"circle": [45, 50, 3.4], "fill": "#fff3e4"},
+          {"circle": [77, 38, 3], "fill": "#ffd166"},
+          {"rect": [18, 26, 12, 6, 2], "fill": "#d9343a"}
+        ]
+      },
+      {
+        "id": "deskLamp",
+        "pattern": "stars",
+        "backgrounds": ["plum", "teal", "ocean", "sky", "night"],
+        "shapes": [
+          {"d": "M44 44L22 80H74L62 36Z", "fill": "#ffe9a8", "fillOpacity": 0.55},
+          {"d": "M34 86L24 58L52 32", "stroke": "#d9493a", "width": 5, "round": true},
+          {"circle": [24, 58, 5], "fill": "#ffd166"},
+          {"d": "M42 42Q40 22 58 18Q70 20 70 32Z", "fill": "#d9493a"},
+          {"ellipse": [55, 38, 14, 5], "fill": "#fff0b8", "turn": [-20, 55, 38]},
+          {"ellipse": [36, 87, 18, 5], "fill": "#a8352a"}
+        ]
+      },
+      {
+        "id": "key",
+        "pattern": "houses",
+        "backgrounds": ["night", "ocean", "teal", "forest", "plum"],
+        "shapes": [
+          {"rect": [42, 45, 48, 10, 3], "fill": "#ffc34d", "turn": [-40, 50, 50]},
+          {"rect": [74, 52, 7, 14, 2], "fill": "#ffc34d", "turn": [-40, 50, 50]},
+          {"rect": [84, 52, 6, 10, 2], "fill": "#ffc34d", "turn": [-40, 50, 50]},
+          {"circle": [26, 50, 20], "fill": "#ffc34d", "turn": [-40, 50, 50]},
+          {"d": "M26 62C10 50 16 39 22 41Q25 42 26 46Q27 42 30 41C36 39 42 50 26 62Z", "fill": "#8a5a1a", "turn": [-40, 50, 50]}
+        ]
+      },
+      {
+        "id": "kite",
+        "pattern": "clouds",
+        "backgrounds": ["sky", "teal", "ocean", "night", "forest"],
+        "shapes": [
+          {"d": "M48 66Q36 74 46 82T38 96", "stroke": "#fff3e4", "width": 2.6, "round": true},
+          {"d": "M54 8L80 38L48 68L28 34Z", "fill": "#ffd166"},
+          {"d": "M54 8L80 38L51 37Z", "fill": "#e8604a"},
+          {"d": "M28 34L51 37L48 68Z", "fill": "#4fb0a8"},
+          {"d": "M40 74L30 72L33 81ZM41 75L51 73L47 82Z", "fill": "#e8604a"}
+        ]
+      },
+      {
+        "id": "pineapple",
+        "pattern": "leaves",
+        "backgrounds": ["rose", "night", "plum", "ocean", "forest"],
+        "shapes": [
+          {"d": "M50 34Q34 26 30 12Q42 14 47 22Q46 10 50 4Q54 10 53 22Q58 14 70 12Q66 26 50 34Z", "fill": "#4f9a5a"},
+          {"ellipse": [50, 62, 24, 30], "fill": "#ffc34d"},
+          {"d": "M32 46L64 86M42 36L74 68M27 60L50 90M68 46L36 86M58 36L26 68M73 60L50 90", "stroke": "#d98f2a", "width": 2.4, "round": true}
+        ]
+      },
+      {
+        "id": "watermelon",
+        "pattern": "seeds",
+        "backgrounds": ["teal", "night", "plum", "ochre", "ocean"],
+        "shapes": [
+          {"d": "M8 40H92Q88 84 50 84T8 40Z", "fill": "#3f8f4e"},
+          {"d": "M14 40H86Q82 77 50 77T14 40Z", "fill": "#e6f2c8"},
+          {"d": "M19 40H81Q77 71 50 71T19 40Z", "fill": "#ef4f5a"},
+          {"ellipse": [32, 48, 2.6, 4], "fill": "#2a1b14", "turn": [20, 32, 48]},
+          {"ellipse": [44, 52, 2.6, 4], "fill": "#2a1b14", "turn": [8, 44, 52]},
+          {"ellipse": [56, 52, 2.6, 4], "fill": "#2a1b14", "turn": [-8, 56, 52]},
+          {"ellipse": [68, 48, 2.6, 4], "fill": "#2a1b14", "turn": [-20, 68, 48]},
+          {"ellipse": [40, 62, 2.6, 4], "fill": "#2a1b14", "turn": [14, 40, 62]},
+          {"ellipse": [60, 62, 2.6, 4], "fill": "#2a1b14", "turn": [-14, 60, 62]}
+        ]
+      },
+      {
+        "id": "cupcake",
+        "pattern": "hearts",
+        "backgrounds": ["teal", "night", "ocean", "forest", "sky"],
+        "shapes": [
+          {"d": "M28 56H72L66 88H34Z", "fill": "#e0a45a"},
+          {"d": "M39 58L42 86M50 58V86M61 58L58 86", "stroke": "#b87a34", "width": 3, "round": true},
+          {"d": "M22 56Q18 44 31 42Q30 28 44 28Q50 14 60 28Q72 30 70 42Q82 46 78 56Z", "fill": "#ff9fb8"},
+          {"circle": [51, 18, 6], "fill": "#d9343a"},
+          {"d": "M36 48L41 46M48 38L52 41M60 48L65 46M42 34L45 33", "stroke": "#fff3e4", "width": 3, "round": true}
+        ]
+      },
+      {
+        "id": "iceCream",
+        "pattern": "snow",
+        "backgrounds": ["ocean", "night", "teal", "forest", "sky"],
+        "shapes": [
+          {"d": "M30 52H70L50 94Z", "fill": "#e0a45a"},
+          {"d": "M38 54L55 82M62 54L45 82", "stroke": "#b87a34", "width": 2.4, "round": true},
+          {"circle": [37, 43, 15], "fill": "#ff9fb8"},
+          {"circle": [63, 43, 15], "fill": "#a8e0c8"},
+          {"circle": [50, 27, 15], "fill": "#fff3e4"},
+          {"rect": [24, 48, 52, 7, 3.5], "fill": "#c98a42"},
+          {"circle": [51, 11, 5], "fill": "#d9343a"}
+        ]
+      },
+      {
+        "id": "sunflower",
+        "pattern": "flowers",
+        "backgrounds": ["ocean", "sky", "forest", "plum", "teal"],
+        "shapes": [
+          {"d": "M50 56V96", "stroke": "#5fa84e", "width": 5, "round": true},
+          {"d": "M50 86Q62 70 78 74Q72 90 50 90Z", "fill": "#5fa84e"},
+          {"ellipse": [73, 42, 12, 6.4], "fill": "#ffc34d"},
+          {"ellipse": [69.9, 53.5, 12, 6.4], "fill": "#ffc34d", "turn": [30, 69.9, 53.5]},
+          {"ellipse": [61.5, 61.9, 12, 6.4], "fill": "#ffc34d", "turn": [60, 61.5, 61.9]},
+          {"ellipse": [50, 65, 12, 6.4], "fill": "#ffc34d", "turn": [90, 50, 65]},
+          {"ellipse": [38.5, 61.9, 12, 6.4], "fill": "#ffc34d", "turn": [120, 38.5, 61.9]},
+          {"ellipse": [30.1, 53.5, 12, 6.4], "fill": "#ffc34d", "turn": [150, 30.1, 53.5]},
+          {"ellipse": [27, 42, 12, 6.4], "fill": "#ffc34d", "turn": [180, 27, 42]},
+          {"ellipse": [30.1, 30.5, 12, 6.4], "fill": "#ffc34d", "turn": [210, 30.1, 30.5]},
+          {"ellipse": [38.5, 22.1, 12, 6.4], "fill": "#ffc34d", "turn": [240, 38.5, 22.1]},
+          {"ellipse": [50, 19, 12, 6.4], "fill": "#ffc34d", "turn": [270, 50, 19]},
+          {"ellipse": [61.5, 22.1, 12, 6.4], "fill": "#ffc34d", "turn": [300, 61.5, 22.1]},
+          {"ellipse": [69.9, 30.5, 12, 6.4], "fill": "#ffc34d", "turn": [330, 69.9, 30.5]},
+          {"circle": [50, 42, 17], "fill": "#6b4530"},
+          {"circle": [44, 40, 2.6], "fill": "#fff3e4"},
+          {"circle": [56, 40, 2.6], "fill": "#fff3e4"},
+          {"d": "M45 46Q50 51 55 46", "stroke": "#fff3e4", "width": 2.4, "round": true}
+        ]
+      },
+      {
+        "id": "acorn",
+        "pattern": "leaves",
+        "backgrounds": ["forest", "sky", "teal", "ocean", "night"],
+        "shapes": [
+          {"d": "M26 46H74Q74 74 50 92Q26 74 26 46Z", "fill": "#d99a4e"},
+          {"d": "M34 50Q34 68 44 78", "fill": "#f0bd7a"},
+          {"d": "M20 48Q20 26 50 26T80 48Q50 56 20 48Z", "fill": "#7a4a2c"},
+          {"d": "M30 36L38 46M44 31L52 44M58 31L66 44M70 36L62 46M56 31L46 46", "stroke": "#a3703f", "width": 2.4, "round": true},
+          {"d": "M50 26Q50 16 58 12", "stroke": "#7a4a2c", "width": 5, "round": true},
+          {"circle": [42, 60, 3.2], "fill": "#2a1b14"},
+          {"circle": [58, 60, 3.2], "fill": "#2a1b14"},
+          {"d": "M45 67Q50 72 55 67", "stroke": "#2a1b14", "width": 2.4, "round": true}
+        ]
+      },
+      {
+        "id": "palmIsland",
+        "pattern": "fish",
+        "backgrounds": ["ocean", "sky", "teal", "night", "forest"],
+        "shapes": [
+          {"circle": [74, 28, 10], "fill": "#ffd98a"},
+          {"ellipse": [50, 86, 34, 11], "fill": "#f0cf8a"},
+          {"d": "M48 82Q56 60 46 38", "stroke": "#8a5a34", "width": 7, "round": true},
+          {
+            "d": "M46 38Q28 22 12 38Q30 32 46 38ZM46 38Q34 14 18 18Q34 22 46 38ZM46 38Q50 12 68 14Q54 22 46 38ZM46 38Q66 24 80 42Q62 34 46 38ZM46 38Q34 42 28 58Q32 44 46 38Z",
+            "fill": "#4fae62"
+          },
+          {"circle": [43, 43, 3.8], "fill": "#6b4530"},
+          {"circle": [51, 43, 3.8], "fill": "#6b4530"}
+        ]
+      },
+      {
+        "id": "windmill",
+        "pattern": "hills",
+        "backgrounds": ["sky", "teal", "ocean", "night", "forest"],
+        "shapes": [
+          {"d": "M38 42H62L70 88H30Z", "fill": "#fff3e4"},
+          {"d": "M36 42Q50 24 64 42Z", "fill": "#d9493a"},
+          {"rect": [44, 70, 12, 18, 6], "fill": "#8a5a34"},
+          {"rect": [46, 52, 8, 8, 2], "fill": "#5a93bd"},
+          {"rect": [48.6, 8, 2.8, 32, 1], "fill": "#6b4530", "turn": [20, 50, 40]},
+          {"rect": [51, 9, 9, 23, 1.6], "fill": "#ffd98a", "turn": [20, 50, 40]},
+          {"rect": [48.6, 8, 2.8, 32, 1], "fill": "#6b4530", "turn": [110, 50, 40]},
+          {"rect": [51, 9, 9, 23, 1.6], "fill": "#ffd98a", "turn": [110, 50, 40]},
+          {"rect": [48.6, 8, 2.8, 32, 1], "fill": "#6b4530", "turn": [200, 50, 40]},
+          {"rect": [51, 9, 9, 23, 1.6], "fill": "#ffd98a", "turn": [200, 50, 40]},
+          {"rect": [48.6, 8, 2.8, 32, 1], "fill": "#6b4530", "turn": [290, 50, 40]},
+          {"rect": [51, 9, 9, 23, 1.6], "fill": "#ffd98a", "turn": [290, 50, 40]},
+          {"circle": [50, 40, 4], "fill": "#6b4530"}
+        ]
+      },
+      {
+        "id": "robot",
+        "pattern": "bolts",
+        "backgrounds": ["plum", "night", "forest", "ocean", "teal"],
+        "shapes": [
+          {"d": "M50 24V12", "stroke": "#c9d3dc", "width": 3.6, "round": true},
+          {"circle": [50, 11, 4.6], "fill": "#ffd166"},
+          {"rect": [14, 40, 10, 18, 4], "fill": "#8fa3b8"},
+          {"rect": [76, 40, 10, 18, 4], "fill": "#8fa3b8"},
+          {"rect": [22, 24, 56, 48, 14], "fill": "#c9d3dc"},
+          {"rect": [29, 32, 42, 26, 10], "fill": "#22304d"},
+          {"circle": [41, 45, 5], "fill": "#7fe0d0"},
+          {"circle": [59, 45, 5], "fill": "#7fe0d0"},
+          {"d": "M44 62Q50 68 56 62", "stroke": "#2a1b14", "width": 2.4, "round": true},
+          {"rect": [34, 74, 32, 16, 6], "fill": "#8fa3b8"},
+          {"circle": [50, 82, 4], "fill": "#ef6f4a"}
+        ]
+      }
+    ]
+  },
+  "people": {
+    "place": [5, 9, 0.9, 0.92],
+    "noHair": "#1d1512",
+    "lightBrow": {"hair": ["blond", "white", "pink", "teal", "violet"], "colour": "#5a3422"},
+    "styles": {
+      "afro": {
+        "back": [{"circle": [50, 33, 27], "fill": "@hair"}, {"circle": [29, 44, 11], "fill": "@hair"}, {"circle": [71, 44, 11], "fill": "@hair"}],
+        "front": [{"d": "M32.5 40C32 27 41 23 50 23S68 27 67.5 40C65 33 60 30.5 50 30.5S35 33 32.5 40Z", "fill": "@hair"}]
+      },
+      "curls": {
+        "back": [
+          {"circle": [31, 35, 9.5], "fill": "@hair"},
+          {"circle": [35, 24, 9.5], "fill": "@hair"},
+          {"circle": [44, 17, 9.5], "fill": "@hair"},
+          {"circle": [56, 17, 9.5], "fill": "@hair"},
+          {"circle": [65, 24, 9.5], "fill": "@hair"},
+          {"circle": [69, 35, 9.5], "fill": "@hair"},
+          {"circle": [28, 46, 9.5], "fill": "@hair"},
+          {"circle": [72, 46, 9.5], "fill": "@hair"},
+          {"circle": [29, 57, 9.5], "fill": "@hair"},
+          {"circle": [71, 57, 9.5], "fill": "@hair"},
+          {"circle": [32, 66, 9.5], "fill": "@hair"},
+          {"circle": [68, 66, 9.5], "fill": "@hair"}
+        ],
+        "front": [
+          {"circle": [35, 31, 5.6], "fill": "@hair"},
+          {"circle": [42, 26, 5.6], "fill": "@hair"},
+          {"circle": [50, 24.5, 5.6], "fill": "@hair"},
+          {"circle": [58, 26, 5.6], "fill": "@hair"},
+          {"circle": [65, 31, 5.6], "fill": "@hair"}
+        ]
+      },
+      "locs": {
+        "back": [
+          {"d": "M27 40C25 20 38 12 50 12S75 20 73 40L74 50H26Z", "fill": "@hair"},
+          {"d": "M29 38Q26 56 27.5 78", "stroke": "@hair", "width": 5.4, "round": true},
+          {"d": "M34 38Q32 56 33 82", "stroke": "@hair", "width": 5.4, "round": true},
+          {"d": "M66 38Q68 56 67 82", "stroke": "@hair", "width": 5.4, "round": true},
+          {"d": "M71 38Q74 56 72.5 78", "stroke": "@hair", "width": 5.4, "round": true},
+          {"d": "M25.5 38Q22.5 56 24 70", "stroke": "@hair", "width": 5.4, "round": true},
+          {"d": "M74.5 38Q77.5 56 76 70", "stroke": "@hair", "width": 5.4, "round": true}
+        ],
+        "front": [{"d": "M31.5 47C27.5 22 40 14.5 50 14.5S72.5 22 68.5 47C66.5 37 59 32 50 24C41 32 33.5 37 31.5 47Z", "fill": "@hair"}],
+        "ears": false
+      },
+      "braids": {
+        "back": [
+          {"d": "M29 46C26 22 38 13 50 13S74 22 71 46L70 56H30Z", "fill": "@hair"},
+          {"ellipse": [27, 54, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [27, 61, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [27, 68, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [27, 75, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [27, 82, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [73, 54, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [73, 61, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [73, 68, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [73, 75, 4.6, 4.2], "fill": "@hair"},
+          {"ellipse": [73, 82, 4.6, 4.2], "fill": "@hair"},
+          {"circle": [27, 87.5, 2.6], "fill": "@wrap"},
+          {"circle": [73, 87.5, 2.6], "fill": "@wrap"}
+        ],
+        "front": [{"d": "M31.5 47C27.5 22 40 14.5 50 14.5S72.5 22 68.5 47C66.5 37 59 32 50 24C41 32 33.5 37 31.5 47Z", "fill": "@hair"}]
+      },
+      "bun": {
+        "back": [{"circle": [50, 11, 9.5], "fill": "@hair"}],
+        "front": [{"d": "M31.5 43C28 22 39 14.5 50 14.5S72 22 68.5 43C67 36 64 32 60 29.5C53 33 44 33 39 30C35 33 33 37 31.5 43Z", "fill": "@hair"}]
+      },
+      "space": {
+        "back": [{"circle": [33, 17, 8], "fill": "@hair"}, {"circle": [67, 17, 8], "fill": "@hair"}],
+        "front": [{"d": "M31.5 47C27.5 22 40 14.5 50 14.5S72.5 22 68.5 47C66.5 37 59 32 50 24C41 32 33.5 37 31.5 47Z", "fill": "@hair"}]
+      },
+      "bob": {
+        "back": [{"d": "M25 60C21 24 36 12.5 50 12.5S79 24 75 60C74 66 68 68 64 66H36C32 68 26 66 25 60Z", "fill": "@hair"}],
+        "front": [{"d": "M31.5 45C28 22 39 14.5 50 14.5S72 22 68.5 45L67 36.5Q50 40.5 33 36.5Z", "fill": "@hair"}],
+        "ears": false
+      },
+      "long": {
+        "back": [{"d": "M24 86C20 36 28 12.5 50 12.5S80 36 76 86C70 90 62 88 60 82H40C38 88 30 90 24 86Z", "fill": "@hair"}],
+        "front": [{"d": "M31.5 47C27.5 22 40 14.5 50 14.5S72.5 22 68.5 47C66.5 37 59 32 50 24C41 32 33.5 37 31.5 47Z", "fill": "@hair"}],
+        "ears": false
+      },
+      "wavy": {
+        "back": [
+          {
+            "d": "M25 84C17 76 26 68 22 59C18 50 27 44 26 36C28 18 39 12.5 50 12.5S72 18 74 36C73 44 82 50 78 59C74 68 83 76 75 84C68 88 62 84 60 78H40C38 84 32 88 25 84Z",
+            "fill": "@hair"
+          }
+        ],
+        "front": [{"d": "M31.5 46C28 22 39 14.5 50 14.5S72 22 68.5 46C67 35 60 33 42 29C40 34 33.5 36 31.5 46Z", "fill": "@hair"}],
+        "ears": false
+      },
+      "pony": {
+        "back": [{"d": "M62 20C82 16 87 34 81 48C78 57 82 63 77 70C70 66 70 56 71 48C72 40 70 32 62 28Z", "fill": "@hair"}],
+        "front": [{"d": "M31.5 43C28 22 39 14.5 50 14.5S72 22 68.5 43C67 36 64 32 60 29.5C53 33 44 33 39 30C35 33 33 37 31.5 43Z", "fill": "@hair"}]
+      },
+      "short": {
+        "back": [],
+        "front": [{"d": "M31.5 43C27 21 40 12 52 12.5C66 13 71.5 25 68.5 43C67 37 65 33 62 30C54 32 45 30 40 29.5C38 33 33.5 36 31.5 43Z", "fill": "@hair"}]
+      },
+      "side": {
+        "back": [{"d": "M62 18C80 22 80 44 77 62C76 72 70 74 66 70C68 56 68 44 64 34Z", "fill": "@hair"}],
+        "front": [{"d": "M31.5 38C31 26 38 14 52 14C68 14 72 28 68.5 46C67 38 60 34 41 30C38 32 34 32 31.5 38Z", "fill": "@hair"}]
+      },
+      "quiff": {
+        "back": [],
+        "front": [
+          {"d": "M32.2 42C30.5 27 39 22.5 50 22.5S69.5 27 67.8 42C66 35 62 30.5 50 30.5S34 35 32.2 42Z", "fill": "@hair", "opacity": 0.9},
+          {"d": "M34 29C30 17 41 8 54 9.5C68 11 72 21 66.5 31C60 25.5 46 25 34 29Z", "fill": "@hair"}
+        ]
+      },
+      "mohawk": {
+        "back": [],
+        "front": [
+          {"d": "M32.2 42C30.5 27 39 22.5 50 22.5S69.5 27 67.8 42C66 35 62 30.5 50 30.5S34 35 32.2 42Z", "fill": "@hair", "opacity": 0.45},
+          {"d": "M43 28C40 12 45 4 52 4S61 12 57 28C53 25.5 47 25.5 43 28Z", "fill": "@hair"}
+        ]
+      },
+      "buzz": {
+        "back": [],
+        "front": [{"d": "M32.2 42C30.5 27 39 22.5 50 22.5S69.5 27 67.8 42C66 35 62 30.5 50 30.5S34 35 32.2 42Z", "fill": "@hair", "opacity": 0.9}]
+      },
+      "bald": {"back": [], "front": [{"d": "M42 32Q48 28.5 55 30", "stroke": "#fff", "width": 2.6, "opacity": 0.35, "round": true}]},
+      "tufts": {
+        "back": [],
+        "front": [
+          {"d": "M31 48C27 43 27.5 35 32.5 32C34 37 33.5 43 33 48Z", "fill": "@hair"},
+          {"d": "M69 48C73 43 72.5 35 67.5 32C66 37 66.5 43 67 48Z", "fill": "@hair"}
+        ]
+      },
+      "scarf": {
+        "back": [{"d": "M26 60C20 28 34 11 50 11S80 28 74 60C74 74 80 82 82 90H18C20 82 26 74 26 60Z", "fill": "@wrap"}],
+        "front": [
+          {
+            "d": "M27 52C24 28 36 13 50 13S76 28 73 52C72 66 62 74 50 74S28 66 27 52ZM34.5 46C34.5 57 41 65 50 65S65.5 57 65.5 46S59.5 28.5 50 28.5S34.5 35 34.5 46Z",
+            "fill": "@wrap",
+            "evenOdd": true
+          },
+          {"d": "M33 66Q48 80 70 70", "stroke": "#000", "width": 2, "opacity": 0.14, "round": true}
+        ],
+        "drape": [{"d": "M27 68C36 78 64 78 73 68C80 78 80 84 74 90C58 97 42 97 26 90C20 84 20 78 27 68Z", "fill": "@wrap"}],
+        "ears": false
+      },
+      "turban": {
+        "back": [],
+        "front": [
+          {"d": "M29 37C24 18 38 7 51 7S77 18 71 37C63 29.5 57 27 50 26C43 27 37 29.5 29 37Z", "fill": "@wrap"},
+          {"d": "M31 32Q44 26 64 12M37 15Q50 20 69 32", "stroke": "#000", "width": 2, "opacity": 0.16, "round": true}
+        ]
+      },
+      "beanie": {
+        "back": [],
+        "front": [
+          {"d": "M31 33C30 16 39 9 50 9S70 16 69 33Z", "fill": "@wrap"},
+          {"rect": [29, 27.5, 42, 8.5, 4.2], "fill": "@wrap"},
+          {"rect": [29, 27.5, 42, 8.5, 4.2], "fill": "#000", "opacity": 0.16}
+        ],
+        "under": [{"d": "M30 36C28 48 29 58 31 64C35 62 35 50 34 40Z", "fill": "@hair"}, {"d": "M70 36C72 48 71 58 69 64C65 62 65 50 66 40Z", "fill": "@hair"}]
+      }
+    },
+    "wear": {
+      "plain": [{"d": "M13 100C14 82 27 76 40.5 74C44 80 56 80 59.5 74C73 76 86 82 87 100Z", "fill": "@cloth"}],
+      "hood": [
+        {"d": "M27 80C32 70 40 70 43 72Q50 79 57 72C60 70 68 70 73 80C66 88 34 88 27 80Z", "fill": "@cloth"},
+        {"d": "M13 100C14 82 27 76 40.5 74C44 80 56 80 59.5 74C73 76 86 82 87 100Z", "fill": "@cloth"},
+        {"d": "M44 83V92M56 83V92", "stroke": "#fff6ee", "width": 1.8, "round": true},
+        {"d": "M40.5 74C44 82 56 82 59.5 74L62 77C57 86 43 86 38 77Z", "fill": "#000", "opacity": 0.16}
+      ],
+      "shirt": [
+        {"d": "M13 100C14 82 27 76 40.5 74C44 80 56 80 59.5 74C73 76 86 82 87 100Z", "fill": "@cloth"},
+        {"d": "M40.5 74L50 85L43 91L35.5 76Z", "fill": "#fff6ee"},
+        {"d": "M59.5 74L50 85L57 91L64.5 76Z", "fill": "#fff6ee"}
+      ],
+      "roll": [
+        {"d": "M13 100C14 82 27 76 40.5 74C44 80 56 80 59.5 74C73 76 86 82 87 100Z", "fill": "@cloth"},
+        {"rect": [40, 67.5, 20, 11, 4], "fill": "@cloth"},
+        {"d": "M41 73.5H59", "stroke": "#000", "width": 1.6, "opacity": 0.16}
+      ]
+    },
+    "extras": {
+      "glasses": [
+        {"circle": [42.5, 46.5, 6], "fill": "#ffffff", "fillOpacity": 0.16, "stroke": "@frame", "width": 2},
+        {"circle": [57.5, 46.5, 6], "fill": "#ffffff", "fillOpacity": 0.16, "stroke": "@frame", "width": 2},
+        {"d": "M48.5 46Q50 44.8 51.5 46", "stroke": "@frame", "width": 2}
+      ],
+      "beard": [
+        {"d": "M32.3 45C32 62 41 71 50 71S68 62 67.7 45C66 53 62 54.5 58 53Q50 50 42 53C38 54.5 34 53 32.3 45Z", "fill": "@hair"},
+        {"d": "M44.5 58.5Q50 62.5 55.5 58.5", "stroke": "@skin", "width": 2.6, "round": true}
+      ],
+      "moustache": [{"d": "M41 55.5C44 51.5 48 51.5 50 53.5C52 51.5 56 51.5 59 55.5C55 57.5 52 57 50 55.8C48 57 45 57.5 41 55.5Z", "fill": "@hair"}],
+      "freckles": [
+        {"circle": [39, 51, 0.9], "fill": "#a5562f"},
+        {"circle": [42, 52.5, 0.9], "fill": "#a5562f"},
+        {"circle": [40, 54, 0.9], "fill": "#a5562f"},
+        {"circle": [61, 51, 0.9], "fill": "#a5562f"},
+        {"circle": [58, 52.5, 0.9], "fill": "#a5562f"},
+        {"circle": [60, 54, 0.9], "fill": "#a5562f"}
+      ],
+      "vitiligo": [
+        {"d": "M57 33C62 32 66 38 65.5 44C62 45 60 41 57.5 40Z", "fill": "#f3d3bd"},
+        {"d": "M33.5 50C38 48 41 52 40 57C37 57 34 54 33.5 50Z", "fill": "#f3d3bd"}
+      ],
+      "lines": [
+        {
+          "d": "M39 41.5Q42 40 44 41M56 41Q58 40 61 41.5M37 55Q38.5 58 40 59.5M63 55Q61.5 58 60 59.5",
+          "stroke": "#000",
+          "width": 1.1,
+          "opacity": 0.28,
+          "round": true
+        }
+      ],
+      "earrings": [{"circle": [32, 54, 2.1], "fill": "#f2c94c"}, {"circle": [68, 54, 2.1], "fill": "#f2c94c"}],
+      "aid": [{"d": "M69 41.5C73.5 41 74.5 47 72 51", "stroke": "#5fd0c5", "width": 3, "round": true}]
+    },
+    "base": {
+      "neck": [{"d": "M42.5 58H57.5V76Q50 82 42.5 76Z", "fill": "@skin"}, {"d": "M42.5 66Q50 72 57.5 66V69.5Q50 75 42.5 69.5Z", "fill": "#000", "opacity": 0.13}],
+      "ears": [{"circle": [32.5, 47, 4], "fill": "@skin"}, {"circle": [67.5, 47, 4], "fill": "@skin"}],
+      "face": [{"ellipse": [50, 46, 17.8, 20.5], "fill": "@skin"}],
+      "brow": [{"d": "M39 40.5Q42.5 38.6 45.5 40.3M54.5 40.3Q57.5 38.6 61 40.5", "stroke": "@brow", "width": 1.8, "opacity": 0.75, "round": true}],
+      "eyes": [{"circle": [42.5, 46.5, 2.2], "fill": "#2a1b14"}, {"circle": [57.5, 46.5, 2.2], "fill": "#2a1b14"}],
+      "mouth": [{"d": "M43.5 58Q50 63.5 56.5 58", "stroke": "#2a1b14", "width": 2, "round": true}],
+      "smallMouth": [{"d": "M46 60Q50 62.5 54 60", "stroke": "#2a1b14", "width": 2, "round": true}]
+    },
+    "order": [
+      "back",
+      "under",
+      "neck",
+      "wear",
+      "drape",
+      "ears",
+      "face",
+      "vitiligo",
+      "freckles",
+      "lines",
+      "beard",
+      "moustache",
+      "brow",
+      "eyes",
+      "mouth",
+      "front",
+      "glasses",
+      "earrings",
+      "aid"
+    ],
+    "pattern": "dots",
+    "rows": {
+      "style": [
+        "curls",
+        "short",
+        "long",
+        "scarf",
+        "bald",
+        "afro",
+        "locs",
+        "braids",
+        "bun",
+        "space",
+        "bob",
+        "wavy",
+        "pony",
+        "side",
+        "quiff",
+        "mohawk",
+        "buzz",
+        "tufts",
+        "turban",
+        "beanie"
+      ],
+      "hair": ["black", "brown", "red", "blond", "grey", "pink", "teal", "violet"],
+      "skin": ["1", "2", "3", "4", "5", "6", "7", "8"],
+      "extras": ["glasses", "beard", "freckles", "aid", "earrings", "moustache", "vitiligo", "lines"],
+      "background": ["forest", "ocean", "plum", "night", "clay", "ochre", "rose", "teal"]
+    },
+    "all": [
+      {
+        "id": "big_afro",
+        "style": "afro",
+        "skin": "7",
+        "background": "teal",
+        "wear": "plain",
+        "cloth": "#f2c94c",
+        "hair": "black",
+        "extras": ["earrings"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "bob_and_glasses",
+        "style": "bob",
+        "skin": "1",
+        "background": "plum",
+        "wear": "roll",
+        "cloth": "#7fc0b0",
+        "hair": "brown",
+        "extras": ["glasses"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "red_beard",
+        "style": "quiff",
+        "skin": "1",
+        "background": "forest",
+        "wear": "shirt",
+        "cloth": "#e7c65a",
+        "hair": "red",
+        "extras": ["beard"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "headscarf",
+        "style": "scarf",
+        "skin": "4",
+        "background": "ochre",
+        "wear": "plain",
+        "cloth": "#8a5468",
+        "hair": "black",
+        "extras": [],
+        "wrap": "#3f7d8a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "long_and_straight",
+        "style": "long",
+        "skin": "3",
+        "background": "night",
+        "wear": "plain",
+        "cloth": "#f6b18e",
+        "hair": "black",
+        "extras": [],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "locs",
+        "style": "locs",
+        "skin": "7",
+        "background": "clay",
+        "wear": "hood",
+        "cloth": "#7fc0b0",
+        "hair": "black",
+        "extras": [],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "grey_bun",
+        "style": "bun",
+        "skin": "2",
+        "background": "ocean",
+        "wear": "roll",
+        "cloth": "#d9785a",
+        "hair": "grey",
+        "extras": ["glasses", "lines"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "pink_mohawk",
+        "style": "mohawk",
+        "skin": "2",
+        "background": "night",
+        "wear": "plain",
+        "cloth": "#3a2b33",
+        "hair": "pink",
+        "extras": ["earrings"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "turban_and_beard",
+        "style": "turban",
+        "skin": "5",
+        "background": "rose",
+        "wear": "shirt",
+        "cloth": "#e9dcc8",
+        "hair": "black",
+        "extras": ["beard"],
+        "wrap": "#e7a13c",
+        "frame": "#241a15"
+      },
+      {
+        "id": "red_curls",
+        "style": "curls",
+        "skin": "1",
+        "background": "teal",
+        "wear": "hood",
+        "cloth": "#fff6ee",
+        "hair": "red",
+        "extras": ["freckles"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "bald_with_a_smile",
+        "style": "bald",
+        "skin": "6",
+        "background": "plum",
+        "wear": "shirt",
+        "cloth": "#e7c65a",
+        "extras": [],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "ponytail",
+        "style": "pony",
+        "skin": "2",
+        "background": "forest",
+        "wear": "plain",
+        "cloth": "#d9785a",
+        "hair": "blond",
+        "extras": [],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "braids",
+        "style": "braids",
+        "skin": "6",
+        "background": "ocean",
+        "wear": "plain",
+        "cloth": "#f2c94c",
+        "hair": "black",
+        "extras": [],
+        "wrap": "#f2c94c",
+        "frame": "#241a15"
+      },
+      {
+        "id": "short_and_grey",
+        "style": "short",
+        "skin": "3",
+        "background": "clay",
+        "wear": "shirt",
+        "cloth": "#40619a",
+        "hair": "grey",
+        "extras": ["moustache", "lines"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "teal_side_cut",
+        "style": "side",
+        "skin": "4",
+        "background": "plum",
+        "wear": "plain",
+        "cloth": "#241a15",
+        "hair": "teal",
+        "extras": ["earrings"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "beanie",
+        "style": "beanie",
+        "skin": "1",
+        "background": "ochre",
+        "wear": "hood",
+        "cloth": "#40619a",
+        "hair": "brown",
+        "extras": [],
+        "wrap": "#b4553b",
+        "frame": "#241a15"
+      },
+      {
+        "id": "buzz_cut",
+        "style": "buzz",
+        "skin": "5",
+        "background": "rose",
+        "wear": "plain",
+        "cloth": "#7fc0b0",
+        "hair": "black",
+        "extras": [],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "waves",
+        "style": "wavy",
+        "skin": "4",
+        "background": "clay",
+        "wear": "roll",
+        "cloth": "#f0e0d4",
+        "hair": "brown",
+        "extras": [],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "hearing_aid",
+        "style": "short",
+        "skin": "2",
+        "background": "night",
+        "wear": "plain",
+        "cloth": "#e7c65a",
+        "hair": "chest",
+        "extras": ["aid"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "two_little_buns",
+        "style": "space",
+        "skin": "8",
+        "background": "teal",
+        "wear": "plain",
+        "cloth": "#e58aa8",
+        "hair": "black",
+        "extras": ["earrings"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "white_tufts",
+        "style": "tufts",
+        "skin": "2",
+        "background": "forest",
+        "wear": "shirt",
+        "cloth": "#8a5468",
+        "hair": "white",
+        "extras": ["glasses", "lines"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "quiff",
+        "style": "quiff",
+        "skin": "3",
+        "background": "ocean",
+        "wear": "hood",
+        "cloth": "#f6b18e",
+        "hair": "black",
+        "extras": [],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "afro_and_beard",
+        "style": "afro",
+        "skin": "8",
+        "background": "ochre",
+        "wear": "plain",
+        "cloth": "#fff6ee",
+        "hair": "black",
+        "extras": ["beard"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "violet_bob",
+        "style": "bob",
+        "skin": "1",
+        "background": "night",
+        "wear": "plain",
+        "cloth": "#e7c65a",
+        "hair": "violet",
+        "extras": ["glasses"],
+        "wrap": "#d9785a",
+        "frame": "#f2c94c"
+      },
+      {
+        "id": "vitiligo",
+        "style": "buzz",
+        "skin": "6",
+        "background": "rose",
+        "wear": "hood",
+        "cloth": "#e7c65a",
+        "hair": "black",
+        "extras": ["vitiligo", "earrings"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "blond_waves",
+        "style": "wavy",
+        "skin": "1",
+        "background": "ocean",
+        "wear": "plain",
+        "cloth": "#b4553b",
+        "hair": "blond",
+        "extras": ["freckles"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "moustache",
+        "style": "side",
+        "skin": "4",
+        "background": "teal",
+        "wear": "shirt",
+        "cloth": "#d9785a",
+        "hair": "black",
+        "extras": ["moustache"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "bald_and_bearded",
+        "style": "bald",
+        "skin": "2",
+        "background": "night",
+        "wear": "plain",
+        "cloth": "#7fc0b0",
+        "hair": "chest",
+        "extras": ["beard", "glasses"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "white_hair_long",
+        "style": "long",
+        "skin": "5",
+        "background": "plum",
+        "wear": "roll",
+        "cloth": "#3f7d8a",
+        "hair": "white",
+        "extras": ["lines"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "curls_and_glasses",
+        "style": "curls",
+        "skin": "5",
+        "background": "forest",
+        "wear": "plain",
+        "cloth": "#e58aa8",
+        "hair": "black",
+        "extras": ["glasses"],
+        "wrap": "#d9785a",
+        "frame": "#241a15"
+      },
+      {
+        "id": "light_headscarf",
+        "style": "scarf",
+        "skin": "4",
+        "background": "clay",
+        "wear": "plain",
+        "cloth": "#40619a",
+        "hair": "black",
+        "extras": ["glasses"],
+        "wrap": "#e9dcc8",
+        "frame": "#241a15"
+      },
+      {
+        "id": "beanie_and_beard",
+        "style": "beanie",
+        "skin": "5",
+        "background": "ocean",
+        "wear": "plain",
+        "cloth": "#e7c65a",
+        "hair": "black",
+        "extras": ["beard"],
+        "wrap": "#6f4785",
+        "frame": "#241a15"
+      }
+    ]
+  }
+}

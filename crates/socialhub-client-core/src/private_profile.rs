@@ -297,7 +297,9 @@ fn plaintext(owner_id: &str, version: u64, shared: &Value, media: &Value) -> Res
         plain["media"] = media.clone();
     }
     let base = canonical(&plain)?.len();
-    let padded = base.div_ceil(PAD_BLOCK).max(1) * PAD_BLOCK;
+    // A picture left out for a drawing leaves no gap in the size.
+    let left_out = media[crate::drawn_picture::FILLER].as_u64().unwrap_or(0) as usize;
+    let padded = (base + left_out).div_ceil(PAD_BLOCK).max(1) * PAD_BLOCK;
     plain["pad"] = json!(" ".repeat(padded - base));
     let bytes = canonical(&plain)?;
     ensure!(bytes.len() <= PLAIN_BYTES, "private_profile_too_large");
@@ -372,6 +374,13 @@ fn open_full(
     if crate::profile_image::valid_private_background(&plain["media"]["background"]) {
         media.insert("background".into(), plain["media"]["background"].clone());
     }
+    if plain["media"]["drawing"].is_object() {
+        let drawing = crate::drawn_picture::open_slot(&plain["media"]["drawing"]);
+        media.insert("drawing".into(), crate::drawn_picture::slot(&drawing)?);
+    }
+    if let Some(fill) = plain["media"][crate::drawn_picture::FILLER].as_u64() {
+        media.insert(crate::drawn_picture::FILLER.into(), json!(fill));
+    }
     let mut shared = normalize_shared(&plain["shared"])?;
     if let Ok(profile) = normalize_filter_profile(&plain["filter_profile"]) {
         shared["filter_profile"] = profile;
@@ -397,17 +406,23 @@ impl<T: Transport> Client<T> {
 
     /// The private picture and background manifests the QR record carries (what connections
     /// get in the peer card).
-    fn qr_media(&self) -> Value {
+    fn qr_media(&self) -> Result<Value> {
         let mut media = Map::new();
         for (field, value) in [
-            ("image", self.card_image()),
+            ("image", self.shared_image()),
             ("background", self.card_background()),
         ] {
             if !value.is_null() {
                 media.insert(field.into(), value);
             }
         }
-        Value::Object(media)
+        // In everybody's record at one size, with a drawing or without.
+        let (drawing, fill) = self.record_drawing()?;
+        media.insert("drawing".into(), drawing);
+        if let Some(fill) = fill {
+            media.insert(crate::drawn_picture::FILLER.into(), json!(fill));
+        }
+        Ok(Value::Object(media))
     }
 
     /// Republish the QR record when the private picture or background changed since it was
@@ -419,7 +434,7 @@ impl<T: Transport> Client<T> {
         } else {
             json!({})
         };
-        if p["key"].is_null() || sealed == self.qr_media() {
+        if p["key"].is_null() || sealed == self.qr_media()? {
             return Ok(());
         }
         self.change_shared(Ok)?;
@@ -526,6 +541,7 @@ impl<T: Transport> Client<T> {
             ensure!(key.len() == 32, "invalid_private_profile");
             let (shared, media, legacy_home) = open_full(&key, &me, remote, &m["envelope"])?;
             let key = encoded(&*key);
+            self.adopt_own_drawing(&media["drawing"]);
             let local = self.own_private().clone();
             let key_changed = local["key"] != key.as_str();
             if local["published"] == false && local["shared"].is_object() {
@@ -558,7 +574,7 @@ impl<T: Transport> Client<T> {
         let remote = p["remote_version"].as_u64().unwrap_or(0);
         let local = p["version"].as_u64().unwrap_or(0);
         let version = (local.max(remote) + 1).max((self.wall_clock)());
-        let media = self.qr_media();
+        let media = self.qr_media()?;
         let next = json!({"key":key,"shared":shared,"version":version,"published":false,
             "remote_version":remote,"synced_at":p["synced_at"],"media":media});
         if self.token.is_null() {
@@ -630,7 +646,7 @@ impl<T: Transport> Client<T> {
             text(&self.account["id"])?,
             u64::MAX,
             &shared,
-            &self.qr_media(),
+            &self.qr_media()?,
         )?;
         // Forms that replace the shared fields don't carry the People attributes or the
         // location: keep them.
@@ -854,10 +870,11 @@ impl<T: Transport> Client<T> {
     fn open_fetched(&mut self, owner_id: &str, key: &[u8], response: &Value) -> Result<Value> {
         ensure!(response["owner_id"] == owner_id, "verification_failed");
         let version = response["version"].as_u64().context("invalid_record")?;
-        let shared = open(key, owner_id, version, &response["envelope"])?;
+        let (shared, media) = open_with_media(key, owner_id, version, &response["envelope"])?;
+        let drawing = crate::drawn_picture::open_slot(&media["drawing"]);
         self.remember_peer_profile_key(owner_id, key);
         self.persist()?;
-        Ok(json!({"owner_id":owner_id,"version":version,"shared":shared}))
+        Ok(json!({"owner_id":owner_id,"version":version,"shared":shared,"drawing":drawing}))
     }
 
     /// After scanning `token#…&k=<key>`: fetch and open the issuer's private profile

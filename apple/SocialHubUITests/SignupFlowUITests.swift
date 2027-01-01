@@ -85,11 +85,11 @@ final class SignupFlowUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-signup-finished")
     }
 
-    /// "I'd rather not" turns Lockdown on: neither photo nor name, and nothing asks again.
+    /// "I'd rather not" offers a drawing and turns Lockdown on: neither photo nor name, and nothing asks again.
     func testANewAccountInLockdownReachesTheStartScreenWithoutAPhoto() {
         let app = signUp()
         press(app, "face-rather-not")
-        press(app, "lockdown-turn-on")
+        press(app, "drawn-use")
         waitFor(any(app, "face-lockdown-note"), timeout: 20)
         snapshot(app, "\(device)-light-signup-lockdown")
         press(app, "profile-photos-continue")

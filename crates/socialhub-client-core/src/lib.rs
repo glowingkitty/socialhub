@@ -29,6 +29,7 @@ pub mod contact_sync;
 pub mod contacts;
 pub mod crosspost;
 pub mod disappearing;
+pub mod drawn_picture;
 pub mod event_marks;
 pub mod group_links;
 pub mod grouping;
@@ -1033,6 +1034,7 @@ impl<T: Transport> Client<T> {
             Some(r) => self.query("/connections", "since", &r.to_string())?,
             None => self.get("/connections")?,
         };
+        let before = self.active_connection_ids();
         if cached.is_none() {
             self.state["connections"] = json!({"revision":0,"rows":{}});
         }
@@ -1063,8 +1065,11 @@ impl<T: Transport> Client<T> {
         if cached.is_some() && response["active_count"].as_u64() != Some(count as u64) {
             // Rows vanished without a revision (an account was deleted): rebuild once.
             self.state["connections"] = Value::Null;
-            return self.connections_synced();
+            let rebuilt = self.connections_synced();
+            self.forget_ended_drawings(&before);
+            return rebuilt;
         }
+        self.forget_ended_drawings(&before);
         let mut out = Vec::with_capacity(count);
         let close = self.cached_close_friends();
         for (id, row) in self.state["connections"]["rows"]

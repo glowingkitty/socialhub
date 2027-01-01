@@ -43,7 +43,7 @@ export default function ConnectionScanSheet() {
   useEffect(() => {
     const photo = preview?.draft.photo;
     if (!photo) {
-      setPhotoUrl("");
+      setPhotoUrl(preview?.drawing ?? "");
       return;
     }
     const url = URL.createObjectURL(photo);

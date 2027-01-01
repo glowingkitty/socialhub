@@ -71,7 +71,9 @@ extension LiveSession: ProfileImageBackend {
     /// The own avatar: private, else public (AI label), else the generated avatar of the own key;
     /// the person icon before this device has an identity.
     public var ownAvatar: ProfileAvatar {
-        ProfileAvatar.own(signedIn: phase == .signedIn, hasIdentity: status?.signingPublicKey != nil,
+        // The own drawing (Lockdown mode) is drawn where a generated avatar would be.
+        if DrawnPictures.shared.own != nil { return .generated }
+        return ProfileAvatar.own(signedIn: phase == .signedIn, hasIdentity: status?.signingPublicKey != nil,
                           privatePath: ownProfileImages[.private]?.path,
                           publicPath: ownProfileImages[.public]?.path, publicAi: ownProfileImages[.public]?.ai ?? false,
                           privatePending: ownPrivateImagePending)
@@ -223,8 +225,12 @@ extension LiveSession: ProfileImageBackend {
         // Signed out (or another account) meanwhile: drop what arrived.
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account, original == ownProfileImages else { return }
         var pending = status.pending
+        if DrawnPictures.shared.own != status.drawing {
+            DrawnPictures.shared.setOwn(status.drawing)
+            onChange?()
+        }
         if !status.hasPrivate {
-            if !pending, SignupSteps.asksAgainForFacePhoto(lockdown: lockdownOn), signupPhotoStep == nil { signupPhotoStep = .private }
+            if !pending, !status.faceKept, SignupSteps.asksAgainForFacePhoto(lockdown: lockdownOn), signupPhotoStep == nil { signupPhotoStep = .private }
             setOwnImage(.private, nil)
             ownMediaSync.privateKey = nil
         } else if let privateThumb {
@@ -325,6 +331,10 @@ extension LiveSession: ProfileImageBackend {
             }
             guard generation == imageGeneration else { return }
             let status = ProfileImageStatus(json)
+            if DrawnPictures.shared.people[person.id] != status.drawing {
+                DrawnPictures.shared.set(status.drawing, for: person.id)
+                changed = true
+            }
             let privateVersion = json["private_revision"].text ?? peerPrivateImageVersions[person.coreId]
             let key = status.shownKind == .private
                 ? "private:" + (privateVersion ?? "")
@@ -340,7 +350,7 @@ extension LiveSession: ProfileImageBackend {
                 }
                 // Their newer private picture is on its way, or it didn't download: loading,
                 // never their public picture (asked again soon).
-                let loading = status.pending || (status.shownKind == .private && path == nil)
+                let loading = (status.pending && status.drawing == nil) || (status.shownKind == .private && path == nil)
                 guard generation == imageGeneration else {
                     profileImageStore.remove(path)
                     return
@@ -390,6 +400,7 @@ extension LiveSession: ProfileImageBackend {
         peerImageRefresh?.cancel()
         peerImageRefresh = nil
         peerImageAgain = false
+        DrawnPictures.shared.forgetAll()
         for image in ownProfileImages.values { profileImageStore.remove(image.path) }
         ownProfileImages = [:]
         for image in peerImages.values { profileImageStore.remove(image.path) }

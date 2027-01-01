@@ -17,6 +17,7 @@ import SocialHubKit
 
 /// The live sheet: slots wired to the session's pickers.
 struct ProfileMediaSheet: View {
+    @Environment(AppModel.self) private var model
     let kind: ProfileMediaKind
     let live: LiveSession
     var origin: CGRect?
@@ -43,7 +44,13 @@ struct ProfileMediaSheet: View {
             if kind == .picture, past {
                 OwnPastPicturesView(live: live, carousel: $pastCarousel, tabs: AnyView(tabs), openLikes: openLikes)
             } else if kind == .picture {
-                ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
+                Group {
+                    if audience == .private, model.lockdownOn {
+                        DrawnPictureSlot(live: live)
+                    } else {
+                        ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
+                    }
+                }
                     .id(audience)
                     .overlay(alignment: .top) {
                         ProfilePictureControls(top: true) {

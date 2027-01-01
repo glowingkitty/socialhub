@@ -1,6 +1,10 @@
 import type { InkStroke } from "#lib/drawing";
 import { backend } from "#lib/backend";
 import { useStore } from "#lib/store";
+import { drawnPictureName, drawnPictureSrc } from "#lib/drawn-pictures/drawn-picture";
+import { ownDrawing } from "#lib/drawn-pictures/own";
+import { lockdownState } from "#lib/lockdown";
+import DrawnPictureSheet from "./DrawnPictureSheet";
 import ProfileZoomImage from "./ProfileZoomImage";
 import { useEffect, useId, useRef, useState, type TouchEvent } from "react";
 import ImageUpload from "./ImageUpload";
@@ -85,7 +89,7 @@ export default function ProfileMediaSheet({ kind, origin, onClose }: {
       {audience === "past" ? (
         <ProfilePictureCarousel personId="me" own pictures={past} alt={t("pictures.pastAlt")}
           onChange={(next) => setPictures([...(pictures ?? []).filter((p) => p.current), ...next])} />
-      ) : <PictureSlot key={audience} kind={audience} picture={pictures?.find((p) => p.current && p.kind === audience)} />}
+      ) : audience === "private" && lockdownState.on ? <DrawingSlot /> : <PictureSlot key={audience} kind={audience} picture={pictures?.find((p) => p.current && p.kind === audience)} />}
     </AvatarViewer>
   );
   if (editingBackground || !ownBackground) return (
@@ -116,6 +120,23 @@ function BackgroundSlot({ kind }: { kind: BackgroundKind }) {
       onChoose={(file) => void picker.choose(file)} onSave={(point, strokes) => void picker.save(point, strokes)}
       onReposition={() => void picker.reposition()} onRemove={() => void picker.remove()} onCancel={picker.reset} />
   );
+}
+
+/** In Lockdown mode a drawing stands in for the face photo (docs/specs/drawn-pictures.md). */
+function DrawingSlot() {
+  const [choosing, setChoosing] = useState(false);
+  const { picture } = ownDrawing;
+  const own = useAvatarSrc({ id: "me", name: "", avatar: backend().profileImages?.current("private")?.url ?? "" }, "large");
+  return <section data-component="ProfileMediaSheet" data-testid="drawing-slot">
+    <ProfileZoomImage src={picture ? drawnPictureSrc(picture) : own || ""} alt={picture ? drawnPictureName(picture) : t("profile.photoAltPrivate")} />
+    <div className="av-bottom av-chrome">
+      <p data-component="ProfileMediaSheet">{audienceLine("private")}</p>
+      <div className="pms-actions" data-component="ProfileMediaSheet">
+        <button type="button" className="button primary" onClick={() => setChoosing(true)} data-component="ProfileMediaSheet" data-testid="drawing-change">{picture ? t("drawings.changeDrawing") : t("drawings.chooseDrawing")}</button>
+      </div>
+    </div>
+    {choosing ? <DrawnPictureSheet onClose={() => setChoosing(false)} onAddPicture={() => setChoosing(false)} /> : null}
+  </section>;
 }
 
 /**

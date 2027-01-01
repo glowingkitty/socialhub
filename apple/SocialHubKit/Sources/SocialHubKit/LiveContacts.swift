@@ -186,6 +186,8 @@ extension LiveSession {
         guard person != "me" else { throw CoreError("own_connection_code") }
         var namedCode = code
         if namedCode.username.isEmpty { namedCode.username = peer["username"].text ?? "" }
+        // Their drawing instead of a photo (Lockdown mode).
+        DrawnPictures.shared.set(DrawnPicture(json: result["drawing"]), for: person)
         let shared = result["shared"]
         let prefill = PrivateProfile.prefill(code: namedCode, personId: person, shared: shared.isNull ? nil : shared)
         return ScannedConnection(code: code, ticket: ticket, peer: peer, hasSharedProfile: !shared.isNull,

@@ -31482,6 +31482,4056 @@
         }
       }
     },
+    "drawings.addPicture": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a picture instead"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lieber ein Foto hinzufügen"
+          }
+        }
+      }
+    },
+    "drawings.backgroundClay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terracotta"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terrakotta"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundCocoa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brown"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Braun"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundForest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Green"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grün"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundNight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark blue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dunkelblau"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundOcean": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blau"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundOchre": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ochre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocker"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundPlum": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purple"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lila"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundRose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pink"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rosa"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundSky": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light blue"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hellblau"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.backgroundTeal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Türkis"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.changeDrawing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change drawing"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild ändern"
+          }
+        }
+      },
+      "comment": "Button in Lockdown mode: opens the drawings again to change the chosen one."
+    },
+    "drawings.changeIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ändern"
+          }
+        }
+      }
+    },
+    "drawings.chooseDrawing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a drawing"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild aussuchen"
+          }
+        }
+      },
+      "comment": "Button in Lockdown mode: opens the drawings that stand in for a face photo."
+    },
+    "drawings.chosenAcorn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the acorn"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Eichel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenBalloon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the balloon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Ballon"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenBear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the bear"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Bär"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenBee": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the bee"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Biene"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenBicycle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the bicycle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist das Fahrrad"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenButterfly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the butterfly"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Schmetterling"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenCactus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the cactus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Kaktus"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenCamera": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the camera"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Kamera"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenCamperVan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the camper van"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Campingbus"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenCampfire": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the campfire"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist das Lagerfeuer"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenCat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the cat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Katze"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenCrab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the crab"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Krabbe"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenCupcake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the cupcake"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Cupcake"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenDeskLamp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the desk lamp"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Schreibtischlampe"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenDrum": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the drum"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Trommel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenDuck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the duck"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Ente"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenElephant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the elephant"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Elefant"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenFox": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the fox"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Fuchs"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenFrog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the frog"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Frosch"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenGuitar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the guitar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Gitarre"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenHedgehog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the hedgehog"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Igel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenIceCream": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the ice cream"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist das Eis"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Schlüssel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenKite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the kite"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Drachen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenLadybird": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the ladybird"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Marienkäfer"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenLantern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the lantern"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Lampion"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenLighthouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the lighthouse"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Leuchtturm"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenMushroom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the mushroom"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Pilz"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenOctopus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the octopus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Oktopus"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenOwl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the owl"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Eule"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenPalmIsland": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the palm island"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Palmeninsel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenPenguin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the penguin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Pinguin"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenPineapple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the pineapple"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Ananas"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenRabbit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the rabbit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Hase"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenRadio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the radio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist das Radio"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenRainBoots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the rain boots"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Gummistiefel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenRobot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the robot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Roboter"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenRocket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the rocket"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Rakete"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenSailingBoat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the sailing boat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist das Segelboot"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenSnail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the snail"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Schnecke"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenSubmarine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the submarine"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist das U-Boot"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenSunflower": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the sunflower"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Sonnenblume"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenTeapot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the teapot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Teekanne"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenTent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the tent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist das Zelt"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenTram": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the tram"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Straßenbahn"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenTurtle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the turtle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Schildkröte"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenUmbrella": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the umbrella"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Regenschirm"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenWatermelon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the watermelon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Wassermelone"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenWhale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the whale"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der Wal"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.chosenWindmill": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re the windmill"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist die Windmühle"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.editTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make it yours"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mach es zu deinem"
+          }
+        }
+      },
+      "comment": "Heading of the screen that changes the drawn person."
+    },
+    "drawings.extraAid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a hearing aid"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hörgerät"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.extraBeard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a beard"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bart"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.extraEarrings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "earrings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohrringen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.extraFreckles": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "freckles"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sommersprossen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.extraGlasses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "glasses"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brille"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.extraLines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "laugh lines"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lachfalten"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.extraMoustache": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a moustache"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnurrbart"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.extraVitiligo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vitiligo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitiligo"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.hairBlack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "black"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "schwarz"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairBlond": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "blond"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "blond"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairBrown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "brown"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "braun"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairChest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "chestnut"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kastanienbraun"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairGrey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "grey"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "grau"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairPink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pink"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rosa"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairRed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "red"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rot"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairTeal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "teal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "türkis"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairViolet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "violet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "violett"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.hairWhite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "white"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "weiß"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.kinds": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kind of drawing"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Art der Zeichnung"
+          }
+        }
+      },
+      "comment": "Name of the two tabs (screen readers)."
+    },
+    "drawings.lockdownNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody finds you in search or at events."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niemand findet dich in der Suche oder bei Events."
+          }
+        }
+      }
+    },
+    "drawings.lockdownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This turns on Lockdown mode"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das schaltet den Lockdown-Modus ein"
+          }
+        }
+      },
+      "comment": "Shown before Lockdown mode is on; same product name as privacy.lockdownTitle."
+    },
+    "drawings.peopleNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It doesn’t have to look like you."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es muss dir nicht ähnlich sehen."
+          }
+        }
+      }
+    },
+    "drawings.peopleTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a person"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Such dir jemanden aus"
+          }
+        }
+      }
+    },
+    "drawings.person": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Person with %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Person mit %1$@"
+          }
+        }
+      },
+      "comment": "{features} is a list, e.g. “curls and glasses”. Screen readers only."
+    },
+    "drawings.personChosen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You chose this one"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hast du ausgesucht"
+          }
+        }
+      }
+    },
+    "drawings.personHair": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Person with %1$@, hair colour: %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Person mit %1$@, Haarfarbe: %2$@"
+          }
+        }
+      },
+      "comment": "{features} is a list, {colour} a hair colour. Screen readers only."
+    },
+    "drawings.rowBackground": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hintergrund"
+          }
+        }
+      }
+    },
+    "drawings.rowExtras": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extras"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extras"
+          }
+        }
+      }
+    },
+    "drawings.rowHair": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hair colour"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haarfarbe"
+          }
+        }
+      }
+    },
+    "drawings.rowSkin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haut"
+          }
+        }
+      }
+    },
+    "drawings.rowStyle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hair or head covering"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haare oder Kopfbedeckung"
+          }
+        }
+      }
+    },
+    "drawings.saveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That didn’t save. Please try again."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das wurde nicht gespeichert. Bitte versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "drawings.seenBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sees this instead of your face."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sieht das statt deines Gesichts."
+          }
+        }
+      },
+      "comment": "{name} is the person who was just met."
+    },
+    "drawings.seenByPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People you meet see this instead of your face."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leute, die du triffst, sehen das statt deines Gesichts."
+          }
+        }
+      }
+    },
+    "drawings.sheetName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picture without a photo"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bild ohne Foto"
+          }
+        }
+      },
+      "comment": "Name of the full-screen picture step for screen readers."
+    },
+    "drawings.showOthers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show others"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere zeigen"
+          }
+        }
+      }
+    },
+    "drawings.skinTone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skin tone %1$lld of %2$lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hautton %1$lld von %2$lld"
+          }
+        }
+      }
+    },
+    "drawings.stepTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your picture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Bild"
+          }
+        }
+      },
+      "comment": "Heading of the picture step during signup once Lockdown mode is on."
+    },
+    "drawings.styleAfro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "an afro"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afro"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleBald": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a bald head"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Glatze"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleBeanie": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a beanie"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mütze"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleBob": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a bob"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bob"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleBraids": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "braids"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zöpfen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleBun": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a bun"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dutt"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleBuzz": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a buzz cut"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurzhaarschnitt"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleCurls": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "curls"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locken"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleLocs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "locs"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Locs"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "long hair"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "langen Haaren"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleMohawk": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a mohawk"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Irokesenschnitt"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.stylePony": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a ponytail"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pferdeschwanz"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleQuiff": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a quiff"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haartolle"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleScarf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a headscarf"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopftuch"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "short hair"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kurzen Haaren"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleSide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a side cut"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sidecut"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleSpace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "two little buns"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "zwei kleinen Dutts"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleTufts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tufts of hair at the sides"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haarkranz"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleTurban": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a turban"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turban"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.styleWavy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "wavy hair"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "welligen Haaren"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts). Used after “Person with …” (German: dative, no article)."
+    },
+    "drawings.tabPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menschen"
+          }
+        }
+      }
+    },
+    "drawings.tabThings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animals and things"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiere und Dinge"
+          }
+        }
+      }
+    },
+    "drawings.thingAcorn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An acorn"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Eichel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingBalloon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A hot-air balloon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Heißluftballon"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingBear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A bear"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Bär"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingBee": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A bee"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Biene"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingBicycle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A red bicycle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein rotes Fahrrad"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingButterfly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A butterfly"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Schmetterling"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingCactus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cactus in bloom"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein blühender Kaktus"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingCamera": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A camera"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Kamera"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingCamperVan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A camper van"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Campingbus"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingCampfire": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A campfire"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Lagerfeuer"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingCat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A striped cat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine getigerte Katze"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingCrab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A crab"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Krabbe"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingCupcake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cupcake"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Cupcake"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingDeskLamp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A desk lamp"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Schreibtischlampe"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingDrum": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A drum"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Trommel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingDuck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A yellow duck"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine gelbe Ente"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingElephant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An elephant"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Elefant"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingFox": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A fox with glasses"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Fuchs mit Brille"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingFrog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A frog"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Frosch"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingGuitar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A guitar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Gitarre"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingHedgehog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A hedgehog"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Igel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingIceCream": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An ice cream"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Eis"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A golden key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein goldener Schlüssel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingKite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A kite"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Drachen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingLadybird": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A ladybird"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Marienkäfer"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingLantern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A paper lantern"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Lampion"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingLighthouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A lighthouse"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Leuchtturm"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingMushroom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A red mushroom"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein roter Pilz"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingOctopus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An octopus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Oktopus"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingOwl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An owl at night"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Eule bei Nacht"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingPalmIsland": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A palm island"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Palmeninsel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingPenguin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A penguin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Pinguin"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingPineapple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pineapple"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Ananas"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingRabbit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A rabbit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Hase"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingRadio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An old radio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein altes Radio"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingRainBoots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yellow rain boots"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelbe Gummistiefel"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingRobot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A friendly robot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein freundlicher Roboter"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingRocket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A rocket"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Rakete"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingSailingBoat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A sailing boat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Segelboot"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingSnail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A snail"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Schnecke"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingSubmarine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A small submarine"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein kleines U-Boot"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingSunflower": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A sunflower"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Sonnenblume"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingTeapot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A yellow teapot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine gelbe Teekanne"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingTent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Zelt"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingTram": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A tram"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Straßenbahn"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingTurtle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A turtle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Schildkröte"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingUmbrella": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A striped umbrella"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein gestreifter Regenschirm"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingWatermelon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A slice of watermelon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Stück Wassermelone"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingWhale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A whale"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Wal"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.thingWindmill": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A windmill"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Windmühle"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useAcorn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the acorn"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Eichel nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useBalloon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the balloon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Ballon nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useBear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the bear"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Bären nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useBee": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the bee"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Biene nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useBicycle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the bicycle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Fahrrad nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useButterfly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the butterfly"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Schmetterling nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useCactus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the cactus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Kaktus nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useCamera": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the camera"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useCamperVan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the camper van"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Campingbus nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useCampfire": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the campfire"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Lagerfeuer nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useCat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the cat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Katze nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useCrab": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the crab"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Krabbe nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useCupcake": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the cupcake"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Cupcake nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useDeskLamp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the desk lamp"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Schreibtischlampe nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useDrum": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the drum"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Trommel nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useDuck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the duck"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Ente nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useElephant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the elephant"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Elefanten nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useFox": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the fox"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Fuchs nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useFrog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the frog"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Frosch nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useGuitar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the guitar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gitarre nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useHedgehog": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the hedgehog"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Igel nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useIceCream": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the ice cream"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Eis nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useKey": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Schlüssel nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useKite": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the kite"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Drachen nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useLadybird": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the ladybird"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Marienkäfer nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useLantern": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the lantern"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Lampion nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useLighthouse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the lighthouse"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Leuchtturm nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useMushroom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the mushroom"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Pilz nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useOctopus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the octopus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Oktopus nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useOwl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the owl"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Eule nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.usePalmIsland": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the palm island"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Palmeninsel nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.usePenguin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the penguin"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Pinguin nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.usePineapple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the pineapple"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Ananas nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useRabbit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the rabbit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Hasen nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useRadio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the radio"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Radio nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useRainBoots": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the rain boots"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Gummistiefel nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useRobot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the robot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Roboter nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useRocket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the rocket"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Rakete nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useSailingBoat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the sailing boat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Segelboot nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useSnail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the snail"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Schnecke nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useSubmarine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the submarine"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das U-Boot nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useSunflower": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the sunflower"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Sonnenblume nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useTeapot": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the teapot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Teekanne nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useTent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the tent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Zelt nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useThis": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this one"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hier nehmen"
+          }
+        }
+      }
+    },
+    "drawings.useTram": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the tram"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Straßenbahn nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useTurtle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the turtle"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Schildkröte nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useUmbrella": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the umbrella"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Regenschirm nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useWatermelon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the watermelon"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Wassermelone nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useWhale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the whale"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Den Wal nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
+    "drawings.useWindmill": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the windmill"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Windmühle nehmen"
+          }
+        }
+      },
+      "comment": "dynamic: built from the drawing data (frontend/src/lib/drawn-pictures/drawn-picture.ts)."
+    },
     "emoji.a11yCategories": {
       "extractionState": "manual",
       "localizations": {

@@ -23,6 +23,7 @@
 //   -SHConnectCardPreview  the Posts connect card in the fixture demo
 //   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
 //   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
+//   -SHDrawnPicturePreview things|person|profile|failed  the picture step without a photo
 //   -SHMediaSyncPreview  media sync demo states: a photo of Lena's not on this device, a profile-link
 //                        chat from someone not met with a blurred photo ("Tap to download")
 //   -SHMediaTransferPreview  the new device's transfer banner at 34 %
@@ -285,6 +286,8 @@ struct RootView: View {
             } else if arguments.contains("-SHUITest") && arguments.contains("-SHCommunityCreatePreview") {
                 CommunityCreatePreview(fromSpace: arguments.contains("-SHCommunityFromSpace"),
                                        long: arguments.contains("-SHCommunityLongList"))
+            } else if arguments.contains("-SHUITest") && arguments.contains("-SHDrawnPicturePreview") {
+                DrawnPicturePreview(variant: UserDefaults.standard.string(forKey: "SHDrawnPicturePreview") ?? "")
             } else {
                 AppShell()
             }

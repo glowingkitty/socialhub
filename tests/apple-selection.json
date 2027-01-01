@@ -14,10 +14,10 @@
       "test_files": ["^apple/SocialHubUITests/"]
     },
     "mac": {
-      "compiles": ["^apple/SocialHub/", "^apple/SocialHubKit/Sources/", "^apple/SocialHubMacUITests/", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite)UITests\\.swift$"],
-      "tests_for": ["^apple/SocialHubMacUITests/", "Mac[A-Z]\\w*\\.swift$", "/(Mac|macOS)/", "WideShell\\w*\\.swift$", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite)UITests\\.swift$"],
+      "compiles": ["^apple/SocialHub/", "^apple/SocialHubKit/Sources/", "^apple/SocialHubMacUITests/", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite|DrawnPicture)UITests\\.swift$"],
+      "tests_for": ["^apple/SocialHubMacUITests/", "Mac[A-Z]\\w*\\.swift$", "/(Mac|macOS)/", "WideShell\\w*\\.swift$", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite|DrawnPicture)UITests\\.swift$"],
       "sources": ["Mac[A-Z]\\w*\\.swift$", "/(Mac|macOS)/", "WideShell\\w*\\.swift$"],
-      "test_files": ["^apple/SocialHubMacUITests/", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite)UITests\\.swift$"]
+      "test_files": ["^apple/SocialHubMacUITests/", "^apple/SocialHubUITests/(LiveCallPair|CommunityReview|ChatMessageMenu|ComposerSurface|ImageCropGesture|ContactInvite|DrawnPicture)UITests\\.swift$"]
     },
     "watch": {
       "compiles": ["^apple/SocialHubWatch", "^apple/SocialHubKit/Sources/", "^apple/SocialHub/Sources/Core/(FFICore|CoreStores|ChatListVault|SecureStore|PrivateFileSealer)\\.swift$", "^apple/SocialHub/Sources/Features/Common/CatalogMapImage\\.swift$", "^apple/SocialHub/Resources/"],

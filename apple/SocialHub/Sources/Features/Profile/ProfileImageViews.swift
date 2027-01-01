@@ -570,6 +570,8 @@ enum ProfileImagePreviews {
         var saving = false
         /// Lockdown on: name and photo optional, no "rather not" button.
         var lockdown = false
+        /// The live step's "Choose a drawing" (web `onDraw`).
+        var draws = false
     }
 
     static func stepVariant(_ name: String) -> StepVariant? {
@@ -590,6 +592,8 @@ enum ProfileImagePreviews {
         case "publicChecking": return StepVariant(kind: .public, state: .checking(preview: landscape))
         case "publicDone": return StepVariant(kind: .public, state: .done(preview: landscape, ai: false))
         case "privateLockdown": return StepVariant(kind: .private, state: .empty, lockdown: true)
+        // Lockdown on: a drawing instead of a photo.
+        case "privateDraw": return StepVariant(kind: .private, state: .empty, lockdown: true, draws: true)
         default: return nil
         }
     }
@@ -655,7 +659,7 @@ struct ProfileImagePreviewLayer: View {
             SignupProfileStepView(kind: preview.kind, state: preview.state, username: "alex.rivers", // i18n-ignore: preview fixture
                                   name: preview.kind == .private ? name : nil, lockdown: preview.lockdown,
                                   onChoose: choose, onSkip: { action = "skip" }, onContinue: { action = "continue" },
-                                  onRatherNot: { action = "rather-not" }) {
+                                  onRatherNot: { action = "rather-not" }, onDraw: preview.draws ? { action = "draw" } : nil) {
                 ProfileImagePickerView(kind: preview.kind, state: preview.state, onChoose: choose,
                                        onSave: { point, _ in action = point.map { "save:\(ProfileCrop.describe($0))" } ?? "retry" }, onRemove: { action = "remove" },
                                        onCancel: { action = "cancel" })

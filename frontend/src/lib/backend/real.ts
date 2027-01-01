@@ -36,6 +36,8 @@ import { installBackend } from "./index";
 import { hasOwnDetails } from "./own-details";
 import { isLastSeen, lastSeenState, timezoneOffset } from "../last-seen";
 import { loadLockdown, registerLockdownCore } from "../lockdown";
+import { ownDrawingSrc, showOwnDrawing } from "../drawn-pictures/own";
+import { drawnPictureOf, drawnPictureSrc } from "../drawn-pictures/drawn-picture";
 import { historySetupDue, NEW_DEVICE_OPS } from "../history-prompt";
 import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
@@ -137,7 +139,11 @@ export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBu
 }
 
 // Lockdown mode lives in the encrypted preferences record (docs/specs/lockdown.md).
-registerLockdownCore((command, args) => core(command, args), () => session.status?.account?.id);
+registerLockdownCore((command, args) => core(command, args), () => session.status?.account?.id, async () => {
+  showOwnDrawing(null);
+  applyOwnAvatar();
+  await refreshOwnImages();
+});
 
 // ---- hydration: core results → the UI store -------------------------------------------------
 
@@ -474,6 +480,10 @@ type ImageStatus = {
    * device, or a connection's newer card on its way): loading, never the public picture.
    */
   pending?: boolean;
+  /** The drawing shown instead of a picture (docs/specs/drawn-pictures.md). */
+  drawing?: unknown;
+  /** Own: a face photo is kept and comes back when Lockdown mode ends. */
+  face_kept?: boolean;
   /** Changes with the private picture this device shows (null: none). */
   private_key?: string | null;
   /** Profile verification of the private image this device shows (the core checks the hash). */
@@ -583,7 +593,18 @@ function setOwnImage(kind: ProfileImageKind, image: OwnThumbnail | null) {
 }
 /** Own avatar: the private photo (you see what people you've met see), else the public one. */
 function applyOwnAvatar() {
-  if (session.phase !== "signed_in") return;
+  const drawn = ownDrawingSrc();
+  if (session.phase !== "signed_in") {
+    if (demo.me.avatar !== drawn) demo.me.avatar = drawn;
+    return;
+  }
+  if (drawn) {
+    demo.me.avatar = drawn;
+    demo.me.avatarAi = false;
+    demo.me.publicAvatar = ownImages.public?.url ?? "";
+    demo.me.publicAvatarAi = !!ownImages.public?.ai;
+    return;
+  }
   // A private picture on its way is never replaced by the public one.
   const shown = ownPrivatePending ? null : ownImages.private ?? ownImages.public;
   demo.me.avatar = ownPrivatePending ? LOADING_AVATAR : shown?.url ?? "";
@@ -627,7 +648,8 @@ async function syncOwnImages() {
   ]);
   if (generation !== ownPhotoGeneration || session.phase !== "signed_in" || session.status?.account?.id !== account
       || before[0] !== ownImages.private || before[1] !== ownImages.public) return;
-  session.ownPrivateMissing = !status.private && !status.pending;
+  showOwnDrawing(status.drawing);
+  session.ownPrivateMissing = !status.private && !status.pending && !status.face_kept;
   let pending = !!status.pending;
   if (!status.private) {
     setOwnImage("private", null);
@@ -693,13 +715,21 @@ function refreshPeerImages(): Promise<void> {
         const status = await core<ImageStatus>("profile_image_status", { person: id });
         if (generation !== peerImageGeneration) return;
         if (notConnected(id)) status.private = status.pending = false;
+        const drawn = notConnected(id) ? null : drawnPictureOf(status.drawing);
         // Their newer private picture is on its way: loading, never their public one.
         const pending = !status.private && !!status.pending;
-        const kind: ProfileImageKind | null = status.private ? "private" : pending ? null : status.public ? "public" : null;
+        const kind: ProfileImageKind | null = drawn ? null : status.private ? "private" : pending ? null : status.public ? "public" : null;
         const version = kind === "private" ? status.private_revision ?? privateImageVersions[id] : status.public?.version;
-        const key = pending ? "pending" : `${kind}:${version ?? ""}`;
+        const key = drawn ? `drawing:${JSON.stringify(drawn)}` : pending ? "pending" : `${kind}:${version ?? ""}`;
         let entry = known;
-        if (!known || known.key !== key || known.loading || (kind === "private" && !version && Date.now() - known.at > PEER_IMAGE_MS)) {
+        if (drawn) {
+          if (known?.url && known.key !== key) {
+            URL.revokeObjectURL(known.url);
+            dropSized(known.url);
+          }
+          entry = { key, url: drawnPictureSrc(drawn), ai: false, at: Date.now(), kind: null };
+          peerImages.set(id, entry);
+        } else if (!known || known.key !== key || known.loading || (kind === "private" && !version && Date.now() - known.at > PEER_IMAGE_MS)) {
           // A failed download must stay retryable. The old picture is still valid only
           // while the server and encrypted peer card report the same revision.
           let url: string | null = null;
@@ -1005,7 +1035,7 @@ function saveFeedSoon() {
     const avatars: NonNullable<FeedSnapshot["avatars"]> = {};
     for (const id of authors) {
       const person = demo.people.find((person) => person.id === personId(id));
-      const avatar = person?.avatar;
+      const avatar = person?.avatar?.startsWith("data:") ? "" : person?.avatar;
       const bytes = await thumbnail(avatar);
       if (!bytes || bytes.byteLength > FEED_AVATAR_LIMIT) continue;
       const peer = peerImages.get(id);
@@ -2175,7 +2205,7 @@ export function applyGuestMe() {
   demo.me.name = name || t("onboarding.guestProfileName");
   demo.me.privateName = name || undefined;
   demo.me.handle = "";
-  demo.me.avatar = "";
+  demo.me.avatar = ownDrawingSrc();
   // No "connected" tick on your own guest portrait (that flag belongs to the fixture person).
   demo.me.connected = false;
   demo.me.location = "";
@@ -2353,14 +2383,18 @@ const socialSource = {
     };
   },
   async names() {
-    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; home_addresses?: Record<string, CorePlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean; connection_revision?: number }>("peer_cards_sync");
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; home_addresses?: Record<string, CorePlace>; private_image_versions?: Record<string, string>; drawings?: Record<string, unknown>; contacts_changed?: boolean; connection_revision?: number }>("peer_cards_sync");
     // A contact entry linked to a connection took the newer "where we met" from them.
     if (synced.contacts_changed) await refreshContacts();
     if (session.phase === "signed_in" && await core<boolean>("contact_invites_sync").catch(() => false)) {
       await refreshContacts();
       void syncNow();
     }
-    const versions = synced.private_image_versions;
+    // A drawing counts like a new private picture.
+    const versions = synced.private_image_versions && {
+      ...synced.private_image_versions,
+      ...Object.fromEntries(Object.entries(synced.drawings ?? {}).map(([peer, drawing]) => [peer, JSON.stringify(drawing)])),
+    };
     if (versions && (
       Object.keys(privateImageVersions).length !== Object.keys(versions).length ||
       Object.entries(versions).some(([peer, version]) => privateImageVersions[peer] !== version)
@@ -3221,6 +3255,14 @@ const realBackend: Backend = {
   canAttachFiles: () => session.phase === "signed_in",
   canCreateGroups: () => session.phase === "signed_in",
   profileImages,
+  drawnPicture: {
+    async set(picture) {
+      const { drawing } = await core<{ drawing: unknown }>("drawn_picture_set", { choice: picture });
+      showOwnDrawing(drawing);
+      applyOwnAvatar();
+      if (session.phase === "signed_in") void refreshOwnImages().catch(() => {});
+    },
+  },
   profilePictures,
   profileBackgrounds,
   interests,
@@ -3403,10 +3445,12 @@ const realBackend: Backend = {
       const claimed = await claimCode(token);
       // An older tab may still have the device open: then the core here can't open the profile.
       await claimDevice(true);
-      const { ticket, peer, shared } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null }>("connection_preview", { token, key, claimed });
+      const { ticket, peer, shared, drawing } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null; drawing?: unknown }>("connection_preview", { token, key, claimed });
       if (session.status?.account?.id === peer.id) throw new Error("own_connection_code");
       const draft = shared ? sharedToDraft(shared) : {};
+      const drawn = drawnPictureOf(drawing);
       return {
+        drawing: drawn ? drawnPictureSrc(drawn) : undefined,
         ticket, peer, hasSharedProfile: shared !== null,
         draft: { ...emptyDraft(), ...draft, name: draft.name || username || peer.username || t("onboarding.someoneNearby"),
           accounts: [profileLinkAccount(personId(peer.id)), ...(draft.accounts ?? [])] },
@@ -3759,6 +3803,7 @@ export function stopCore() {
   closePageReader();
   stopSyncLoop();
   forgetProfileImages();
+  showOwnDrawing(null);
   void clearOwnPhotos();
   cancelFeedSave();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());

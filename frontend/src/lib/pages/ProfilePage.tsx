@@ -98,6 +98,8 @@ import ProfileShareSheet from "#lib/components/ProfileShareSheet";
 import { ownProfileApi } from "#lib/own-profile";
 import ProfileImagesEditor from "#lib/components/ProfileImagesEditor";
 import ProfileBackgroundsEditor from "#lib/components/ProfileBackgroundsEditor";
+import DrawnPictureSheet from "#lib/components/DrawnPictureSheet";
+import { lockdownState } from "#lib/lockdown";
 import ProfileMediaSheet, { type ProfileMediaKind } from "#lib/components/ProfileMediaSheet";
 import InterestChips from "#lib/components/InterestChips";
 import InterestPicker from "#lib/components/InterestPicker";
@@ -294,6 +296,8 @@ export default function ProfilePage({
   const mediaContact = contact ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
   // Signed-up accounts (tests may stand in for them: backend/test-profile-media.ts).
   const ownMediaEditable = (REAL_BACKEND || testProfileMediaEnabled()) && own && !publicProfile && !contact && backend().profileImages?.available();
+  // In Lockdown mode a drawing is chosen here, also by a guest (docs/specs/drawn-pictures.md).
+  const ownDrawable = own && !publicProfile && !contact && !ownMediaEditable && lockdownState.on;
   const shownBackground = backgroundOf(displayPerson);
   // Full screen shows the large size (≈2048 px) of someone else's picture.
   const largeAvatar = useAvatarSrc(displayPerson, "large");
@@ -305,7 +309,7 @@ export default function ProfilePage({
     state.mediaSheet === "background" ? shownBackground?.crop.header ?? CENTER : CENTER);
   // Profile picture history (docs/specs/profile-picture-history.md): the pictures this viewer
   // may see, swiped in the full-screen viewer, with likes and Reply.
-  const pictureViewer = state.mediaSheet === "picture" && !mediaContact && !ownMediaEditable && !guestSample && !person.dummy;
+  const pictureViewer = state.mediaSheet === "picture" && !mediaContact && !ownMediaEditable && !ownDrawable && !guestSample && !person.dummy;
   const { pictures: allPictures, setPictures } = useProfilePictures(own ? "me" : person.id, pictureViewer);
   // Your own public view shows what everyone sees: the public picture and past ones for everyone.
   const shownPictures = own && publicProfile
@@ -860,7 +864,7 @@ export default function ProfilePage({
           onReport={otherPerson ? () => (state.reporting = true) : undefined}
           metOpening={metOpening}
           onMetAt={REFINED ? () => (state.metSheet = true) : showMetHere}
-          onEditPicture={mediaContact || ownMediaEditable || displayPerson.avatar ? (origin) => {
+          onEditPicture={mediaContact || ownMediaEditable || ownDrawable || displayPerson.avatar ? (origin) => {
             if (mediaContact && !mediaContact.photoId) {
               contactPhotoInput.current?.click();
               return;
@@ -922,6 +926,7 @@ export default function ProfilePage({
             ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet} origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)} />
             : ownMediaEditable
               ? <ProfileMediaSheet kind={state.mediaSheet} origin={pictureOrigin.current} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
+              : ownDrawable && state.mediaSheet === "picture" ? <DrawnPictureSheet onClose={() => (state.mediaSheet = null)} onAddPicture={() => (state.mediaSheet = null)} />
               : readOnlyMedia ? <AvatarViewer aria-label={state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}
                   origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)}
                   header={(close) => <div className="av-heading"><h2>{state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}</h2>

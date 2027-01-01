@@ -371,9 +371,9 @@ The PDF embeds the project's Lexend Deca fonts and uses its Terracotta tokens.
 
 ## Refined design icons (`docs/ui/refined/icons`)
 
-152 SVG files, frozen on 25 Dec 2026 (nine Lucide icons added on 26 Dec for the lockdown screens), so the design boards build unchanged. The web app ships the
+155 SVG files, frozen on 25 Dec 2026 (nine Lucide icons added on 26 Dec for the lockdown screens, `shuffle` on 1 Jan 2027 for the drawn pictures), so the design boards build unchanged. The web app ships the
 Lucide ones (`frontend/src/lib/design/generated/lucide.ts`, made by `design-system/icons.mjs`); the
-others are read only by the drawing scripts: `lucide/` (139, Lucide 1.96.0, ISC), `simple/` (1,
+others are read only by the drawing scripts: `lucide/` (144, Lucide 1.96.0, ISC), `simple/` (1,
 Simple Icons 16.36.0, CC0), `crosspost/` (5) and `figma/` (5), copies of the files described above.
 
 ## Refined design pictures by type
@@ -392,3 +392,9 @@ The Apple app draws the same Lucide set, plus the app's own `sticker`, from path
 `apple/SocialHubKit/Sources/SocialHubKit/Refined/LucideIcon.generated.swift`. `apple/scripts/refined-design.mjs`
 writes that file from the web's generated one; no image files are added. The licence note in
 `THIRD_PARTY_NOTICES.md` covers it.
+
+## Drawn pictures for Lockdown mode
+
+`frontend/src/lib/drawn-pictures/drawings.json`: fifty animals and things, the parts of the drawn
+people and the patterns behind them (`docs/specs/drawn-pictures.md`). Original vector drawings made
+for this project's boards, drawn by code in both apps; no image files.

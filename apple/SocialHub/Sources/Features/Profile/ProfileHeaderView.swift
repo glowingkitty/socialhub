@@ -430,7 +430,11 @@ struct ProfileHeaderView<Actions: View>: View {
 
     private var portrait: some View {
         ZStack(alignment: .bottomTrailing) {
-            if let image = PlatformImage.image(photoData) {
+            if let personId, DrawnPictures.shared.picture(personId) != nil {
+                // A drawing (Lockdown mode) stands in for every picture.
+                GeneratedAvatarView(personId: personId, size: 170)
+                    .accessibilityIdentifier("profile-generated-avatar")
+            } else if let image = PlatformImage.image(photoData) {
                 image.resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 170, height: 170)

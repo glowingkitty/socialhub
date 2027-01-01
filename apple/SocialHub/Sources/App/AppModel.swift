@@ -956,7 +956,13 @@ final class AppModel: DemoStateHolder {
     }
 
     func person(_ id: String) -> Person? {
-        if id == "me" { return guest.active || guest.isLive ? guestMe : state.me }
+        if id == "me" {
+            if guest.active || guest.isLive { return guestMe }
+            guard DrawnPictures.shared.own != nil else { return state.me }
+            var me = state.me
+            me.avatar = ""
+            return me
+        }
         // A saved contact's card id ("contact:<id>"): its person-shaped card, photo included.
         if let contactId = ContactBook.contactId(fromCard: id) {
             return state.contacts.first { $0.id == contactId }.map(ContactBook.person)

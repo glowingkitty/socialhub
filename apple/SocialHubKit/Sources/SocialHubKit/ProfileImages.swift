@@ -407,6 +407,10 @@ public struct ProfileImageStatus: Equatable, Sendable {
     public var privateKey: String?
     /// Profile verification of the private image this device shows (the core compares hashes).
     public var verified: VerifiedBadge?
+    /// A drawing stands in for every picture (Lockdown mode, docs/specs/drawn-pictures.md).
+    public var drawing: DrawnPicture?
+    /// Own: a face photo is kept and comes back when Lockdown mode ends.
+    public var faceKept = false
     /// Sizes of each picture (`sizes`): 3, or 2 for one saved before the three sizes; nil: none.
     public var publicSizes: Int?
     public var privateSizes: Int?
@@ -427,6 +431,8 @@ public struct ProfileImageStatus: Equatable, Sendable {
         pending = !hasPrivate && json["pending"].bool == true
         privateKey = hasPrivate ? json["private_key"].string : nil
         verified = VerifiedBadge(json: json["verified"])
+        drawing = DrawnPicture(json: json["drawing"])
+        faceKept = json["face_kept"].bool ?? false
         // An older core reports no sizes: its pictures have two.
         publicSizes = publicImage == nil ? nil : json["sizes"]["public"].int ?? 2
         privateSizes = hasPrivate ? json["sizes"]["private"].int ?? 2 : nil
@@ -436,14 +442,15 @@ public struct ProfileImageStatus: Equatable, Sendable {
     /// The picture a person shows (web refreshPeerImages): the private one (they are a
     /// connection and it decrypted here), else the public one, else none (initials).
     /// Pending: nothing yet (the loading picture), never the public one.
-    public var shownKind: ProfileImageKind? { hasPrivate ? .private : pending ? nil : publicImage != nil ? .public : nil }
+    public var shownKind: ProfileImageKind? { drawing != nil ? nil : hasPrivate ? .private : pending ? nil : publicImage != nil ? .public : nil }
 
     /// Labelled "AI generated": only a shown public picture the check found AI generated.
     public var shownAi: Bool { shownKind == .public && publicImage?.ai == true }
 
     /// Changes when the shown picture changes (a private one is refetched after a while too).
     public var shownKey: String {
-        pending ? "pending" : "\(shownKind?.rawValue ?? "none"):\(publicImage.map { String($0.version) } ?? "")"
+        if let drawing { return "drawing:\(drawing.hashValue)" }
+        return pending ? "pending" : "\(shownKind?.rawValue ?? "none"):\(publicImage.map { String($0.version) } ?? "")"
     }
 }
 
