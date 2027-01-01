@@ -113,12 +113,16 @@ test('three people: public and private events, RSVP and connections going, notic
     captions.endStep('Alice creates a public event that lives on an external platform; the link is shown, never fetched.');
 
     let event = await openEvent(b, bob, walk);
+    // The button says Going at once: only the server's answer means that others can see it.
+    const answered = () => b.waitForResponse((res) => /\/events\/[^/]+\/rsvp$/.test(new URL(res.url()).pathname) && res.request().method() !== 'OPTIONS');
+    const saved = answered();
     await event.getByRole('button', { name: 'Join event', exact: true }).click();
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect((await saved).ok()).toBe(true);
     event = await openEvent(c, carol, walk);
     await showPeople(event);
-    // Carol has met Bob: until his sealed card says that he is going she sees the plain count, then "you know".
-    await expect(event.getByText('1 going', { exact: true }).or(event.getByText('1 you know · 0 others', { exact: true }))).toBeVisible();
+    // Carol knows Bob: once his sealed card is here, the plain count becomes "1 you know".
+    await expect(event.getByText(/^(1 going|1 you know · 0 others)$/)).toBeVisible();
     // The server no longer lists who is going: people you met show up from their sealed cards
     // (docs/specs/events-projects.md "Interested and who sees it"); strangers never.
     await expect(event.getByRole('link', { name: new RegExp(bob.username) })).toHaveCount(0);
@@ -142,8 +146,10 @@ test('three people: public and private events, RSVP and connections going, notic
     event = await openEvent(b, bob, dinner);
     await expect(event.getByText('People you’ve met', { exact: true })).toBeVisible();
     // Going reaches the host (who then sends change notices); Interested stays private to Bob and his audience.
+    const told = answered();
     await event.getByRole('button', { name: 'Join event', exact: true }).click();
     await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    expect((await told).ok()).toBe(true);
     const listed = c.waitForResponse((res) => res.url().startsWith(API_URL + '/events') && res.request().method() === 'GET');
     await go(c, '/#events', carol);
     expect(await (await listed).text()).not.toContain(dinner);

@@ -41,3 +41,15 @@ test("guests can open community event and space details @phone", async ({ page }
   // A space credits its listing with a plain link named after the source (94b701748).
   await expect(space.locator(".gathering-source").getByRole("link", { name: "Community Workshop", exact: true })).toHaveAttribute("href", source.url);
 });
+
+test("a visitor who opens Spaces directly sees them, also when they arrive after the app has started @phone", async ({ page }) => {
+  await page.route("**/api/public/spaces?*", async (route) => {
+    await new Promise((done) => setTimeout(done, 5000));
+    await route.fulfill({ json: { spaces: [{
+      id: "late-space", title: "Late Workshop", category: "Makerspace", description: "A shared workshop.",
+      address: "Berlin", city: "Berlin", latitude: 52.52, longitude: 13.405, saved: false, saves: 0, listing_source: source,
+    }] } });
+  });
+  await page.goto("/#spaces");
+  await expect(page.getByRole("button", { name: "View Late Workshop", exact: true })).toBeVisible({ timeout: 20000 });
+});

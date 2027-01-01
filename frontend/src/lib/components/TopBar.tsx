@@ -19,12 +19,16 @@ interface Props {
   avatar?: string;
   hidden?: boolean;
   inert?: boolean;
+  /** Over the start page's brown header (LandingHeader). */
+  landing?: boolean;
+  /** Someone new here: "Log in" stands where your picture is. Share stays: it connects people without an account. */
+  onLogIn?: () => void;
   children?: ReactNode;
 }
 
 /** The refined design's top bar: "…" or back on the left, Share joined to your own picture on the right. */
-export default function TopBar({ onMenu, menuOpen, back, onShare, shareOpen, onProfile, ownProfile, avatar, hidden, inert, children }: Props) {
-  return <header className="sc-appshell app-header top-bar" aria-hidden={hidden || undefined} inert={inert || undefined} data-component="TopBar">
+export default function TopBar({ onMenu, menuOpen, back, onShare, shareOpen, onProfile, ownProfile, avatar, hidden, inert, landing, onLogIn, children }: Props) {
+  return <header className={`sc-appshell app-header top-bar${landing ? " on-landing" : ""}`} aria-hidden={hidden || undefined} inert={inert || undefined} data-component="TopBar">
     {back ? <BackPill {...back} />
       : onMenu ? <RoundButton icon="ellipsis" label={t("a11y.openMenu")} size={48} iconSize={26} stroke={3} aria-expanded={!!menuOpen} className="sc-appshell more-toggle" onClick={onMenu} />
       : <span />}
@@ -34,7 +38,7 @@ export default function TopBar({ onMenu, menuOpen, back, onShare, shareOpen, onP
         aria-expanded={!!shareOpen} aria-controls="context-pane" onClick={onShare}>
         <Lucide name="share-2" size={21} stroke={2.2} />
       </button> : null}
-      {onProfile ? <button type="button" className={["sc-appshell", "my-profile", avatar ? "" : "no-photo"].filter(Boolean).join(" ")} aria-label={t("a11y.ownProfile")}
+      {onLogIn ? <button type="button" className="top-log-in" onClick={onLogIn}>{t("onboarding.logIn")}</button> : onProfile ? <button type="button" className={["sc-appshell", "my-profile", avatar ? "" : "no-photo"].filter(Boolean).join(" ")} aria-label={t("a11y.ownProfile")}
         aria-expanded={!!ownProfile} onClick={onProfile}>
         {avatar ? <img src={avatar} alt="" className="sc-appshell" /> : <span className="sc-appshell profile-icon" data-testid="profile-person-icon"><PersonIcon /></span>}
       </button> : null}

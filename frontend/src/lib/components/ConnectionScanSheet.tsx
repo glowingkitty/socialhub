@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { backend } from "#lib/backend";
 import { toCoreForm } from "#lib/backend/contact-map";
 import { friendlyError } from "#lib/backend/errors";
+import { releaseClaim } from "#lib/connect-claim";
 import { connectionScan } from "#lib/connection-scan";
 import { demo, draftFromContact, saveDemo } from "#lib/demo";
 import { localProfile } from "#lib/local-profile";
@@ -15,36 +16,13 @@ import PlacePicker from "./PlacePicker";
 import PlaceSheet from "./PlaceSheet";
 import { REFINED } from "#lib/refined";
 import { linkMeetingPlace } from "#lib/met-default";
+import { samePlaceAs } from "#lib/met-place";
 import { resolveMetDefault } from "#lib/met-context";
 import "./ConnectionScanSheet.css";
 import { t } from "#lib/i18n";
 
 type Scan = NonNullable<ReturnType<typeof backend>["connectionCodes"]>;
 type Preview = Awaited<ReturnType<Scan["preview"]>>;
-
-/** Waits before asking again about a code the server doesn't know yet: two more requests, 4.5 s. */
-const UNKNOWN_CODE_WAITS_MS = [1_500, 3_000];
-
-/**
- * A new person's code shows at once, while their device still registers its key with the server
- * (docs/specs/offline-qr.md): someone scanning in that moment is told the code is unknown. It
- * counts as soon as the key is there, so ask again briefly before giving up. The first answer
- * stays the message: a code that grows too old meanwhile must not blame someone's clock.
- */
-async function openScanned(scan: Scan, code: Parameters<Scan["preview"]>[0], wanted: () => boolean): Promise<Preview> {
-  try {
-    return await scan.preview(code);
-  } catch (unknown) {
-    if ((unknown as Error).message !== "404: unavailable") throw unknown;
-    for (const wait of UNKNOWN_CODE_WAITS_MS) {
-      await new Promise((resolve) => setTimeout(resolve, wait));
-      if (!wanted()) break;
-      const opened = await scan.preview(code).catch(() => null);
-      if (opened) return opened;
-    }
-    throw unknown;
-  }
-}
 
 export default function ConnectionScanSheet() {
   useStore();
@@ -54,6 +32,8 @@ export default function ConnectionScanSheet() {
   const [connected, setConnected] = useState(false);
   const [saving, setSaving] = useState(false);
   const [place, setPlace] = useState<MeetingPlace | null>(null);
+  /** The person chose the place here themselves. */
+  const [chosen, setChosen] = useState(false);
   const [error, setError] = useState("");
   const [closing, setClosing] = useState(false);
   const active = useRef<symbol | null>(null);
@@ -72,6 +52,7 @@ export default function ConnectionScanSheet() {
 
   function close() {
     active.current = null;
+    releaseClaim();
     connectionScan.code = null;
   }
 
@@ -81,6 +62,7 @@ export default function ConnectionScanSheet() {
       setContact(null);
       setConnected(false);
       setPlace(null);
+      setChosen(false);
       setError("");
       setSaving(false);
       setClosing(false);
@@ -94,22 +76,25 @@ export default function ConnectionScanSheet() {
     // Where you most likely met (docs/specs/met-default.md), worked out on this device while the
     // connection is made; never holds the sheet up for more than a moment.
     const defaultPlace = Promise.race([
-      resolveMetDefault(code.met).catch(() => null),
+      resolveMetDefault(code.met, code.picked).catch(() => null),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
     ]);
     void (async () => {
+      let kept: SavedContact | undefined;
       try {
         await goto(sectionHref("people", { preservePanel: false }));
-        const scanned = await openScanned(scan, code, () => active.current === operation);
+        const scanned = await scan.preview(code);
         if (active.current !== operation) return;
         setPreview(scanned);
         const id = `acct:${scanned.peer.id}`;
         // The contact is saved locally even if the scanner closes the consent sheet later.
         // Registration and redemption run after consent.
         const saved = await scan.saveScannedContact(scanned.draft, scanned.hasSharedProfile);
+        kept = saved;
         if (active.current !== operation) return;
         setContact(saved);
         await scan.redeem(scanned.ticket, code.token, scanned.peer);
+        releaseClaim();
         if (active.current !== operation) return;
         demo.profileTabs[id] = "About me"; // i18n-ignore: tab id
         saveDemo();
@@ -122,9 +107,12 @@ export default function ConnectionScanSheet() {
       } catch (failure) {
         if (active.current !== operation) return;
         if ((failure as Error).message === "profile_required") {
+          // No name given: who they scanned is saved already, so show them instead of an empty page.
+          if (kept) await goto(sectionHref("people", { preservePanel: false, query: { panel: `contact:${kept.id}` } }));
           close();
           return;
         }
+        releaseClaim();
         setError(friendlyError(failure, t("addContact.connectionOpenFailed")));
       }
     })();
@@ -143,9 +131,14 @@ export default function ConnectionScanSheet() {
     if (wire) await backend().connectionCodes?.sharePlace(preview.peer.id, wire);
   }
 
+  // The place they chose arrives end to end encrypted, right after connecting.
+  const theirs = code?.picked && preview ? demo.people.find(({ id }) => id === `acct:${preview.peer.id}`)?.meetingPlace : undefined;
+  useEffect(() => { if (connected && theirs) setPlace((current) => current ?? theirs); }, [connected, theirs]);
+
   async function finish(share: boolean) {
     if (saving || closing) return;
-    if (share && place && preview && contact) {
+    // Their own place stays as they sent it.
+    if (share && place && preview && contact && (chosen || !theirs)) {
       setSaving(true);
       setError("");
       try {
@@ -168,9 +161,9 @@ export default function ConnectionScanSheet() {
       <strong>{preview.draft.name}</strong>
     </div>
   ) : null;
-  if (REFINED && connected) return <PlaceSheet heading={t("addContact.whereDidYouMeet")} ask value={place} purpose="met" locate="granted"
+  if (REFINED && connected) return <PlaceSheet heading={t("addContact.whereDidYouMeet")} ask value={place} purpose="met" locate={code.picked ? "never" : "granted"}
     action={{ icon: "check", label: t("addContact.saveAndShare") }} skip={t("addContact.skip")} failed={t("addContact.sharePlaceFailed")}
-    onDone={async (chosen) => { await savePlace(chosen); close(); }} onClose={close} />;
+    onDone={async (next) => { if (!theirs || !samePlaceAs(theirs, next)) await savePlace(next); close(); }} onClose={close} />;
   return (
     <Modal className="local-profile-sheet connection-scan-sheet" aria-labelledby="connection-scan-title"
       animateOpening={false} onClose={connected ? () => void finish(false) : close}
@@ -180,7 +173,7 @@ export default function ConnectionScanSheet() {
       <div className="local-profile-form">
         <h2 id="connection-scan-title">{connected ? t("addContact.whereDidYouMeet") : preview ? t("addContact.connectWith", { name: preview.draft.name }) : t("addContact.openingConnection")}</h2>
         {connected ? <>
-          <PlacePicker value={place} onChange={setPlace} autoLocate socialhub={{ events: demo.events, spaces: demo.spaces }} previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])} />
+          <PlacePicker value={place} onChange={(next) => { setChosen(true); setPlace(next); }} autoLocate={!code.picked} socialhub={{ events: demo.events, spaces: demo.spaces }} previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])} />
           {error ? <p role="alert" className="local-profile-error">{error}</p> : null}
           <div className="local-profile-actions">
             <button type="button" className="button outline" disabled={saving} onClick={() => void finish(false)}>{t("addContact.skip")}</button>

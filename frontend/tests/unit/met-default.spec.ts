@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  defaultMetPlace, dropMapDuplicates, encodeMetHint, hintForOwnCode, linkMeetingPlace, metTarget, parseMetHint, rankMetEntries,
+  activePick, checkinKey, defaultMetPlace, endOfEvening, pickedFor, publicHint, dropMapDuplicates, encodeMetHint, hintForOwnCode, linkMeetingPlace, metTarget, parseMetHint, rankMetEntries,
 } from "../../src/lib/met-default";
 import type { EventItem, MeetingPlace, SpaceItem } from "../../src/lib/types";
 
@@ -75,6 +75,26 @@ test("the code names only a public event or space", () => {
   expect(parseMetHint(encodeMetHint({ kind: "event", id: "40c3" }))).toEqual({ kind: "event", id: "40c3" });
   expect(parseMetHint("x.1")).toBeNull();
   expect(parseMetHint("e.<script>")).toBeNull();
+});
+
+test("your own choice on the code screen: for the evening, until the check-in changes; only public places go into the code", () => {
+  const cafe: MeetingPlace = { name: "Café Kreuzberg", source: "search", latitude: 52.5, longitude: 13.4 };
+  const pick = { place: cafe, since: NOW, until: endOfEvening(NOW), checkin: "" };
+  expect(pick.until - NOW).toBeGreaterThan(0);
+  expect(pick.until - NOW).toBeLessThanOrEqual(24 * 3_600_000);
+  expect(activePick(pick, NOW + 1, "")).toBe(pick);
+  expect(activePick(pick, pick.until, "")).toBeNull();
+  const checkedIn = { event: null, space: { spaceId: "xhain", until: NOW + 60_000, audience: "met" as const, notify: false } };
+  expect(activePick(pick, NOW + 1, checkinKey(checkedIn, NOW))).toBeNull();
+  // Not known yet (guests, offline): the choice counts.
+  expect(activePick(pick, NOW + 1, null)).toBe(pick);
+  // Someone who scanned in that time gets it, also when this device hears of it the next day.
+  expect(pickedFor(pick, NOW + 5_000)).toBe(cafe);
+  expect(pickedFor(pick, NOW - 3_600_000)).toBeNull();
+  expect(pickedFor({ ...pick, place: null }, NOW + 5_000)).toBeNull();
+  expect(publicHint(cafe, [congress], spaces)).toBeNull();
+  expect(publicHint({ name: "40C3", eventId: "40c3", source: "nearby" }, [{ ...congress, audience: "invited" }], spaces)).toBeNull();
+  expect(publicHint({ name: "xHain", spaceId: "xhain", source: "nearby" }, [], spaces)).toEqual({ kind: "space", id: "xhain" });
 });
 
 test("linking: an OSM place that is a space by name and spot gets its link, others stay", () => {

@@ -1,5 +1,7 @@
 # SocialHub specification
 
+> **History.** Interviews and decisions from the design phase. For what the code does today, see [Architecture](../architecture/README.md) and [Privacy and encryption](../privacy/README.md).
+
 Implementation is now underway. Current code/test status is tracked in [the implementation plan](../implementation-plan.md); the interview history below records decisions, not current implementation status.
 
 

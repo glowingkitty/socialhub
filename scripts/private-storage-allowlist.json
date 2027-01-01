@@ -967,6 +967,13 @@
     "indexedDB": 1
    }
   },
+  "frontend/src/lib/connect-claim.ts": {
+   "class": "temporary",
+   "reason": "Scanned connection code, its profile key and the server's ten-minute ticket, held for this tab only (sessionStorage) until connected, closed, refused or expired, so a reload on a slow connection goes on.",
+   "kinds": {
+    "sessionStorage": 1
+   }
+  },
   "frontend/src/lib/profile-link.ts": {
    "class": "temporary",
    "reason": "Profile link code held for this tab only (sessionStorage) until it is opened.",

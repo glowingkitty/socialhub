@@ -8,35 +8,53 @@ import { conferenceCache, sessionCache } from "./conference-cache";
 import { congressEvents } from "./conference-schedule";
 import { applyMarksTo } from "./join-state";
 import { demo } from "./demo";
+import { isOver } from "./joined";
 import { changed } from "./store";
 import type { ConferenceSummary, EventItem } from "./types";
 
 /** The day a session is on, in the conference's time zone ("2026-12-27"). */
 export function dayOf(startsAt: string, zone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: zone }).format(new Date(startsAt));
+  let format = dayFormats.get(zone);
+  if (!format) dayFormats.set(zone, format = new Intl.DateTimeFormat("en-CA", { dateStyle: "short", timeZone: zone }));
+  return format.format(new Date(startsAt));
 }
+/** Making a formatter costs far more than using it, and a programme has over a thousand sessions. */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
 
-export interface RoomGroup { room: string | null; sessions: EventItem[] }
-export interface DayGroup { day: string; startsAt: string; rooms: RoomGroup[] }
+export interface DayGroup { day: string; startsAt: string; sessions: EventItem[] }
 
-/** Sessions grouped by day, then by room (named rooms A–Z, "to be announced" last); sessions in time order. */
+/** Sessions grouped by day, in the order they start (at the same time by room, "to be announced" last). */
 export function groupSchedule(sessions: readonly EventItem[], zone: string): DayGroup[] {
+  const last = lastGrouped;
+  if (last && last.zone === zone && last.sessions.length === sessions.length && last.sessions.every((session, index) => session === sessions[index])) return last.days;
   const days = new Map<string, DayGroup>();
-  const ordered = sessions.filter((session) => session.startsAt)
-    .sort((a, b) => a.startsAt!.localeCompare(b.startsAt!) || a.title.localeCompare(b.title));
-  for (const session of ordered) {
+  const ordered = sessions.filter((session) => session.startsAt).map((session) => ({ session, start: Date.parse(session.startsAt!), room: roomOf(session) }))
+    .sort((a, b) => a.start - b.start || Number(a.room === null) - Number(b.room === null) || byName.compare(a.room ?? "", b.room ?? "") || byName.compare(a.session.title, b.session.title));
+  for (const { session } of ordered) {
     const day = dayOf(session.startsAt!, zone);
-    const group = days.get(day) ?? { day, startsAt: session.startsAt!, rooms: [] };
-    days.set(day, group);
-    const room = roomOf(session);
-    const rooms = group.rooms.find((entry) => entry.room === room);
-    if (rooms) rooms.sessions.push(session);
-    else group.rooms.push({ room, sessions: [session] });
+    const group = days.get(day);
+    if (group) group.sessions.push(session);
+    else days.set(day, { day, startsAt: session.startsAt!, sessions: [session] });
   }
-  for (const group of days.values()) {
-    group.rooms.sort((a, b) => (a.room === null ? 1 : 0) - (b.room === null ? 1 : 0) || (a.room ?? "").localeCompare(b.room ?? ""));
-  }
-  return [...days.values()];
+  lastGrouped = { sessions, zone, days: [...days.values()] };
+  return lastGrouped.days;
+}
+/** The last grouped programme: a page that draws again asks for the same one. */
+let lastGrouped: { sessions: readonly EventItem[]; zone: string; days: DayGroup[] } | undefined;
+const byName = new Intl.Collator("en", { numeric: true });
+
+/** The day the programme opens on: today, or the first day before it starts and once it is over. */
+export const openingDay = (days: readonly DayGroup[], today: string) => (days.find((group) => group.day === today) ?? days[0])?.day;
+
+/**
+ * What a day's list shows: all of it, but today only what isn't over, with what still runs from the
+ * evening before on top.
+ */
+export function shownOn(days: readonly DayGroup[], day: string | undefined, today: string, now: number): EventItem[] {
+  const index = days.findIndex((group) => group.day === day);
+  if (index < 0) return [];
+  if (day !== today) return days[index].sessions;
+  return [...(days[index - 1]?.sessions ?? []), ...days[index].sessions].filter((session) => !isOver(session, now));
 }
 
 /** The room a session is in, or `null` (shown as "Room to be announced"). */

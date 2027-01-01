@@ -4,7 +4,8 @@
  * is read and compared on the device by the caller and never leaves it. Apple: SocialHubKit
  * `MetDefault.swift`.
  *
- * Default, in this order (the person can change it before saving):
+ * Default, in this order (the person can change it before saving). A place someone chose on the code
+ * screen comes before all of it (`OwnPick`, met-context.ts):
  *  1. checked in at an event or space now → that event or space;
  *  2. a joined or Interested event that is on now → that event (its venue space as well);
  *  3. an event or space named in the connection code that was scanned (the other person's own
@@ -16,7 +17,7 @@ import { checkinTarget, nearSavedSpace, offeredEvents, type EventCheckin, type S
 import { gatheringLabel, gatheringPoint, metres, samePlace } from "./gathering-geo";
 import type { EventItem, GeoPoint, MeetingPlace, SpaceItem } from "./types";
 
-export type MetReason = "checkin" | "joined" | "code" | "near";
+export type MetReason = "picked" | "checkin" | "joined" | "code" | "near";
 export interface MetDefault { place: MeetingPlace; reason: MetReason }
 
 /** An event or space named in a connection code: only its public id. */
@@ -101,15 +102,55 @@ export function parseMetHint(value: string | null | undefined): MetHint | null {
  */
 export function hintForOwnCode(input: Omit<MetDefaultInput, "position" | "hint">): MetHint | null {
   const found = defaultMetPlace({ ...input, position: null, hint: null });
-  if (!found) return null;
-  const { place } = found;
+  return found ? publicHint(found.place, input.events, input.spaces) : null;
+}
+
+/** The public event or space a place is, or null: anything else never goes into a code. */
+export function publicHint(place: MeetingPlace, events: EventItem[], spaces: SpaceItem[]): MetHint | null {
   if (place.eventId) {
-    const event = input.events.find((candidate) => candidate.id === place.eventId);
+    const event = events.find((candidate) => candidate.id === place.eventId);
     return event && (!event.audience || event.audience === "public") && !event.dummy ? { kind: "event", id: event.id } : null;
   }
-  const space = place.spaceId ? input.spaces.find((candidate) => candidate.id === place.spaceId) : undefined;
+  const space = place.spaceId ? spaces.find((candidate) => candidate.id === place.spaceId) : undefined;
   return space && !space.dummy ? { kind: "space", id: space.id } : null;
 }
+
+/* ------------------------------------------------------------------ your own choice */
+
+/** What you chose on the code screen: a place, or null for "no place" (`place` removed). */
+export interface OwnPick {
+  place: MeetingPlace | null;
+  since: number;
+  until: number;
+  /** The check-in it was chosen with (`checkinKey`); null: not known then. */
+  checkin: string | null;
+}
+
+/** Which check-in counts now; a choice ends when this changes. */
+export function checkinKey(own: MetDefaultInput["own"], now: number): string {
+  if (own.event && new Date(own.event.endsAt).getTime() > now) return `e.${own.event.eventId}`;
+  return own.space && own.space.until > now ? `s.${own.space.spaceId}` : "";
+}
+
+/** The end of the evening: the next 4 in the morning, so a choice made before midnight lasts the night. */
+export function endOfEvening(now: number): number {
+  const end = new Date(now);
+  end.setHours(4, 0, 0, 0);
+  if (end.getTime() <= now) end.setDate(end.getDate() + 1);
+  return end.getTime();
+}
+
+/** The choice while it counts. `checkin` null: the check-ins are not known (yet). */
+export function activePick(pick: OwnPick | null, now: number, checkin: string | null): OwnPick | null {
+  if (!pick || now < pick.since || now >= pick.until) return null;
+  return pick.checkin === null || checkin === null || pick.checkin === checkin ? pick : null;
+}
+
+/** Server and device clocks may differ a little. */
+const CLOCK_SLACK_MS = 60_000;
+/** The chosen place for someone who connected at `at`, also when this device only hears of it later. */
+export const pickedFor = (pick: OwnPick | null, at: number): MeetingPlace | null =>
+  pick?.place && at >= pick.since - CLOCK_SLACK_MS && at < pick.until + CLOCK_SLACK_MS ? pick.place : null;
 
 /* ------------------------------------------------------------------ linking */
 

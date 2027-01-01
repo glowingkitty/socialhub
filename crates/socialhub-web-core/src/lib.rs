@@ -657,6 +657,9 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.share_meeting_place(arg(args, "peer_id")?, place.clone()))?;
                 json!({})
             }
+            "connection_preview" if args["claimed"].is_object() => self.client.open_code_preview(
+                arg(args, "token")?, args["key"].as_str(), &args["claimed"],
+            )?,
             "connection_preview" => self.client.preview_connection_code(
                 arg(args, "token")?, args["key"].as_str(),
             )?,

@@ -23,7 +23,7 @@ import type { MeetingPlace, Person } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { connectionQrText } from "#lib/connection-qr";
-import { ownCodeMetHint } from "#lib/met-context";
+import { ownCodeMet, ownPick } from "#lib/met-context";
 import { events, record } from "#lib/diagnostics/log";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "./PersonIcon";
@@ -148,7 +148,8 @@ export default function ShareProfile(props: Props) {
     const opened = performance.now();
     let synced = false;
     const show = async (token: string, profileKey: string | null | undefined, username: string) => {
-      const url = connectionQrText(token, username, profileKey, undefined, await ownCodeMetHint());
+      const { met, picked } = await ownCodeMet();
+      const url = connectionQrText(token, username, profileKey, undefined, met, picked);
       if (url === shareUrlRef.current) return;
       const image = await QRCode.toDataURL(url, {
         width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },
@@ -225,7 +226,8 @@ export default function ShareProfile(props: Props) {
     // A changed profile key reaches the next batch (local; queued behind other core work).
     connections.refreshMaterial?.();
     return () => { active = false; clearTimeout(timer); };
-  }, [connections]);
+    // Another meeting place: a code that names it, at once.
+  }, [connections, ownPick.rev]);
   useEffect(() => {
     if (typeof window === "undefined" || live) return;
     const url = new URL(

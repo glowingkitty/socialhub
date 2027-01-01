@@ -14,6 +14,7 @@ import AppShell from "#lib/components/AppShell";
 import PeoplePage from "#lib/pages/PeoplePage";
 import GuestBrowse from "#lib/pages/GuestBrowse";
 import { useGuestAccount } from "#lib/backend/guest";
+import { connectionScan } from "#lib/connection-scan";
 import PostsPage from "#lib/pages/PostsPage";
 import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
@@ -37,6 +38,7 @@ import { AccountGate as RealAccountGate } from "socialhub-real-entry";
 import { LegalPage, LEGAL_TITLE, legalDocFromPath } from "#lib/legal/LegalDocument";
 import { RemovalRequestPage } from "#lib/components/RemovalRequestForm";
 import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
+import { closeHowItWorks, howItWorksOpen } from "#lib/how-it-works";
 import { closeLearnMore, isLearnMorePath, learnMoreOpen } from "#lib/learn-more";
 import { backend } from "#lib/backend";
 import { t, useLanguage } from "#lib/i18n";
@@ -46,12 +48,15 @@ const Preview = lazy(() => import("./Preview"));
 const PreviewLibrary = lazy(() => import("./PreviewLibrary"));
 const Artboards = lazy(() => import("./Artboards"));
 const LearnMorePage = lazy(() => import("#lib/components/LearnMorePage"));
+const HowItWorks = lazy(() => import("#lib/components/HowItWorks"));
 // Real-backend test build only; `null` (and tree-shaken) in the public fixture demo.
 const AccountGate = REAL_BACKEND ? RealAccountGate : null;
 
 function Screen({ section }: { section: Section }) {
   const page = usePage();
   const guestAccount = useGuestAccount();
+  // A scanned code opens over an empty page: no start page, and none of its pictures and requests, behind it.
+  if (guestAccount && section === "people" && connectionScan.link && connectionScan.code) return null;
   if (guestAccount && section !== "add_contact" && section !== "chats") return <GuestBrowse section={section} onSignup={() => guestAccount("signup")} />;
   switch (section) {
     case "people":
@@ -284,6 +289,8 @@ export default function App() {
   // same spot. It never opens by itself.
   if (learnMoreOpen(page.url) && !page.url.pathname.startsWith("/dev/"))
     content = <>{content}<Suspense fallback={null}><LearnMorePage onClose={closeLearnMore} /></Suspense></>;
+  if (howItWorksOpen(page.url) && !page.url.pathname.startsWith("/dev/"))
+    content = <>{content}<Suspense fallback={null}><HowItWorks onClose={closeHowItWorks} /></Suspense></>;
   if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !removal) content = <AccountGate>{content}</AccountGate>;
   const lockable = !page.url.pathname.startsWith("/dev/") && !legalDoc;
   return (

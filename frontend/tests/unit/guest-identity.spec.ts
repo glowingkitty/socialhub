@@ -99,6 +99,9 @@ test('connection QR links keep the token, profile key and optional username in t
     expect(guestLink).toBe(`${origin}/connect#c=${TOKEN}&k=${key}`);
     expect(parseConnectionQr(guestLink)).toEqual({ token: TOKEN, username: '', key });
     expect(parseConnectionQr(connectionQrText(TOKEN, 'ari_a'))).toEqual({ token: TOKEN, username: 'ari_a' });
+    // A place they chose themselves: the public one by id, any other only as "chosen", never its name.
+    expect(parseConnectionQr(connectionQrText(TOKEN, '', null, undefined, 's.xhain', true))).toEqual({ token: TOKEN, username: '', met: 's.xhain', picked: true });
+    expect(parseConnectionQr(connectionQrText(TOKEN, '', null, undefined, null, true))).toEqual({ token: TOKEN, username: '', picked: true });
     expect(parseConnectionQr(TOKEN)).toEqual({ token: TOKEN, username: '' });
     expect(parseConnectionQr(`${TOKEN}#u=<script>`)).toEqual({ token: TOKEN, username: '' });
     expect(parseConnectionQr(`https://example.org/connect#c=${TOKEN}`)).toBeNull();

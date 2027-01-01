@@ -1,5 +1,7 @@
 # Security and privacy
 
+> **History.** This is the design discussion from before the app was built. For what the code does today, see [Privacy and encryption](../privacy/README.md).
+
 Status: initial specification, awaiting interview decisions. Sources: [original notes](source-notes.md) and [decision log](README.md#interview-and-decision-log).
 
 ## Confirmed direction

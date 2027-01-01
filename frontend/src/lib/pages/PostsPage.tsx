@@ -9,6 +9,7 @@ import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
 import BottomSheet from "#lib/components/BottomSheet";
 import PostsOverview from "#lib/components/PostsOverview";
 import { DEMO_TODAY, groupByNewest, groupByPlace, postDate, type ListGroup } from "#lib/list-groups";
+import { postPlace } from "#lib/post-city";
 import { groupByCircles } from "#lib/circle-order";
 import { FILLER_MIXED, fillerGroups, fillerPeople, fillerPosts } from "#lib/demo-filler";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -179,7 +180,7 @@ export default function PostsPage({ guestPreview, connectCardPreview }: {
       ? [...groupByNewest(realEntries, (post) => dateOfPost(post), now),
         ...fillerGroups(groupByNewest(keptFiller, (post) => post.createdAt ? new Date(post.createdAt) : postDate(post.time, DEMO_TODAY), DEMO_TODAY))]
       : [...(guestPreview
-        ? groupByPlace("posts", realEntries, (post) => post.location ? { city: post.location.label, point: post.location } : null, around.city, undefined, undefined, around.point)
+        ? groupByPlace("posts", realEntries, (post) => postPlace(post.location), around.city, undefined, undefined, around.point)
         : groupByCircles("posts", realEntries, authorOf, around.city, around.point)),
         ...fillerGroups(groupByCircles("posts", keptFiller, authorOf, around.city, around.point))];
 

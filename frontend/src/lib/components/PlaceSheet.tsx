@@ -28,8 +28,8 @@ interface Props {
   /** Quiet second way out (after a scan: "Skip"). */
   skip?: string;
   purpose: PlaceChooserPurpose;
-  /** `ask`: the person just asked for a place, so the position may be asked for. `granted`: only when already allowed. */
-  locate: "ask" | "granted";
+  /** `ask`: the person just asked for a place, so the position may be asked for. `granted`: only when already allowed. `never`: the place comes from the other person. */
+  locate: "ask" | "granted" | "never";
   onDone: (place: MeetingPlace) => Promise<void> | void;
   onClose: () => void;
   /** Said when `onDone` fails. */
@@ -78,7 +78,7 @@ export default function PlaceSheet({ heading, value, action, ask, skip, purpose,
   useEffect(() => {
     if (near) return;
     if (locate === "ask") void look();
-    else void locationGranted().then((granted) => { if (granted && alive.current) void look(); });
+    else if (locate === "granted") void locationGranted().then((granted) => { if (granted && alive.current) void look(); });
   }, []);
 
   const choose = (next: MeetingPlace) => { touched.current = true; setPlace(next); setError(""); };

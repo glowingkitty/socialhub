@@ -30,5 +30,6 @@ export default function PasswordStrength({ password }: { password: string }) {
   }, [password]);
   const result = checked?.password === password ? checked : undefined;
   return <p role="status">{!password ? t("onboarding.passwordStrengthShort")
-    : result ? result.problem ?? t("onboarding.passwordStrengthReady") : ""}</p>;
+    // The line keeps its height while checking: a button below it must not move under a tap.
+    : result ? result.problem ?? t("onboarding.passwordStrengthReady") : "\u00a0"}</p>;
 }

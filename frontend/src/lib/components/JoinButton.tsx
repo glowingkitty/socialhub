@@ -15,6 +15,7 @@ import { REFINED } from "#lib/refined";
 import ActionIcon from "./ActionIcon";
 import ActionRow from "./ActionRow";
 import Lucide from "./Lucide";
+import RoundButton from "./RoundButton";
 import "./JoinButton.css";
 
 /**
@@ -22,7 +23,11 @@ import "./JoinButton.css";
  * account's private list; a member's event answers "going". Joining opens the calendar entry.
  * Apple: JoinButton.swift.
  */
-export default function JoinButton({ event, compact = false, row }: { event: EventItem; compact?: boolean;
+export default function JoinButton({ event, compact = false, round = false, now, row }: { event: EventItem; compact?: boolean;
+  /** Only a round plus, a check once you are going: a conference's schedule. */
+  round?: boolean;
+  /** A fixed clock, for previews and tests. */
+  now?: number;
   /** The refined design's three-button row: `start` stands where the star would be when there is none (your own event). */
   row?: { start?: ReactNode; end: ReactNode } }) {
   const guest = !!useGuestAccount();
@@ -38,7 +43,7 @@ export default function JoinButton({ event, compact = false, row }: { event: Eve
   const going = (shown ? shown.going : !!event.going) && !pending && !declined;
   // A conference session is starred only once the conference itself is marked (docs/specs/conference-schedules.md).
   const locked = starLocked(event);
-  const over = !!event.endsAt && new Date(event.endsAt).getTime() < Date.now();
+  const over = !!event.endsAt && new Date(event.endsAt).getTime() < (now ?? Date.now());
   // Sample events: no button on the card, a disabled one on the page.
   if (compact && (event.dummy || own || over)) return null;
 
@@ -63,7 +68,7 @@ export default function JoinButton({ event, compact = false, row }: { event: Eve
     try {
       await action();
       notify(t(notice));
-      if (calendar) askCalendar(event, "going");
+      if (calendar && !round) askCalendar(event, "going");
     } catch (error) {
       notify(itemError(error));
     } finally {
@@ -136,6 +141,11 @@ export default function JoinButton({ event, compact = false, row }: { event: Eve
       label: t(over ? "events.overShort" : pending ? "events.waitingShort" : going ? "events.statusGoing" : asks ? RSVP_LABELS.ask : RSVP_LABELS.join),
     }}
     end={row.end} /> : null;
+  if (round) return own || over || event.dummy ? null : <>
+    <RoundButton icon={going ? "check" : pending ? "clock" : "plus"} tone={going ? "primary" : "soft"} size={48} iconSize={22} stroke={2.5} aria-pressed={going || pending}
+      label={t(going ? "events.scheduleSaved" : "events.scheduleSave", { title: event.title })} disabled={declined || locked} onClick={press} />
+    {form ? <SignupForm event={event} onClose={() => setForm(false)} onSend={signUp} /> : null}
+  </>;
   return <>
     {wide ?? (compact ? <span className="join-actions">{REFINED ? null : star}{main}</span> : <>{main}{star}</>)}
     {!compact && locked ? <small className="event-muted" role="note">{t("events.starNeedsConference", { name: conferenceLabel(event) })}</small> : null}

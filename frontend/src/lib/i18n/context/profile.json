@@ -31,5 +31,8 @@
   "shapeCard": "caption of the crop frame that becomes the card in People",
   "a11yPictureAiSuffix": "appended to a card’s accessibility label",
   "a11yBackgroundAiSuffix": "appended to a card’s accessibility label",
-  "a11yDummySuffix": "appended to a card’s accessibility label for demo filler people"
+  "a11yDummySuffix": "appended to a card’s accessibility label for demo filler people",
+  "meetingWhere": "title of the sheet before a place is chosen: where you and whoever scans your code are right now",
+  "meetingNote": "small line under the place's name in that sheet",
+  "meetingAdd": "button on the code screen when no place is known"
 }

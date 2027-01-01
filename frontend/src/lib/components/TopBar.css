@@ -35,3 +35,7 @@
 @media (min-width: 700px) {
   [data-design="refined"] .top-bar.app-header.sc-appshell { padding: 14px 20px 2px 24px; }
 }
+/* The start page for people who aren't signed in: solid, so all stay readable over the list too. */
+[data-design="refined"] .top-bar.on-landing :is(.more-toggle.sc-appshell, .share.sc-appshell:has(+ .top-log-in), .top-log-in) { background: #4d2d22; color: #fff1e7; }
+.top-log-in { height: 44px; padding: 0 18px; border-radius: 22px; font-size: .9375rem; font-weight: var(--weight-semibold); }
+[data-design="refined"] .top-bar .share.sc-appshell:has(+ .top-log-in) { justify-content: center; width: 44px; margin-inline-end: 8px; padding: 0; border-radius: 50%; }

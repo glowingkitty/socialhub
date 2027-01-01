@@ -76,12 +76,14 @@ const account = (a: LinkedAccount, keepId: boolean): CoreAccount =>
   clean({ id: keepId ? a.id : undefined, platform: socialProfilePlatform(a.kind) ? "link" : a.platform, kind: a.kind, raw: a.raw, href: a.href ?? undefined, label: a.label, handle: a.handle, phone: a.phone, note: a.note, via: a.via });
 
 /** Draft → whole-contact form; account ids are kept only for accounts the core already has. */
+/** "Where we met" in the core's form. */
+export const toCorePlace = (place: MeetingPlace): CorePlace =>
+  clean({ date: place.date, name: place.name, address: place.address, city: place.city, country: place.country, source: place.source, space_id: place.spaceId, event_id: place.eventId, ...point(place) });
+
 export function toCoreForm(draft: ContactDraft, existing?: SavedContact): CoreContactForm {
   const known = new Set(existing?.accounts?.map((a) => a.id) ?? []);
   const cities = draft.homeCities.map((name) => name.trim()).filter(Boolean);
-  const met: CorePlace | null = draft.meetingPlace
-    ? clean({ date: draft.meetingPlace.date, name: draft.meetingPlace.name, address: draft.meetingPlace.address, city: draft.meetingPlace.city, country: draft.meetingPlace.country, source: draft.meetingPlace.source, space_id: draft.meetingPlace.spaceId, event_id: draft.meetingPlace.eventId, ...point(draft.meetingPlace) })
-    : null;
+  const met: CorePlace | null = draft.meetingPlace ? toCorePlace(draft.meetingPlace) : null;
   const home: CorePlace | null = draft.homeAddress
     ? clean({ label: draft.homeAddress.label, street: draft.homeAddress.street, housenumber: draft.homeAddress.housenumber, postcode: draft.homeAddress.postcode, city: draft.homeAddress.city, country: draft.homeAddress.country, source: draft.homeAddress.source, ...point(draft.homeAddress) })
     : null;

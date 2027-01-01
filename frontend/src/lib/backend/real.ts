@@ -29,6 +29,8 @@ import { STICKER_PACKS } from "../stickers";
 import { savedVoiceTranscript } from "../voice-transcripts";
 import { chatListOrder, isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
+import { takeEarlyCore } from "./core-early";
+import { claimCode, holdsClaim } from "../connect-claim";
 import { installBackend } from "./index";
 import { hasOwnDetails } from "./own-details";
 import { isLastSeen, lastSeenState, timezoneOffset } from "../last-seen";
@@ -37,7 +39,8 @@ import { t } from "#lib/i18n";
 import type { PlainMessageKey } from "./errors";
 import { API_URL } from "./mode";
 import { fetchShortLink } from "../short-link";
-import { homeFromPlace, sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
+import { pickedMeetingFor } from "../met-context";
+import { homeFromPlace, sharedToDraft, toCoreForm, toCorePlace, toSavedContact } from "./contact-map";
 import type { CommunityBackend, CommunityRequest, CommunityView, GroupBackend, GroupPhoto, SpaceCommunity } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
@@ -1744,26 +1747,32 @@ function readLocalChat(id: string): Promise<boolean> {
   return read;
 }
 
+/** Enrolls new devices and reconciles group membership from time to time while the chat is open. */
+async function maintainOpenChat(chat: Conversation) {
+  const { id } = chat;
+  const now = Date.now();
+  if (now - (lastChatMaintenance.get(id) ?? 0) < 30_000) return;
+  lastChatMaintenance.set(id, now);
+  await core("group_maintain", { id, limit: 40 }).catch(() => {});
+  // A newly signed-in device can read a direct chat but only send once it has been added
+  // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
+  if (!chat.group) {
+    const state = await core<{ live_state?: string }>("chat_live_state", { id, limit: 40 }).catch(() => null);
+    const enrolling = state?.live_state === "device_enrollment_pending";
+    if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
+  }
+}
+
 async function readChat(id: string) {
   const chat = demo.conversations.find((entry) => entry.id === id);
   if (!chat) return;
   await readLocalChat(id);
-  // Periodically enroll new devices and reconcile group membership while the chat is open.
-  const now = Date.now();
-  if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
-    lastChatMaintenance.set(id, now);
-    await core("group_maintain", { id, limit: 40 }).catch(() => {});
-    // A newly signed-in device can read a direct chat but only send once it has been added
-    // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
-    if (!chat.group) {
-      const state = await core<{ live_state?: string }>("chat_live_state", { id, limit: 40 }).catch(() => null);
-      const enrolling = state?.live_state === "device_enrollment_pending";
-      if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
-    }
-  }
   let list: ChatMessage[];
   try {
-    list = await core<ChatMessage[]>("chat_messages", { id, limit: 40 });
+    // The messages first: adding devices takes several round trips, and a new chat always starts with that.
+    const reading = core<ChatMessage[]>("chat_messages", { id, limit: 40 });
+    void maintainOpenChat(chat);
+    list = await reading;
     chat.hasOlder = list.length === 40;
   } catch (error) {
     // Removed from the group (or it closed): the list refresh drops it and says so once.
@@ -2215,6 +2224,17 @@ export async function syncProfileName() {
   setLocalName(name);
   await core("profile_private_name_set", { name });
 }
+/** While this tab holds the scanned code's ticket, a lost connection means waiting, not failing. */
+async function patiently<T>(token: string, run: () => Promise<T>): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try { return await run(); }
+    catch (error) {
+      if (!/transport_failed|^50[234]\b/.test((error as Error).message) || !holdsClaim(token)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.min(8_000, 500 * 2 ** Math.min(tries, 4))));
+      if (!holdsClaim(token)) throw error;
+    }
+  }
+}
 export async function connectDevice(reason: ProfileReason = "connect") {
   await ensureGuestIdentity(reason);
   if (session.phase === "signed_in") return;
@@ -2231,7 +2251,7 @@ export const GUEST_EXPIRY_NOTICE: PlainMessageKey = "onboarding.guestExpiryNotic
 // ---- live connection state (requests, E2E usernames, chat activity) ----------------------
 
 type CoreIntro = { name?: string | null; photo?: { mime: string; data: string } | null };
-type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: string | null; direction?: "incoming" | "outgoing"; intro?: CoreIntro | null; via?: string | null };
+type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: string | null; direction?: "incoming" | "outgoing"; intro?: CoreIntro | null; via?: string | null; created_at?: string };
 /** A request row for People and Settings: the private name and photo they sealed to us, if any. */
 function requestView(row: CoreRequest): PendingRequest {
   const person = row.sender ?? row.peer!;
@@ -2268,6 +2288,32 @@ async function messageRequestList(declined = false) {
 }
 
 let displayedConnectionRevision: number | undefined;
+/** Connections that still get the place chosen on the code screen; kept until it went through. */
+const placesDue = new Map<string, { peer: string; at: string }>();
+const placesDone = new Set<string>();
+let agreedPlaces: Record<string, unknown> = {};
+/**
+ * Someone scanned the code while a chosen place counted ("You're meeting here"): it goes to them in
+ * the sealed peer card, like a later edit of "where we met". A place they already chose stays.
+ */
+async function sharePickedPlaces(rows: CoreRequest[]) {
+  for (const row of rows) {
+    if (row.direction !== "incoming" || row.via !== "qr" || !row.created_at || placesDone.has(row.id) || placesDue.has(row.id)) continue;
+    const peer = (row.sender ?? row.peer)?.id;
+    if (peer && pickedMeetingFor(Date.parse(row.created_at))) placesDue.set(row.id, { peer, at: row.created_at });
+    else placesDone.add(row.id);
+  }
+  if (!placesDue.size) return;
+  // What they may have sent since the last look.
+  await socialSource.names();
+  for (const [id, { peer, at }] of [...placesDue]) {
+    const place = pickedMeetingFor(Date.parse(at));
+    if (place && !agreedPlaces[peer]) await core("meeting_place_share", { peer_id: peer, place: toCorePlace({ ...place, date: new Date(at).toISOString() }) });
+    placesDue.delete(id);
+    placesDone.add(id);
+  }
+}
+
 const socialSource = {
   async messageRequests() {
     if (session.phase !== "signed_in") return { incoming: [], outgoing: [] };
@@ -2279,6 +2325,7 @@ const socialSource = {
   async acceptanceNotices() {
     const rows = await core<CoreRequest[]>("connection_acceptance_notices");
     if (rows.length) await refreshConnections().catch(() => {});
+    if (rows.length || placesDue.size) await sharePickedPlaces(rows).catch(() => {});
     return rows.map((row) => ({ ...requestView(row), automatic: row.direction === "incoming" }));
   },
   async requests() {
@@ -2312,7 +2359,8 @@ const socialSource = {
     // Another own device may have replaced the own private picture or background.
     refreshOwnMediaIfDue();
     applyMutuals(synced.mutuals);
-    for (const [peer, place] of Object.entries(synced.meeting_places ?? {})) {
+    agreedPlaces = synced.meeting_places ?? {};
+    for (const [peer, place] of Object.entries(agreedPlaces as Record<string, import("../types").MeetingPlace>)) {
       const connected = demo.people.find(({ id }) => id === personId(peer));
       if (connected && JSON.stringify(connected.meetingPlace) !== JSON.stringify(place)) connected.meetingPlace = place;
     }
@@ -2325,7 +2373,16 @@ const socialSource = {
     const names = shownNames();
     const namesChanged = JSON.stringify(names) !== JSON.stringify(social.names);
     if (namesChanged || synced.connection_revision !== displayedConnectionRevision) {
-      if (namesChanged) social.names = names;
+      if (namesChanged) {
+        social.names = names;
+        // A direct chat's title is known now; the list's own refresh below waits for the network.
+        for (const chat of demo.conversations) {
+          const id = chat.personIds[0]?.slice(AUTHOR_PREFIX.length);
+          if (chat.group || chat.request || chat.personIds.length !== 1 || !names[id]) continue;
+          const title = displayName(id, names[id]);
+          if (chat.title !== title) chat.title = title;
+        }
+      }
       await refreshConnections();
       displayedConnectionRevision = synced.connection_revision;
       // Chat titles use the card names too (profile link chats).
@@ -3089,7 +3146,7 @@ const realBackend: Backend = {
   spaces: {
     async refresh() {
       const version = spaceCatalogVersion;
-      const phase = session.phase;
+      const signedIn = session.phase === "signed_in";
       type Spaces = { spaces: SpaceRow[] };
       // Open directories list thousands of places: the 500 nearest to the reader's city.
       const point = await cityPoint(circleContext(demo.me).city).catch(() => undefined);
@@ -3097,7 +3154,10 @@ const realBackend: Backend = {
       const { spaces } = session.phase === "signed_in"
         ? await core<Spaces>("spaces", { ...near, limit: 500 })
         : await publicCatalog<Spaces>(`spaces?limit=500${near ? `&lat=${near.lat.toFixed(5)}&lon=${near.lon.toFixed(5)}` : ""}`);
-      if (version !== spaceCatalogVersion || phase !== session.phase) return;
+      if (version !== spaceCatalogVersion) return;
+      // Signed in or out meanwhile: the other list counts, so ask again. The app merely finishing its
+      // start changes nothing about the public list (dropping it left visitors without any space).
+      if (signedIn !== (session.phase === "signed_in")) return realBackend.spaces!.refresh();
       demo.spaces = spaces.map(toSpace);
       if (session.phase === "signed_in") {
         spaceRows = spaces;
@@ -3319,8 +3379,12 @@ const realBackend: Backend = {
       }
     },
     async preview({ token, key, username }) {
-      await startRealBackend();
-      const { ticket, peer, shared } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null }>("connection_preview", { token, key });
+      // Asked by the page itself, for `/connect` before anything else loaded (connect-claim.ts); the
+      // core checks the answer against the code and opens it.
+      const claimed = await claimCode(token);
+      // An older tab may still have the device open: then the core here can't open the profile.
+      await claimDevice(true);
+      const { ticket, peer, shared } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null }>("connection_preview", { token, key, claimed });
       if (session.status?.account?.id === peer.id) throw new Error("own_connection_code");
       const draft = shared ? sharedToDraft(shared) : {};
       return {
@@ -3344,10 +3408,11 @@ const realBackend: Backend = {
       return demo.contacts.find(({ id }) => id === saved.id) ?? toSavedContact(saved);
     },
     async redeem(ticket, token, peer) {
-      await connectDevice("connect");
-      await core("connection_redeem", { ticket, token, peer });
+      await patiently(token, () => connectDevice("connect"));
+      // Asking twice is safe: a ticket connects one person, who gets the same answer again.
+      await patiently(token, () => core("connection_redeem", { ticket, token, peer }));
       rememberPerson(peer);
-      await refreshConnections();
+      await patiently(token, () => refreshConnections());
       void pollSocial();
     },
     async sharePlace(peer, place) {
@@ -3914,6 +3979,12 @@ async function initializeRealBackend() {
     return new Blob([buffer]);
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
+  const early = takeEarlyCore();
+  if (early) {
+    const channel = new MessageChannel();
+    worker.postMessage({ op: "early_core" }, [channel.port2]);
+    void early.then((module) => channel.port1.postMessage(module));
+  }
   worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string; epoch?: number; fields?: number[]; module?: WebAssembly.Module }>) => {
     if (event.data.event === "diagnostic-request") {
       if (event.data.fields) record(events.request, ...event.data.fields);
@@ -4260,13 +4331,15 @@ export async function useHere() {
  * free or stale lock is taken silently; a live other tab makes the user choose "Use here".
  * Resolves `true` when opening the device here signed in to an existing account (the step that
  * asked, such as a login form, is then moot). Rejects `locked_elsewhere` when the user declines.
+ * `here`: they came to this tab just now, by scanning a code (a phone's camera opens a new tab each
+ * time): take the device over without asking.
  */
-export async function claimDevice(): Promise<boolean> {
+export async function claimDevice(here = false): Promise<boolean> {
   await startRealBackend();
   if (session.phase !== "elsewhere" && session.phase !== "passive") return false;
   const started = await core<Started>("start");
   if (started.locked_elsewhere) {
-    const useHere = await new Promise<boolean>((resolve) => {
+    const useHere = here || await new Promise<boolean>((resolve) => {
       answer?.(false);
       answer = resolve;
       deviceLock.asking = true;

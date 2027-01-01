@@ -65,7 +65,7 @@
 .share-square { position: relative; width: var(--square); height: var(--square); border-radius: 30px; }
 .share-code { display: grid; place-items: center; box-sizing: border-box; padding: 8px; background: #fff; }
 .share-code button { display: grid; width: 100%; height: 100%; padding: 0; border-radius: 22px; background: none; }
-.share-code .qr { width: 100%; height: 100%; image-rendering: pixelated; }
+.share-code .qr { width: 100%; height: 100%; border-radius: 22px; image-rendering: pixelated; }
 .share-preparing { color: #222; font-size: var(--font-button); }
 .share-camera { overflow: hidden; background: #33424a; color: #fff1e7; }
 .share-camera video { width: 100%; height: 100%; object-fit: cover; }
@@ -82,8 +82,9 @@
 .share-corner.bottom.left { border-bottom-left-radius: 30px; }
 .share-corner.bottom.right { border-bottom-right-radius: 30px; }
 .share-look h1 { max-width: 100%; overflow: hidden; font-size: 1.75rem; line-height: 34px; font-weight: var(--weight-semibold); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-.share-meeting { display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: 100%; padding: 6px 20px 6px 6px; border-radius: 26px; background: var(--surface); text-align: start; }
-.share-meeting-picture { flex: none; width: 52px; height: 52px; overflow: hidden; border-radius: 20px; }
+.share-meeting { display: flex; align-items: center; gap: 12px; box-sizing: border-box; max-width: 100%; min-height: 64px; padding: 6px 20px 6px 6px; border-radius: 26px; background: var(--surface); color: inherit; font: inherit; text-align: start; }
+.share-meeting-edit { display: grid; flex: none; place-items: center; width: 24px; height: 44px; color: var(--accent); }
+.share-meeting-picture { display: grid; place-items: center; background: var(--surface-strong); color: var(--accent); flex: none; width: 52px; height: 52px; overflow: hidden; border-radius: 20px; }
 .share-meeting-picture img { width: 100%; height: 100%; object-fit: cover; }
 .share-meeting-text { display: grid; min-width: 0; line-height: 1.4; }
 .share-meeting-text small { color: var(--muted); font-size: .8125rem; }

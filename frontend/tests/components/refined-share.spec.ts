@@ -15,9 +15,9 @@ test("my code, the name, the meeting place and the two buttons, nothing without 
   await expect(code).toBeVisible();
   await expect(look.getByRole("button", { name: "My code" })).toHaveAttribute("aria-pressed", "true");
   await expect(look.getByTestId("share-meeting")).toContainText("You’re meeting herexHain Hack & Makespace");
-  // The people waiting stay reachable; no eye, no pencil, no light.
+  // The people waiting stay reachable; no eye, no light.
   expect(await look.getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent))).toEqual(
-    ["Close share profile", "My code", "Scan", "Add someone without scanning", "Share link", expect.stringMatching(/^\d+ (person says|people say) you’ve met$/)]);
+    ["Close share profile", "My code", "Scan", "You’re meeting herexHain Hack & Makespace", "Add someone without scanning", "Share link", expect.stringMatching(/^\d+ (person says|people say) you’ve met$/)]);
   const wide = page.viewportSize()!.width >= 900;
   const box = (await look.locator(".share-code").boundingBox())!;
   expect(Math.round(box.width)).toBe(wide ? 416 : 342);
@@ -28,11 +28,36 @@ test("my code, the name, the meeting place and the two buttons, nothing without 
   await healthy(page);
 });
 
-test("without a known meeting place there is no card", async ({ page }) => {
+test("without a known meeting place the card offers to add one", async ({ page }) => {
   await openRefined(page, "ShareProfile", "alone");
   await expect(page.getByRole("button", { name: "Share link" })).toBeVisible();
-  await expect(page.getByTestId("share-meeting")).toHaveCount(0);
+  await expect(page.getByTestId("share-meeting")).toHaveText("Add where you’re meeting");
   await expect(page.getByText("You’re meeting here")).toHaveCount(0);
+});
+
+test("the card changes where you are meeting, keeps it after a reload and takes it away", async ({ page }) => {
+  await mockPlaces(page);
+  await page.goto(share);
+  const card = page.getByTestId("share-meeting");
+  await card.click();
+  const sheet = page.locator(".met-sheet");
+  await expect(sheet).toContainText("For people who scan your code today");
+  // Now, so without a date.
+  await expect(sheet.locator(".met-sheet-when")).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Search a place or event" }).click();
+  await page.locator(".place-chooser input[type=search]").fill("Drawing Room");
+  await page.locator(".place-chooser [data-section=places] .place-chooser-row").first().click();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(card).toHaveText("You’re meeting hereDrawing Room Café");
+  await page.evaluate(() => (window as unknown as { __shFlush: () => Promise<void> }).__shFlush());
+  await page.reload();
+  await expect(card).toHaveText("You’re meeting hereDrawing Room Café");
+  await card.click();
+  const names = await sheet.locator(".met-sheet-tiles button").allInnerTexts();
+  expect(new Set(names).size).toBe(names.length);
+  await sheet.getByRole("button", { name: "Remove place" }).click();
+  await expect(card).toHaveText("Add where you’re meeting");
+  await healthy(page);
 });
 
 for (const [width, height] of [[320, 568], [390, 664], [768, 1024], [1024, 700], [1440, 900]])

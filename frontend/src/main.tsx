@@ -14,9 +14,17 @@ import "#lib/refined.css";
 import "#lib/test-motion.css";
 import { exposePrivatePrefsForTests, loadPrivatePrefs } from "#lib/secure-store";
 import { initI18n } from "#lib/i18n";
+import { REAL_BACKEND } from "#lib/backend/mode";
+import { loadCoreEarly } from "#lib/backend/core-early";
+import { heldLink } from "#lib/connect-claim";
 
 // Test builds and the dev server (apple-reference captures, fixtures) read sealed values through these hooks.
 if (import.meta.env.VITE_SOCIALHUB_TEST || import.meta.env.DEV) exposePrivatePrefsForTests();
+
+// Someone opened a scanned code: the page is of no use before the core is there, so its download starts now.
+if (REAL_BACKEND && (location.pathname === "/connect" || heldLink())) {
+  loadCoreEarly();
+}
 
 if (/^\/design\/?$/.test(location.pathname)) {
   void import("./design-entry");

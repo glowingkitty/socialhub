@@ -4455,8 +4455,34 @@ extension L10n {
         public static var saving: String { L10n.string("events.saving", "Saving…") }
         /// Schedule
         public static var schedule: String { L10n.string("events.schedule", "Schedule") }
+        /// All
+        public static var scheduleAll: String { L10n.string("events.scheduleAll", "All") }
+        /// Every room
+        public static var scheduleAnyRoom: String { L10n.string("events.scheduleAnyRoom", "Every room") }
         /// Schedule days
         public static var scheduleDays: String { L10n.string("events.scheduleDays", "Schedule days") }
+        /// People you met
+        public static var scheduleMet: String { L10n.string("events.scheduleMet", "People you met") }
+        /// Now
+        public static var scheduleNow: String { L10n.string("events.scheduleNow", "Now") }
+        /// Room
+        public static var scheduleRoom: String { L10n.string("events.scheduleRoom", "Room") }
+        /// Save {title}
+        public static func scheduleSave(title: String) -> String { L10n.format("events.scheduleSave", "Save %1$@", [L10n.Arg.string(title)]) }
+        /// Going to {title}
+        public static func scheduleSaved(title: String) -> String { L10n.format("events.scheduleSaved", "Going to %1$@", [L10n.Arg.string(title)]) }
+        /// Search the schedule
+        public static var scheduleSearch: String { L10n.string("events.scheduleSearch", "Search the schedule") }
+        /// Close search
+        public static var scheduleSearchClose: String { L10n.string("events.scheduleSearchClose", "Close search") }
+        /// Show
+        public static var scheduleShow: String { L10n.string("events.scheduleShow", "Show") }
+        /// Nothing more today.
+        public static var scheduleTodayOver: String { L10n.string("events.scheduleTodayOver", "Nothing more today.") }
+        /// until {time}
+        public static func scheduleUntil(time: String) -> String { L10n.format("events.scheduleUntil", "until %1$@", [L10n.Arg.string(time)]) }
+        /// Yours
+        public static var scheduleYours: String { L10n.string("events.scheduleYours", "Yours") }
         /// This screen is being ported from the web app.
         public static var screenPorting: String { L10n.string("events.screenPorting", "This screen is being ported from the web app.") }
         /// Search events
@@ -5532,6 +5558,83 @@ extension L10n {
         public static var waitingTitle: String { L10n.string("history.waitingTitle", "Approve on your other device") }
         /// Working…
         public static var working: String { L10n.string("history.working", "Working…") }
+    }
+
+    public enum HowItWorks {
+        /// With the people you’ve met. Post-quantum end-to-end encrypted.
+        public static var chatBody: String { L10n.string("howItWorks.chatBody", "With the people you’ve met. Post-quantum end-to-end encrypted.") }
+        /// Only the people in a chat can read, see or hear it. Calls too.
+        public static var chatOne: String { L10n.string("howItWorks.chatOne", "Only the people in a chat can read, see or hear it. Calls too.") }
+        /// Chats and calls stay between you
+        public static var chatPrivacy: String { L10n.string("howItWorks.chatPrivacy", "Chats and calls stay between you") }
+        /// Who writes to or calls whom and when, not what you say.
+        public static var chatServer: String { L10n.string("howItWorks.chatServer", "Who writes to or calls whom and when, not what you say.") }
+        /// Chat and call
+        public static var chatTitle: String { L10n.string("howItWorks.chatTitle", "Chat and call") }
+        /// Show your code, they scan it. That’s it.
+        public static var connectBody: String { L10n.string("howItWorks.connectBody", "Show your code, they scan it. That’s it.") }
+        /// Your contacts and notes are encrypted. We can’t read them.
+        public static var connectOne: String { L10n.string("howItWorks.connectOne", "Your contacts and notes are encrypted. We can’t read them.") }
+        /// Connecting stays private
+        public static var connectPrivacy: String { L10n.string("howItWorks.connectPrivacy", "Connecting stays private") }
+        /// Who is connected with whom, so messages arrive and private posts reach the right people.
+        public static var connectServer: String { L10n.string("howItWorks.connectServer", "Who is connected with whom, so messages arrive and private posts reach the right people.") }
+        /// Meet and connect
+        public static var connectTitle: String { L10n.string("howItWorks.connectTitle", "Meet and connect") }
+        /// See what’s on nearby and who’s going.
+        public static var eventsBody: String { L10n.string("howItWorks.eventsBody", "See what’s on nearby and who’s going.") }
+        /// Find events
+        public static var eventsTitle: String { L10n.string("howItWorks.eventsTitle", "Find events") }
+        /// Optional: add the place, or skip it.
+        public static var metBody: String { L10n.string("howItWorks.metBody", "Optional: add the place, or skip it.") }
+        /// You can skip the place, and you can still connect.
+        public static var metOne: String { L10n.string("howItWorks.metOne", "You can skip the place, and you can still connect.") }
+        /// Where you met is up to you
+        public static var metPrivacy: String { L10n.string("howItWorks.metPrivacy", "Where you met is up to you") }
+        /// Nothing about the place.
+        public static var metServer: String { L10n.string("howItWorks.metServer", "Nothing about the place.") }
+        /// Remember where you met
+        public static var metTitle: String { L10n.string("howItWorks.metTitle", "Remember where you met") }
+        /// If you add it, it’s encrypted. Only you and that person can see it.
+        public static var metTwo: String { L10n.string("howItWorks.metTwo", "If you add it, it’s encrypted. Only you and that person can see it.") }
+        /// Privacy policy
+        public static var policy: String { L10n.string("howItWorks.policy", "Privacy policy") }
+        /// With people you’ve met, or with everyone.
+        public static var postsBody: String { L10n.string("howItWorks.postsBody", "With people you’ve met, or with everyone.") }
+        /// Posts for people you’ve met are encrypted. We can’t read them.
+        public static var postsOne: String { L10n.string("howItWorks.postsOne", "Posts for people you’ve met are encrypted. We can’t read them.") }
+        /// You decide who sees each post
+        public static var postsPrivacy: String { L10n.string("howItWorks.postsPrivacy", "You decide who sees each post") }
+        /// Public posts, like everyone. For private ones: who posted and when.
+        public static var postsServer: String { L10n.string("howItWorks.postsServer", "Public posts, like everyone. For private ones: who posted and when.") }
+        /// Share posts
+        public static var postsTitle: String { L10n.string("howItWorks.postsTitle", "Share posts") }
+        /// Hidden details, like where a photo was taken, are removed first.
+        public static var postsTwo: String { L10n.string("howItWorks.postsTwo", "Hidden details, like where a photo was taken, are removed first.") }
+        /// What stays private
+        public static var `private`: String { L10n.string("howItWorks.private", "What stays private") }
+        /// Show what you make and find people to join.
+        public static var projectsBody: String { L10n.string("howItWorks.projectsBody", "Show what you make and find people to join.") }
+        /// Projects for people you’ve met are encrypted. We can’t read them.
+        public static var projectsOne: String { L10n.string("howItWorks.projectsOne", "Projects for people you’ve met are encrypted. We can’t read them.") }
+        /// You decide who sees your project
+        public static var projectsPrivacy: String { L10n.string("howItWorks.projectsPrivacy", "You decide who sees your project") }
+        /// Public projects, like everyone. For private ones: who made them and when.
+        public static var projectsServer: String { L10n.string("howItWorks.projectsServer", "Public projects, like everyone. For private ones: who made them and when.") }
+        /// Start projects
+        public static var projectsTitle: String { L10n.string("howItWorks.projectsTitle", "Start projects") }
+        /// Public projects can be read by everyone.
+        public static var projectsTwo: String { L10n.string("howItWorks.projectsTwo", "Public projects can be read by everyone.") }
+        /// What our server can see
+        public static var serverSees: String { L10n.string("howItWorks.serverSees", "What our server can see") }
+        /// Makerspaces and more near you, to see friends and meet new people.
+        public static var spacesBody: String { L10n.string("howItWorks.spacesBody", "Makerspaces and more near you, to see friends and meet new people.") }
+        /// Discover community spaces
+        public static var spacesTitle: String { L10n.string("howItWorks.spacesTitle", "Discover community spaces") }
+        /// How it works
+        public static var title: String { L10n.string("howItWorks.title", "How it works") }
+        /// Want to try it?
+        public static var tryTitle: String { L10n.string("howItWorks.tryTitle", "Want to try it?") }
     }
 
     public enum Interests {
@@ -7741,6 +7844,20 @@ extension L10n {
         public static var guestProfileName: String { L10n.string("onboarding.guestProfileName", "Your profile") }
         /// Meet friends in person & stay connected. No ads, no bots, privacy first.
         public static var guestTagline: String { L10n.string("onboarding.guestTagline", "Meet friends in person &\nstay connected.\nNo ads, no bots, privacy first.") }
+        /// Get the app
+        public static var landingApp: String { L10n.string("onboarding.landingApp", "Get the app") }
+        /// iPhone, iPad, Mac
+        public static var landingAppDevices: String { L10n.string("onboarding.landingAppDevices", "iPhone, iPad, Mac") }
+        /// Try beta
+        public static var landingBeta: String { L10n.string("onboarding.landingBeta", "Try beta") }
+        /// How it works
+        public static var landingHow: String { L10n.string("onboarding.landingHow", "How it works") }
+        /// Private. No ads, no bots.
+        public static var landingNote: String { L10n.string("onboarding.landingNote", "Private. No ads, no bots.") }
+        /// Three screens of the app: an event, a person and a chat
+        public static var landingScreens: String { L10n.string("onboarding.landingScreens", "Three screens of the app: an event, a person and a chat") }
+        /// Stay in touch with the people you meet
+        public static var landingTitle: String { L10n.string("onboarding.landingTitle", "Stay in touch with the people you meet") }
         /// Or learn more
         public static var learnMore: String { L10n.string("onboarding.learnMore", "Or learn more") }
         /// Link a device
@@ -10119,8 +10236,16 @@ extension L10n {
         public static var mediaPictures: String { L10n.string("profile.mediaPictures", "Profile pictures") }
         /// Request sent. {name} will be asked to confirm.
         public static func meetRequestSent(name: String) -> String { L10n.format("profile.meetRequestSent", "Request sent. %1$@ will be asked to confirm.", [L10n.Arg.string(name)]) }
+        /// Add where you’re meeting
+        public static var meetingAdd: String { L10n.string("profile.meetingAdd", "Add where you’re meeting") }
+        /// Change where you’re meeting
+        public static var meetingChange: String { L10n.string("profile.meetingChange", "Change where you’re meeting") }
         /// You’re meeting here
         public static var meetingHere: String { L10n.string("profile.meetingHere", "You’re meeting here") }
+        /// For people who scan your code today
+        public static var meetingNote: String { L10n.string("profile.meetingNote", "For people who scan your code today") }
+        /// Where are you meeting?
+        public static var meetingWhere: String { L10n.string("profile.meetingWhere", "Where are you meeting?") }
         /// Message
         public static var message: String { L10n.string("profile.message", "Message") }
         /// {field} hidden from everyone.
@@ -12173,6 +12298,8 @@ extension L10n {
         public static var showResults: String { L10n.string("shell.showResults", "Show results") }
         /// Sort
         public static var sort: String { L10n.string("shell.sort", "Sort") }
+        /// Most friends
+        public static var sortFriends: String { L10n.string("shell.sortFriends", "Most friends") }
         /// Name (A–Z)
         public static var sortName: String { L10n.string("shell.sortName", "Name (A–Z)") }
         /// Nearby first
