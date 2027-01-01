@@ -70,6 +70,8 @@ struct GatheringPicture: View {
     var creditCorner = Alignment.topTrailing
     /// Called with the colour and shape of the picture on screen; nil for the drawing of the type.
     var onLook: ((PictureLook?) -> Void)? = nil
+    /// Too small for a readable credit: it goes here instead, and the view around the picture shows it.
+    var onCredit: ((String?) -> Void)? = nil
     @State private var failed: Set<GatheringImage> = []
 
     private var image: GatheringImage? { pictures.images.first { !failed.contains($0) } }
@@ -80,8 +82,9 @@ struct GatheringPicture: View {
             .overlay { content }
             .clipped()
             .overlay(alignment: creditCorner) {
-                if let credit { creditLine(credit) }
+                if let credit, onCredit == nil { creditLine(credit) }
             }
+            .onChange(of: credit, initial: true) { onCredit?(credit) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(mapLabel ?? "")
             .accessibilityHidden(mapLabel == nil)

@@ -2,7 +2,8 @@
 // the links from a met place to the SocialHub event or space it is. Pure functions: the position
 // is read and compared on the device by the caller and never leaves it.
 //
-// Default, in this order (the person can change it before saving):
+// Default, in this order (the person can change it before saving). A place someone chose on the code
+// screen comes before all of it (`OwnPick`, AppModel+MetDefault.swift):
 //  1. checked in at an event or space now -> that event or space;
 //  2. a joined or Interested event that is on now -> that event (its venue space as well);
 //  3. an event or space named in the connection code that was scanned (a public id);
@@ -23,7 +24,7 @@ public struct MetHint: Hashable, Sendable {
 /// Where "Met at X" leads.
 public typealias MetTarget = MetHint
 
-public enum MetReason: String, Sendable { case checkin, joined, code, near }
+public enum MetReason: String, Sendable { case picked, checkin, joined, code, near }
 
 public struct MetDefaultResult: Equatable, Sendable {
     public var place: MeetingPlace
@@ -158,14 +159,57 @@ public enum MetDefault {
         input.position = nil
         input.hint = nil
         guard let found = defaultPlace(input) else { return nil }
-        let place = found.place
-        if let eventId = place.eventId {
-            guard let event = input.events.first(where: { $0.id == eventId }),
+        return publicHint(found.place, events: input.events, spaces: input.spaces)
+    }
+
+    /// The public event or space a place is, or nil: anything else never goes into a code.
+    public static func publicHint(_ place: MeetingPlace, events: [EventItem], spaces: [SpaceItem]) -> MetHint? {
+        if let eventId = nonEmpty(place.eventId) {
+            guard let event = events.first(where: { $0.id == eventId }),
                   event.audience == nil || event.audience == .everyone else { return nil }
             return MetHint(kind: .event, id: event.id)
         }
-        guard let spaceId = place.spaceId, let space = input.spaces.first(where: { $0.id == spaceId }) else { return nil }
+        guard let spaceId = nonEmpty(place.spaceId), let space = spaces.first(where: { $0.id == spaceId }) else { return nil }
         return MetHint(kind: .space, id: space.id)
+    }
+
+    // MARK: Your own choice
+
+    /// What you chose on the code screen: a place, or nil for "no place" (removed).
+    public struct OwnPick: Codable, Equatable, Sendable {
+        public var place: MeetingPlace?
+        public var since: Date
+        public var until: Date
+        /// The check-in it was chosen with (`checkinKey`).
+        public var checkin: String
+
+        public init(place: MeetingPlace?, since: Date, until: Date, checkin: String) {
+            self.place = place; self.since = since; self.until = until; self.checkin = checkin
+        }
+
+        /// Server and device clocks may differ a little.
+        private static let clockSlack: TimeInterval = 60
+
+        /// The chosen place for someone who connected at `date`, also when this device only hears of it later.
+        public func place(forConnectionAt date: Date) -> MeetingPlace? {
+            date >= since.addingTimeInterval(-Self.clockSlack) && date < until.addingTimeInterval(Self.clockSlack) ? place : nil
+        }
+
+        /// Whether the choice counts now.
+        public func counts(at now: Date, checkin current: String) -> Bool { now >= since && now < until && checkin == current }
+    }
+
+    /// Which check-in counts now; a choice ends when this changes.
+    public static func checkinKey(_ input: Input) -> String {
+        if let event = input.ownEvent, event.endsAt > input.now { return "e." + event.eventId } // i18n-ignore: stored key
+        if let space = input.ownSpace, space.until > input.now { return "s." + space.spaceId } // i18n-ignore: stored key
+        return ""
+    }
+
+    /// The end of the evening: the next 4 in the morning, so a choice made before midnight lasts the night.
+    public static func endOfEvening(_ now: Date, calendar: Calendar = .current) -> Date {
+        calendar.nextDate(after: now, matching: DateComponents(hour: 4, minute: 0, second: 0), matchingPolicy: .nextTime)
+            ?? now.addingTimeInterval(12 * 3_600)
     }
 
     // MARK: Linking

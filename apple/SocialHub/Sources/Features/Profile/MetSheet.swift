@@ -11,7 +11,11 @@ struct MetSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let name: String
+    /// Where you are meeting now (the code screen): for whoever scans your code, so without a date.
+    let own: Bool
     let store: (MeetingPlace) -> Void
+    /// Takes the place away.
+    let remove: (() -> Void)?
     let close: () -> Void
     @State private var place: MeetingPlace?
     @State private var date: String?
@@ -21,9 +25,12 @@ struct MetSheet: View {
     @State private var look: PictureLook?
 
     /// `name`: the first name of the person or contact.
-    init(name: String, place: MeetingPlace?, save: @escaping (MeetingPlace) -> Void, close: @escaping () -> Void) {
+    init(name: String = "", own: Bool = false, place: MeetingPlace?, save: @escaping (MeetingPlace) -> Void, remove: (() -> Void)? = nil,
+         close: @escaping () -> Void) {
         self.name = name
+        self.own = own
         store = save
+        self.remove = remove
         self.close = close
         _place = State(initialValue: place)
         _date = State(initialValue: place?.date)
@@ -33,6 +40,7 @@ struct MetSheet: View {
     /// The real map instead of the drawing, only here.
     private var point: GeoPoint? { pictured ? nil : place?.point }
     private var note: String {
+        if own { return L10n.Profile.meetingNote }
         if let address = place?.address, !address.isEmpty, !pictured { return L10n.People.metWhereAddress(name: name, address: address) }
         return L10n.People.metWhere(name: name)
     }
@@ -57,10 +65,10 @@ struct MetSheet: View {
     }
 
     private var sheet: some View {
-        RefinedSheet(title: place?.name ?? L10n.People.metPlaceNone, note: note, picture: place.map { AnyView(picture($0)) }, pictureHeight: 214,
-                     tint: tint, footer: AnyView(save), identifier: "met-sheet", close: close) {
+        RefinedSheet(title: place?.name ?? (own ? L10n.Profile.meetingWhere : L10n.People.metPlaceNone), note: note, picture: place.map { AnyView(picture($0)) }, pictureHeight: 214,
+                     tint: tint, footer: AnyView(buttons), identifier: "met-sheet", close: close) {
             VStack(spacing: 18) {
-                when
+                if !own { when }
                 if dating { MeetingDateField(value: $date).padding(14).modifier(MetField(radius: 22)) }
                 if !tiles.isEmpty {
                     HStack(alignment: .top, spacing: 10) {
@@ -78,6 +86,22 @@ struct MetSheet: View {
             MapPreviewView(point: point).id(point)
         } else {
             MetPicture(place: place, disc: 72) { look = $0 }
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 10) {
+            if let remove {
+                Button(action: remove) {
+                    Text(L10n.Places.remove).font(.lexend(16, .semibold)).foregroundStyle(theme.ink)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .padding(.horizontal, 18).frame(minHeight: 56)
+                        .modifier(MetField(radius: 28))
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityIdentifier("met-remove")
+            }
+            save
         }
     }
 

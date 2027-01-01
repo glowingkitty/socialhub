@@ -105,11 +105,12 @@ struct ShareProfileScreen: View {
             }
         }
         // The live code rotates: a fresh server-signed token after each `refresh_in_ms`.
-        .task(id: live && model.guest.isLive) {
+        // Another meeting place: a code that names it, at once.
+        .task(id: CodeRun(live: live && model.guest.isLive, meeting: OwnMeeting.shared.revision)) {
             guard live, let session = model.guest.live else { return }
             // The code may name the public event or space you are at (docs/specs/met-default.md).
             let owner = model
-            session.connectionMetHint = { [weak owner] in owner?.ownMetHint }
+            session.connectionMet = { [weak owner] in owner?.ownCodeMet ?? (nil, false) }
             await session.runConnectionCodes()
         }
         // The profile link is ready before the pill is tapped (the share sheet needs the URL).
@@ -299,6 +300,8 @@ struct ShareProfileScreen: View {
                     .resizable()
                     .interpolation(.none)
                     .frame(width: max(0, side - 2 * inset), height: max(0, side - 2 * inset))
+                    // Its white border stays inside the rounded card.
+                    .clipShape(RoundedRectangle(cornerRadius: radius - inset, style: .continuous))
             } else {
                 Text(model.guest.live?.connectionCodeError ?? L10n.Profile.preparingQr)
                     .font(.lexend(12)).foregroundStyle(Color.hex(0x222222))
@@ -693,4 +696,9 @@ enum ShareProfileColor {
         guard clean.count == 6, let value = UInt32(clean, radix: 16) else { return .gray }
         return .hex(value)
     }
+}
+
+private struct CodeRun: Equatable {
+    let live: Bool
+    let meeting: Int
 }

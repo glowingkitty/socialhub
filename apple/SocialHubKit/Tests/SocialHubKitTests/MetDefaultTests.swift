@@ -156,6 +156,28 @@ final class MetDefaultTests: XCTestCase {
         XCTAssertEqual(ConnectionQR.parse(ConnectionQR.url(token: token, username: "river_jo", met: "s.xhain"))?.met, "s.xhain")
         XCTAssertNil(ConnectionQR.parse("\(token)#m=x.1")?.met)
         XCTAssertNil(ConnectionQR.parse(ConnectionQR.text(token: token, username: "river_jo"))?.met)
+        // A place they chose themselves: the public one by id, any other only as "chosen", never its name.
+        XCTAssertEqual(ConnectionQR.parse(ConnectionQR.url(token: token, username: "", met: "s.xhain", picked: true)),
+                       ConnectionQR.Code(token: token, username: "", met: "s.xhain", picked: true))
+        XCTAssertEqual(ConnectionQR.url(token: token, username: "", picked: true).components(separatedBy: "#c=\(token)").last, "&p=1")
+    }
+
+    func testYourOwnChoiceCountsForTheEveningUntilTheCheckinChangesAndOnlyPublicPlacesGoIntoTheCode() {
+        let cafe = MeetingPlace(name: "Café Kreuzberg", latitude: 52.5, longitude: 13.4, source: "search")
+        let end = MetDefault.endOfEvening(now)
+        XCTAssertGreaterThan(end, now)
+        XCTAssertLessThanOrEqual(end.timeIntervalSince(now), 25 * 3_600)
+        let pick = MetDefault.OwnPick(place: cafe, since: now, until: end, checkin: "")
+        XCTAssertTrue(pick.counts(at: now.addingTimeInterval(1), checkin: ""))
+        XCTAssertFalse(pick.counts(at: end, checkin: ""))
+        XCTAssertFalse(pick.counts(at: now.addingTimeInterval(1), checkin: "s.xhain"))
+        // Someone who scanned in that time gets it, also when this device hears of it the next day.
+        XCTAssertEqual(pick.place(forConnectionAt: now.addingTimeInterval(5)), cafe)
+        XCTAssertNil(pick.place(forConnectionAt: now.addingTimeInterval(-3_600)))
+        XCTAssertNil(MetDefault.publicHint(cafe, events: [congress], spaces: spaces))
+        let invited = event("40c3", "40C3", "2026-12-27T00:00:00Z", "2026-12-31T00:00:00Z", audience: .invited)
+        XCTAssertNil(MetDefault.publicHint(MeetingPlace(name: "40C3", eventId: "40c3"), events: [invited], spaces: spaces))
+        XCTAssertEqual(MetDefault.publicHint(MeetingPlace(name: "xHain", spaceId: "xhain"), events: [], spaces: spaces), MetHint(kind: .space, id: "xhain"))
     }
 
     // MARK: Linking and target

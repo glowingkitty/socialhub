@@ -22,7 +22,7 @@ struct ConnectionScanSheet: View {
                     if openedProfile {
                         Text(scan.map { L10n.AddContact.sharePlaceWith(name: $0.prefill.name) } ?? L10n.AddContact.sharePlaceWithConnection)
                             .font(.lexend(13.6)).foregroundStyle(theme.muted)
-                        PlacePicker(value: $place, autoLocate: true,
+                        PlacePicker(value: $place, autoLocate: !code.picked,
                                     socialHub: MetSource(events: model.catalogEvents, spaces: model.catalogSpaces, fixtures: model.fixtures),
                                     previousPlaces: model.state.contacts.compactMap(\.meetingPlace))
                         HStack {
@@ -76,7 +76,12 @@ struct ConnectionScanSheet: View {
             }
         }
         .task { await connect() }
+        .onChange(of: theirs, initial: true) { _, next in if place == nil { place = next } }
+        .onChange(of: openedProfile) { if place == nil { place = theirs } }
     }
+
+    /// The place they chose arrives end to end encrypted, right after connecting.
+    private var theirs: MeetingPlace? { code.picked ? scan.flatMap { model.person($0.personId)?.meetingPlace } : nil }
 
     private func connect() async {
         guard let live = model.guest.live else { return }
@@ -106,7 +111,7 @@ struct ConnectionScanSheet: View {
             guard !Task.isCancelled, model.connectionScan == code else { return }
             // Where you probably met: checked in, a joined event on now, what their code names, a saved
             // space you are near (docs/specs/met-default.md). You can change or remove it.
-            if place == nil { place = await model.defaultMetPlace(hint: MetDefault.parseHint(code.met)) }
+            if place == nil { place = await model.defaultMetPlace(hint: MetDefault.parseHint(code.met), picked: code.picked) }
             guard !Task.isCancelled, model.connectionScan == code else { return }
             model.mirrorLive()
             model.openScannedProfile(scan.personId)
@@ -120,6 +125,8 @@ struct ConnectionScanSheet: View {
 
     private func savePlace() async {
         guard let live = model.guest.live, let scan, let contact, var place else { return }
+        // Their own place stays as they sent it.
+        if let theirs, MetSuggestions.same(theirs, place) { return close() }
         place = model.linkedMeetingPlace(place)
         place.date = contact.meetingPlace?.date ?? SharedFormatters.isoSeconds(Date())
         busy = true

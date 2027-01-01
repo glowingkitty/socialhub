@@ -23,6 +23,27 @@ final class RefinedShareUITests: SocialHubUITestCase {
         }
     }
 
+    func testTheCardChangesWhereYouAreMeetingAndTakesItAway() {
+        let app = open()
+        let card = app.buttons["share-meeting"]
+        waitFor(card)
+        snapshot(app, "\(device)-light-refined-share-meeting-add")
+        card.tap()
+        let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'met-tile-'")).firstMatch
+        waitFor(tile)
+        XCTAssertFalse(app.buttons["met-remove"].exists)
+        let name = tile.label
+        tile.tap()
+        app.buttons["met-save"].tap()
+        waitFor(app.buttons.matching(NSPredicate(format: "identifier == 'share-meeting' AND label CONTAINS %@", name)).firstMatch)
+        snapshot(app, "\(device)-light-refined-share-meeting")
+        card.tap()
+        waitFor(app.buttons["met-remove"])
+        snapshot(app, "\(device)-light-refined-share-meeting-sheet")
+        app.buttons["met-remove"].tap()
+        waitFor(app.buttons.matching(NSPredicate(format: "identifier == 'share-meeting' AND NOT label CONTAINS %@", name)).firstMatch)
+    }
+
     func testScanTakesThePlaceOfTheCode() {
         let app = open()
         app.buttons["share-scan"].tap()

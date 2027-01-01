@@ -15,6 +15,17 @@ The person can change or remove it before saving. Only new contacts get a defaul
 edits never do. Code: web `met-default.ts` (pure), `met-context.ts` (reads the app state);
 Apple `MetDefault.swift`, `AppModel+MetDefault.swift`.
 
+## Your own choice ("You're meeting here")
+The card on the code screen is a button: it opens the "where you met" sheet without a date, with
+change and remove; without a suggestion it says "Add where you're meeting". The choice is sealed on
+this device and counts until 4 in the morning or until your check-in changes, for everyone who
+scans in that time (`OwnPick`, `met-context.ts`).
+- A public event or space goes into the code as `m=`; `p=1` says that it was chosen on purpose.
+- Any other place is never in the code (`p=1` alone). After connecting, the device that showed the
+  code sends it in the sealed peer card, unless the other person already shared a place.
+- A scanner that reads `p=1` uses no default of its own. What that person picks themselves counts.
+- Removed: the code names nothing, and the scanner's own default applies.
+
 ## Picker
 SocialHub's own events and spaces come first under "On SocialHub" (near the device, or matching the
 search by name, venue or address: exact name, then prefix, then the rest; events on now, then spaces,

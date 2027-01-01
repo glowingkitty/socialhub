@@ -16,6 +16,9 @@ struct ShareLook<Code: View>: View {
     @Environment(\.reducedMotion) private var reduced
     @State private var scanning = false
     @State private var adding = false
+    @State private var meetingOpen = false
+    /// The credit of the small picture, shown beside it instead of cut off on it.
+    @State private var credit: String?
     @State private var choosingPhoto = false
     @State private var photo: PhotosPickerItem?
     @State private var reading = false
@@ -34,7 +37,7 @@ struct ShareLook<Code: View>: View {
     let close: () -> Void
     @ViewBuilder let code: (CGFloat) -> Code
 
-    private var place: MeetingPlace? { MetDefault.defaultPlace(model.metDefaultInput())?.place }
+    private var place: MeetingPlace? { model.ownMeetingPlace }
     private var note: String { scanning ? scanNote : status }
 
     var body: some View {
@@ -43,7 +46,7 @@ struct ShareLook<Code: View>: View {
             let width = proxy.size.width
             let here = place
             let layout = RefinedShareLayout(width: width, height: proxy.size.height + safe.top + safe.bottom, safeTop: safe.top,
-                                            safeBottom: safe.bottom, meeting: here != nil, pending: pending > 0)
+                                            safeBottom: safe.bottom, meeting: !model.noMeetingPlace, pending: pending > 0)
             ZStack(alignment: .topLeading) {
                 Circle().fill(theme.accentSoft)
                     .frame(width: layout.circle, height: layout.circle)
@@ -87,6 +90,10 @@ struct ShareLook<Code: View>: View {
             Task { await read(item) }
         }
         .refinedSheet(isPresented: $adding) { AddSomeoneSheet(close: { adding = false }) }
+        .refinedSheet(isPresented: $meetingOpen) {
+            MetSheet(own: true, place: place, save: { model.pickOwnMeeting($0) },
+                     remove: place == nil ? nil : { model.pickOwnMeeting(nil); meetingOpen = false }) { meetingOpen = false }
+        }
     }
 
     // MARK: Parts
@@ -122,7 +129,7 @@ struct ShareLook<Code: View>: View {
 
     @ViewBuilder private func square(_ side: CGFloat) -> some View {
         if scanning {
-            ShareCamera(active: !adding && model.connectionScan == nil) { _ = model.openScannedCode($0, via: "camera") }
+            ShareCamera(active: !adding && !meetingOpen && model.connectionScan == nil) { _ = model.openScannedCode($0, via: "camera") }
                 .frame(width: side, height: side)
         } else {
             code(side)
@@ -136,7 +143,8 @@ struct ShareLook<Code: View>: View {
             .frame(minHeight: 34)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("share-name")
-        if let here { meeting(here) }
+        // Lockdown (docs/specs/lockdown.md LD-5): the code screen shows no meeting place.
+        if !model.noMeetingPlace { meeting(here) }
         ProfileActionRow {
             RefinedRoundButton(icon: .userPlus, label: L10n.AddContact.addWithoutScanning, tone: .soft, size: RefinedTokens.actionButton,
                                iconSize: 28, identifier: "share-add-someone") { adding = true }
@@ -197,28 +205,49 @@ struct ShareLook<Code: View>: View {
         }
     }
 
-    private func meeting(_ place: MeetingPlace) -> some View {
-        HStack(spacing: 12) {
-            picture(place)
+    /// Where you are meeting: what you chose, else your check-in, else the joined event that is on now. The
+    /// whole card changes it (the pencil says so, as on "You met here" in the chat).
+    private func meeting(_ place: MeetingPlace?) -> some View {
+        Button { meetingOpen = true } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if let place {
+                        picture(place).id(place)
+                    } else {
+                        RefinedIcon(.mapPin, size: 22).foregroundStyle(theme.accent)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.surfaceStrong)
+                    }
+                }
                 .frame(width: 52, height: 52)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(L10n.Profile.meetingHere).font(.lexend(13)).foregroundStyle(theme.muted)
-                Text(place.name).font(.lexend(15, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
+                if let place {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(L10n.Profile.meetingHere).font(.lexend(13)).foregroundStyle(theme.muted)
+                        Text(place.name).font(.lexend(15, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
+                        if let credit { Text(verbatim: credit).font(.system(size: 10)).foregroundStyle(theme.muted).lineLimit(1) }
+                    }
+                    RefinedIcon(.pencil, size: 18).foregroundStyle(theme.accent).frame(width: 24).accessibilityHidden(true)
+                } else {
+                    Text(L10n.Profile.meetingAdd).font(.lexend(15, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
+                }
             }
+            .padding(6).padding(.trailing, 14)
+            .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(theme.surface))
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
-        .padding(6).padding(.trailing, 14)
-        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(theme.surface))
+        .buttonStyle(.pressableFlat)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(place == nil ? "" : L10n.Profile.meetingChange)
         .accessibilityIdentifier("share-meeting")
+        .onChange(of: place) { credit = nil }
     }
 
     @ViewBuilder private func picture(_ place: MeetingPlace) -> some View {
         if let event = place.eventId.flatMap({ id in model.catalogEvents.first { $0.id == id } }) {
-            GatheringPicture(pictures: model.gatheringPictures(event), thumbnail: true)
+            GatheringPicture(pictures: model.gatheringPictures(event), thumbnail: true, onCredit: { credit = $0 })
         } else if let space = place.spaceId.flatMap({ id in model.catalogSpaces.first { $0.id == id } }) {
-            GatheringPicture(pictures: model.gatheringPictures(space), thumbnail: true)
+            GatheringPicture(pictures: model.gatheringPictures(space), thumbnail: true, onCredit: { credit = $0 })
         } else {
             PlaceKindPicture(kind: place.category, disc: 32, seed: place.name)
         }

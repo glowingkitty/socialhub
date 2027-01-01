@@ -486,6 +486,7 @@ final class AppModel: DemoStateHolder {
             }
         }
         #endif
+        live?.pickedMeetingPlace = { [weak self] in self?.pickedMeetingPlace(at: $0) }
         live?.onContactsChanged = { [weak self] in Task { await self?.loadLiveContacts() } }
         live?.privatePhotoEvidence = { [weak live] photo in
             guard let live else { throw CoreError("403: account_required") }

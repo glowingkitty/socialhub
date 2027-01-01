@@ -285,8 +285,12 @@ dev host and Apple tests do not run on the Mac (owner rule, 28 Nov 2026).
   models, so the web's dummy checks have no counterpart.
 - `MeetingPlace` has `eventId` next to `spaceId`; `LiveContactMap` writes and reads `space_id` /
   `event_id` of the core `met` place. `ConnectionQR.Code.met` carries the `m` fragment field; the QR
-  text builders take `met:`. `LiveSession.connectionMetHint` (set by the share screen from
-  `AppModel.ownMetHint`) puts the hint into your own code each time it rotates.
+  text builders take `met:` and `picked:` (`p=1`). `LiveSession.connectionMet` (set by the share screen
+  from `AppModel.ownCodeMet`) puts the hint into your own code each time it rotates.
+- "You're meeting here" on the code screen is a button (`ShareLook.meeting`, `MetSheet(own:)`): the choice
+  is a sealed `MetDefault.OwnPick` (`OwnMeeting`). `LiveSession.sharePickedPlaces` sends it to people who
+  scanned in that time. Parity: the small card shows the catalogue's map or photo with its credit as a
+  third line; the web card shows the drawing of the type there, without a credit.
 - App: `Features/Common/AppModel+MetDefault.swift` (default place, link, target, open event/space).
   Picker (`PlacePicker.socialHub`): section "On SocialHub" (icon heading, kit ranking, local filter as
   you type) above "Other places" (map results without the listed spaces). New contact form and the

@@ -432,9 +432,16 @@ public final class LiveSession {
 
     /// The rotating connection QR text (token + `#u=<username>`), nil until the first code.
     public private(set) var connectionQRText: String?
-    /// The event or space the QR may name (`MetDefault.hintForOwnCode`, encoded): read each time a
-    /// code is made, so it follows check-ins. Set by the app; nil: the code names nothing.
-    @ObservationIgnored public var connectionMetHint: (@MainActor () -> String?)?
+    /// The event or space the QR may name (`MetDefault.publicHint`, encoded) and whether the person chose
+    /// the place: read each time a code is made, so it follows check-ins. Set by the app; nil: the code names nothing.
+    @ObservationIgnored public var connectionMet: (@MainActor () -> (met: String?, picked: Bool))?
+    /// The place chosen on the code screen for someone who scanned at that time. Set by the app.
+    @ObservationIgnored public var pickedMeetingPlace: (@MainActor (Date) -> MeetingPlace?)?
+    /// Connections that still get that place; kept until it went through.
+    @ObservationIgnored private var placesDue: [String: (peer: String, at: Date)] = [:]
+    @ObservationIgnored private var placesDone: Set<String> = []
+    /// Who shares a place with this account already (`peer_cards_sync`), by core id.
+    @ObservationIgnored private var agreedPlaces: Set<String> = []
     public private(set) var connectionCodeError: String?
 
     /// A banner was added to the queue.
@@ -876,6 +883,35 @@ public final class LiveSession {
         ready = false
     }
 
+    /// Someone scanned the code while a chosen place counted ("You're meeting here").
+    private func notePickedPlaces(_ rows: [JSONValue]) {
+        for row in rows {
+            guard let id = row["id"].string, row["direction"].string == "incoming", row["via"].string == "qr",
+                  !placesDone.contains(id), placesDue[id] == nil,
+                  let at = row["created_at"].string.flatMap(SharedFormatters.parseISO) else { continue }
+            let peer = (row["sender"].isNull ? row["peer"] : row["sender"])["id"].text
+            if let peer, pickedMeetingPlace?(at) != nil { placesDue[id] = (peer, at) } else { placesDone.insert(id) }
+        }
+    }
+
+    /// The chosen place goes to them in the sealed peer card, like a later edit of "where we met". A
+    /// place they already chose stays.
+    private func sharePickedPlaces() async throws {
+        // What they may have sent since the last look.
+        try await syncNames()
+        for (id, due) in placesDue {
+            if !agreedPlaces.contains(due.peer), var place = pickedMeetingPlace?(due.at) {
+                place.date = SharedFormatters.isoSeconds(due.at)
+                var draft = ContactDraft()
+                draft.meetingPlace = place
+                try await call("meeting_place_share", ["peer_id": .string(due.peer),
+                                                       "place": LiveContactMap.coreForm(draft, existing: nil)["met"]])
+            }
+            placesDue[id] = nil
+            placesDone.insert(id)
+        }
+    }
+
     /// The app became active or went to the background: poll right away when it comes back.
     public func setAppActive(_ active: Bool) {
         let resumed = active && !isAppActive
@@ -907,6 +943,7 @@ public final class LiveSession {
             let (nextIncoming, nextOutgoing) = (try? await fetchRequests()) ?? (incoming, outgoing)
             if let rows = try? await call("connection_acceptance_notices").array, !rows.isEmpty {
                 try? await refreshConnections()
+                notePickedPlaces(rows)
                 for row in rows {
                     guard let request = requestView(row) else { continue }
                     var banner = row["direction"].string == "incoming"
@@ -918,6 +955,7 @@ public final class LiveSession {
                     push(banner)
                 }
             }
+            if !placesDue.isEmpty { try? await sharePickedPlaces() }
             if isSignedIn {
                 let contacts = try? await call("contacts_sync")
                 let invitationsChanged = (try? await call("contact_invites_sync")) == .bool(true)
@@ -1015,6 +1053,7 @@ public final class LiveSession {
         }
         applySpaceCheckins(result["space_checkins"].object)
         if let places = result["meeting_places"].object {
+            agreedPlaces = Set(places.keys)
             var changed = false
             for index in people.indices {
                 guard let raw = places[people[index].coreId],
@@ -1310,8 +1349,9 @@ public final class LiveSession {
                     profileKey = local.profileKey
                 }
                 if let code = upcoming.first(where: { $0.startsAt <= clock() }) ?? upcoming.first {
+                    let met = connectionMet?()
                     // A code made on the device names nobody: no username beside it.
-                    connectionQRText = ConnectionQR.url(token: code.token, username: "", key: profileKey, met: connectionMetHint?())
+                    connectionQRText = ConnectionQR.url(token: code.token, username: "", key: profileKey, met: met?.met, picked: met?.picked ?? false)
                     connectionCodeError = nil
                     wait = .milliseconds(max(250, Int(code.endsAt.timeIntervalSince(clock()) * 1000) + 50))
                     if lastQRSync.map({ clock().timeIntervalSince($0) > 600 }) ?? true {
@@ -1327,8 +1367,9 @@ public final class LiveSession {
                     let code = try await connectionCode()
                     // Only an account has a username for the QR text, and only old server codes
                     // carry it; a guest's name stays in the encrypted private profile.
+                    let met = connectionMet?()
                     let username = code.token.hasPrefix("v1.") && isSignedIn ? self.username : ""
-                    connectionQRText = ConnectionQR.url(token: code.token, username: username, key: code.profileKey, met: connectionMetHint?())
+                    connectionQRText = ConnectionQR.url(token: code.token, username: username, key: code.profileKey, met: met?.met, picked: met?.picked ?? false)
                     connectionCodeError = nil
                     wait = .milliseconds(max(1_000, code.refreshInMs))
                 }

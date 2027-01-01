@@ -17,4 +17,5 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: A post you're writing for close friends or people you've met never switches to Everyone by itself.
 - fixed: Your private name is no longer erased when you open its field before your profile has loaded.
 - fixed: People filters and interests: your saved details load before you can change them, so an early save no longer replaces them.
+- new: Choose where you are meeting right on your code: change the place, add one or take it away.
 <!-- pending:end -->
