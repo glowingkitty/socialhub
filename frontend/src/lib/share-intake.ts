@@ -177,6 +177,8 @@ interface TargetOptions {
   /** The chat's last message time (ms), for "most recent first"; undefined: no messages yet. */
   activity?: (chat: Conversation) => number | undefined;
   groupPicture?: (chat: Conversation) => string;
+  /** Chats already offered: they stay when it turns out that they still wait for this device. */
+  offered?: ReadonlySet<string>;
 }
 
 /**
@@ -187,7 +189,7 @@ export function shareTargets(chats: Conversation[], options: TargetOptions = {})
   const keyed = chats.map((chat, index) => ({ chat, index, at: options.activity?.(chat) ?? -Infinity }));
   if (options.activity) keyed.sort((a, b) => b.at - a.at || a.index - b.index);
   return keyed.flatMap(({ chat }): ShareTarget[] => {
-    if (chat.enrolling || chat.group?.pending || chat.request || chat.archived
+    if ((chat.enrolling && !options.offered?.has(chat.id)) || chat.group?.pending || chat.request || chat.archived
       || (!chat.personIds.length && !chat.community)) return [];
     const kind = chat.community ? "channel" : chat.group || chat.personIds.length > 1 ? "group" : "direct";
     return [{
