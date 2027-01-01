@@ -24,6 +24,8 @@ final class KeepSafeTests: XCTestCase {
         let people = try [person("old", at: "2026-12-01"), person("sample", at: "2027-01-01", dummy: true),
                           person("stranger", connected: false), person("new", at: "2026-12-31")]
         XCTAssertEqual(KeepSafe.metPeople(people, live: false).map(\.id), ["new", "old"])
+        XCTAssertFalse(KeepSafe.nameArrived(try person("acct:3fa2b1", L10n.Misc.someoneId(id: "3fa2"))))
+        XCTAssertTrue(KeepSafe.nameArrived(try person("acct:3fa2b1", "Lena")))
         // The live app counts accounts only, never example people.
         let mixed = [try person("maya", at: "2026-12-31"), try person("acct:1", at: "2026-12-30")]
         XCTAssertEqual(KeepSafe.metPeople(mixed, live: true).map(\.id), ["acct:1"])

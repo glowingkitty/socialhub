@@ -20,6 +20,12 @@ public enum KeepSafe {
             .map(\.element)
     }
 
+    /// Names come from the other device and can arrive later: never "Keep Someone safe".
+    public static func nameArrived(_ person: Person) -> Bool {
+        let prefix = LiveMirror.personPrefix
+        return !person.id.hasPrefix(prefix) || person.name != LiveSession.unnamed(String(person.id.dropFirst(prefix.count)))
+    }
+
     /// `askedAt`: 0 for never. A clock set back doesn't bring it back early.
     public static func due(met: Int, askedAt: Double, now: Date = .now) -> Bool {
         met >= from && (askedAt == 0 || abs(now.timeIntervalSince1970 - askedAt) >= Double(quietDays) * 86_400)
