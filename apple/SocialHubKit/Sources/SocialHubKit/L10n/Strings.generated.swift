@@ -901,6 +901,14 @@ extension L10n {
         public static var intervalMonth: String { L10n.string("billing.intervalMonth", "Monthly") }
         /// Yearly
         public static var intervalYear: String { L10n.string("billing.intervalYear", "Yearly") }
+        /// They’re only on this device
+        public static var keepSafeBody: String { L10n.string("billing.keepSafeBody", "They’re only on this device") }
+        /// Save a copy myself, for free
+        public static var keepSafeCopy: String { L10n.string("billing.keepSafeCopy", "Save a copy myself, for free") }
+        /// {price} a month, stop any time
+        public static func keepSafePrice(price: String) -> String { L10n.format("billing.keepSafePrice", "%1$@ a month, stop any time", [L10n.Arg.string(price)]) }
+        /// Keep {names} safe
+        public static func keepSafeTitle(names: String) -> String { L10n.format("billing.keepSafeTitle", "Keep %1$@ safe", [L10n.Arg.string(names)]) }
         /// Communities
         public static var limitCommunities: String { L10n.string("billing.limitCommunities", "Communities") }
         /// Create and host

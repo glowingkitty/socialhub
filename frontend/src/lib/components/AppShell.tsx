@@ -122,6 +122,7 @@ import { bufferState } from "#lib/crosspost";
 import ModerationStatus from "./ModerationStatus";
 import { PlansPage } from "./PlansSettings";
 import { UpgradeHost } from "./UpgradeSheet";
+import { KeepSafeHost } from "./KeepSafeSheet";
 import { startModerationNotices } from "#lib/moderation-notices";
 import { openAccountSheet } from "#lib/backend/account-sheet";
 import ProfilePage from "#lib/pages/ProfilePage";
@@ -1513,6 +1514,7 @@ export default function AppShell({
         state.settingsGroup = "plan";
         state.menuOpen = true;
       }} />
+      {guestAccount ? <KeepSafeHost people={demo.people} onSignUp={() => guestAccount("signup")} /> : null}
       {state.composingEvent ? (
         <EventComposer onClose={() => (state.composingEvent = false)}
           onSaved={(id) => openPanel({ kind: "event", id })} />

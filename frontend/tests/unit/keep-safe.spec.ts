@@ -1,0 +1,17 @@
+import { expect, test } from "@playwright/test";
+import { keepSafeDue, metPeople } from "../../src/lib/keep-safe";
+
+const DAY = 86_400_000, now = 1_800_000_000_000;
+
+test("asks from the third person, then stays quiet for 30 days", () => {
+  expect([0, 2, 3, 40].map((met) => keepSafeDue(met, 0, now))).toEqual([false, false, true, true]);
+  expect(keepSafeDue(5, now - 29 * DAY, now)).toBe(false);
+  expect(keepSafeDue(5, now - 30 * DAY, now)).toBe(true);
+  expect(keepSafeDue(5, now + DAY, now)).toBe(false);
+});
+
+test("only people really met count, the latest first", () => {
+  const person = (id: string, connected: boolean, connectedAt?: string, dummy = false) => ({ id, connected, connectedAt, dummy });
+  expect(metPeople([person("old", true, "2026-12-01"), person("sample", true, "2027-01-01", true), person("stranger", false), person("new", true, "2026-12-31")]).map(({ id }) => id))
+    .toEqual(["new", "old"]);
+});

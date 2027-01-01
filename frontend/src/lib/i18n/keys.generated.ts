@@ -446,6 +446,10 @@ export interface MessageParams {
   "billing.horizonTitle": undefined;
   "billing.intervalMonth": undefined;
   "billing.intervalYear": undefined;
+  "billing.keepSafeBody": undefined;
+  "billing.keepSafeCopy": undefined;
+  "billing.keepSafePrice": { "price": string | number };
+  "billing.keepSafeTitle": { "names": string | number };
   "billing.limitCommunities": undefined;
   "billing.limitCommunitiesHost": undefined;
   "billing.limitCommunitiesJoin": undefined;
