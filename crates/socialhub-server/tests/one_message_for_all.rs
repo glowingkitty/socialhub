@@ -19,6 +19,14 @@ struct Group {
     chat: String,
 }
 fn group(s: &System) -> Group {
+    let mut g = new_group(s);
+    g.member.sync_chat(&g.chat).unwrap();
+    g.reader.sync_chat(&g.chat).unwrap();
+    g.reader.state["groups"][&g.chat] = Value::Null;
+    g
+}
+/// The same before the others opened it: they have read no archive key yet.
+fn new_group(s: &System) -> Group {
     let mut sender = s.user("om_sender", true);
     let mut member = s.user("om_member", true);
     let mut reader = s.user("om_reader", true);
@@ -29,9 +37,6 @@ fn group(s: &System) -> Group {
     let chat = sender
         .create_chat(&[id(&member.account), id(&reader.account)])
         .unwrap();
-    member.sync_chat(&chat).unwrap();
-    reader.sync_chat(&chat).unwrap();
-    reader.state["groups"][&chat] = Value::Null;
     Group {
         sender,
         member,
@@ -251,7 +256,7 @@ fn set_grant(s: &System, epoch: &str, who: &str, packet: &Value) {
 #[test]
 fn a_message_read_before_its_archive_key_is_compared_later() {
     let s = System::new();
-    let mut g = group(&s);
+    let mut g = new_group(&s);
     let who = id(&g.member.account);
     let held = grant(&s, &g.chat, &who);
     let epoch = held["epoch"].as_str().unwrap();
@@ -284,9 +289,9 @@ fn a_message_read_before_its_archive_key_is_compared_later() {
 #[test]
 fn an_epoch_has_one_key_for_everyone() {
     let s = System::new();
-    let g = group(&s);
+    let g = new_group(&s);
     let Group {
-        sender,
+        mut sender,
         mut member,
         chat,
         ..
@@ -303,7 +308,7 @@ fn an_epoch_has_one_key_for_everyone() {
     );
     // Another key for one member, properly signed by the epoch's author.
     let other = encoded([7u8; 32]);
-    let person = member.get("/me").unwrap();
+    let person = sender.person(&who).unwrap();
     let wrong = sender
         .grant_packet(
             &json!(other),
