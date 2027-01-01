@@ -143,5 +143,22 @@
   "keepSafeTitle": "Behalte {names} sicher bei dir",
   "keepSafeBody": "Sie sind nur auf diesem Gerät",
   "keepSafePrice": "{price} im Monat, jederzeit kündbar",
-  "keepSafeCopy": "Selbst eine Kopie speichern, kostenlos"
+  "keepSafeCopy": "Selbst eine Kopie speichern, kostenlos",
+  "plusEmailNote": "Nur zum Anmelden und für Belege",
+  "plusEmailPay": "Du bezahlst im nächsten Schritt. Vorher wird nichts abgebucht.",
+  "plusHaveAccount": "Ich habe schon ein Konto",
+  "plusOpening": "Jetzt die Bezahlung",
+  "plusStopped": "Du hast noch nicht bezahlt",
+  "plusStoppedNote": "Es wurde nichts abgebucht. Alles, was du hattest, ist noch da.",
+  "plusUnconfirmed": "Deine Zahlung ist noch nicht bestätigt",
+  "plusUnconfirmedNote": "Das kann eine Minute dauern. Du bezahlst nicht doppelt.",
+  "plusErrorTitle": "Die Bezahlseite ließ sich nicht öffnen",
+  "plusPay": "Zur Bezahlung",
+  "plusCheckAgain": "Erneut prüfen",
+  "plusDone": "Du hast Plus",
+  "plusDoneNote": "Alles, was du hattest, ist noch da.",
+  "plusDevices": "Deine anderen Geräte: melde dich dort einfach mit deiner E-Mail an",
+  "plusKeptPeople": "{count, plural, one {# Person} other {# Personen}}",
+  "plusKeptChats": "{count, plural, one {# Chat} other {# Chats}}",
+  "plusKeptNotes": "{count, plural, one {# Notiz} other {# Notizen}}"
 }

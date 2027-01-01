@@ -21,6 +21,7 @@ import { formatBytes, QUOTA_NAMES, type PostQuota, type QuotaPeriod } from "#lib
 import { billingState, useBilling } from "#lib/upgrade";
 import { openAccountSheet } from "#lib/backend/account-sheet";
 import { FILE_DELETION, GUEST_PLUS } from "#lib/guest-plus";
+import { startPlusSignup } from "#lib/plus-signup";
 import ActionIcon, { type ActionIconName } from "./ActionIcon";
 import PlansOverview, { type PlansOverviewProps } from "./PlansOverview";
 import "./PlansSettings.css";
@@ -302,7 +303,7 @@ function OverviewPage({ price, currency, onBack, onGuest }: Pick<PlansOverviewPr
       if (!api) { openAccountSheet(); return; }
       setBusy(true);
       setError(null);
-      api.checkout("plus", "month").then(({ url }) => window.location.assign(url)).catch((failure: Error) => {
+      api.checkout("plus", "month").then(({ url }) => { startPlusSignup(); window.location.assign(url); }).catch((failure: Error) => {
         setBusy(false);
         setError(friendlyError(failure, t("settings.plansError")));
       });

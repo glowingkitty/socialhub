@@ -1035,8 +1035,42 @@ extension L10n {
         public static func planKeyLimitsUnits(posts: String, photos: String, units: String) -> String { L10n.format("billing.planKeyLimitsUnits", "%1$@ posts a day, %2$@ photo units a month (1 video counts as %3$@ photos)", [L10n.Arg.string(posts), L10n.Arg.string(photos), L10n.Arg.string(units)]) }
         /// Recommended
         public static var planRecommended: String { L10n.string("billing.planRecommended", "Recommended") }
+        /// Check again
+        public static var plusCheckAgain: String { L10n.string("billing.plusCheckAgain", "Check again") }
+        /// Your other devices: just log in there with your email
+        public static var plusDevices: String { L10n.string("billing.plusDevices", "Your other devices: just log in there with your email") }
+        /// You have Plus
+        public static var plusDone: String { L10n.string("billing.plusDone", "You have Plus") }
+        /// Everything you had is still here.
+        public static var plusDoneNote: String { L10n.string("billing.plusDoneNote", "Everything you had is still here.") }
+        /// Only for logging in and for receipts
+        public static var plusEmailNote: String { L10n.string("billing.plusEmailNote", "Only for logging in and for receipts") }
+        /// You pay in the next step. Nothing is charged before that.
+        public static var plusEmailPay: String { L10n.string("billing.plusEmailPay", "You pay in the next step. Nothing is charged before that.") }
+        /// The payment page didn’t open
+        public static var plusErrorTitle: String { L10n.string("billing.plusErrorTitle", "The payment page didn’t open") }
+        /// I already have an account
+        public static var plusHaveAccount: String { L10n.string("billing.plusHaveAccount", "I already have an account") }
+        /// {count, plural, one {# chat} other {# chats}}
+        public static func plusKeptChats(count: Int) -> String { L10n.plural("billing.plusKeptChats", count: count, english: L10n.Forms(one: "%1$lld chat", other: "%1$lld chats"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# note} other {# notes}}
+        public static func plusKeptNotes(count: Int) -> String { L10n.plural("billing.plusKeptNotes", count: count, english: L10n.Forms(one: "%1$lld note", other: "%1$lld notes"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// {count, plural, one {# person} other {# people}}
+        public static func plusKeptPeople(count: Int) -> String { L10n.plural("billing.plusKeptPeople", count: count, english: L10n.Forms(one: "%1$lld person", other: "%1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// Now the payment
+        public static var plusOpening: String { L10n.string("billing.plusOpening", "Now the payment") }
+        /// Go to payment
+        public static var plusPay: String { L10n.string("billing.plusPay", "Go to payment") }
         /// Sign up for Plus
         public static var plusSignUp: String { L10n.string("billing.plusSignUp", "Sign up for Plus") }
+        /// You haven’t paid yet
+        public static var plusStopped: String { L10n.string("billing.plusStopped", "You haven’t paid yet") }
+        /// Nothing was charged. Everything you had is still here.
+        public static var plusStoppedNote: String { L10n.string("billing.plusStoppedNote", "Nothing was charged. Everything you had is still here.") }
+        /// Your payment isn’t confirmed yet
+        public static var plusUnconfirmed: String { L10n.string("billing.plusUnconfirmed", "Your payment isn’t confirmed yet") }
+        /// This can take a minute. You won’t pay twice.
+        public static var plusUnconfirmedNote: String { L10n.string("billing.plusUnconfirmedNote", "This can take a minute. You won’t pay twice.") }
         /// {price} a month
         public static func priceMonth(price: String) -> String { L10n.format("billing.priceMonth", "%1$@ a month", [L10n.Arg.string(price)]) }
         /// {price} a year
