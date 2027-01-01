@@ -533,9 +533,11 @@ public final class LiveSession {
     public func displayName(_ coreId: String, fallback: String? = nil) -> String {
         if let name = names[coreId], !name.isEmpty { return name }
         if let fallback, !fallback.isEmpty { return fallback }
-        let short = String(coreId.prefix(4))
-        return L10n.Misc.someoneId(id: short)
+        return Self.unnamed(coreId)
     }
+
+    /// Until the name has arrived from their device.
+    nonisolated static func unnamed(_ coreId: String) -> String { L10n.Misc.someoneId(id: String(coreId.prefix(4))) }
 
     func personId(_ coreId: String) -> String {
         coreId == status?.accountId ? "me" : "acct:" + coreId

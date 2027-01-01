@@ -71,7 +71,7 @@ struct KeepSafeHost: ViewModifier {
     @State private var shown = false
     @State private var people: [Person] = []
 
-    private var met: [Person] { KeepSafe.metPeople(model.state.people, live: model.guest.isLive) }
+    private var met: [Person] { KeepSafe.metPeople(model.state.people, live: model.guest.isLive).filter(KeepSafe.nameArrived) }
     private var waiting: Bool { GuestPlus.isOn() && model.guest.active && !shown && met.count >= KeepSafe.from }
     private var free: Bool {
         model.overlay == .none && !model.guest.signupOpen && !model.guest.profileLoginOpen && model.guest.legalDoc == nil

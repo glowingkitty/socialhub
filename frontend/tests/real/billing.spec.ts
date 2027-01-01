@@ -75,7 +75,7 @@ async function payWithCard(page: Page, card: string, name: string) {
   await field('First and last name', 'billingName').fill('Test Person');
   // No Link account for test people (it would ask for a phone number).
   const link = form.locator('input[name="linkOptIn"]');
-  if ((await link.count()) && (await link.isChecked())) await link.uncheck({ force: true });
+  if ((await link.count()) && (await link.isChecked())) await link.evaluate((box: HTMLInputElement) => box.click());
   const country = form.locator('select[name="country"], #billingCountry, select').first();
   if (await country.isVisible().catch(() => false)) await country.selectOption({ label: 'Germany' }).catch(() => undefined);
   const postal = form.locator('input[name="postalCode"], #billingPostalCode').first();
@@ -374,10 +374,14 @@ test('Guest and Plus: a guest meets three people, signs up, pays, and keeps them
       await page.goto(code[0].text);
       if (!index) await acceptProfileSheet(page, 'Robin Guest');
       await page.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click({ timeout: 90_000 });
+      // Their name comes from their own device, so it stays open until it is here.
+      await page.goto('/#people');
+      await expect(page.getByRole('button', { name: `View ${name}'s profile` }).first()).toBeAttached({ timeout: 90_000 });
     } finally { await friend.close(); }
   }
   await page.goto('/#people');
   await expect(offer).toBeVisible({ timeout: 60_000 });
+  await expect(offer).toHaveAccessibleName(/^Keep (?=.*Lena)(?=.*Ravi)(?=.*Elif).* safe$/);
   await shot('1-keep-safe');
   const a = account('guest-plus');
   await startSignUp(page, a, offer.getByRole('button', { name: 'Sign up for Plus' }));
