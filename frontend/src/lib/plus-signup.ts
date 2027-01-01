@@ -7,25 +7,31 @@ import { GUEST_PLUS } from "./guest-plus";
 import type { BillingReturn, BillingStatus } from "./billing";
 
 const KEY = "socialhub.plus-signup";
-export const plusSignup = observable({ pending: GUEST_PLUS && read() });
+/** `left`: this tab went to Stripe's page. Coming back without an answer (the browser's Back) must not send people there again. */
+export const plusSignup = observable({ pending: GUEST_PLUS && read() !== null, left: GUEST_PLUS && read() === "paying" });
 
-function read(): boolean {
-  try { return sessionStorage.getItem(KEY) === "1"; } catch { return false; }
+function read(): string | null {
+  try { return sessionStorage.getItem(KEY); } catch { return null; }
 }
-export function startPlusSignup() {
+export function startPlusSignup() { mark("1"); }
+/** Right before leaving for Stripe's page. */
+export function leaveForPayment() { mark("paying"); }
+function mark(value: "1" | "paying") {
   if (!GUEST_PLUS) return;
   plusSignup.pending = true;
-  try { sessionStorage.setItem(KEY, "1"); } catch { /* storage off: the plan page finishes the purchase */ }
+  plusSignup.left = value === "paying";
+  try { sessionStorage.setItem(KEY, value); } catch { /* storage off: the plan page finishes the purchase */ }
 }
 export function endPlusSignup() {
   plusSignup.pending = false;
+  plusSignup.left = false;
   try { sessionStorage.removeItem(KEY); } catch { /* nothing kept */ }
 }
 
 export type PlusStep = "done" | "pay" | "stopped" | "unconfirmed";
 /** What comes next. Whoever has Plus already (the free first month) is never sent to pay. */
-export function plusStep(status: Pick<BillingStatus, "plan">, back: Pick<BillingReturn, "checkout"> | null): PlusStep {
+export function plusStep(status: Pick<BillingStatus, "plan">, back: Pick<BillingReturn, "checkout"> | null, left = false): PlusStep {
   if (status.plan !== "free") return "done";
-  if (!back?.checkout) return "pay";
+  if (!back?.checkout) return left ? "stopped" : "pay";
   return back.checkout === "success" ? "unconfirmed" : "stopped";
 }
