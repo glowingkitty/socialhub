@@ -183,7 +183,7 @@ struct ItemNoticesView: View {
                     if let event, notice.kind != .cancelled {
                         ItemButton(title: L10n.Events.noticeView, identifier: "notice-view-\(notice.id)") {
                             model.dismissNotices([notice.id])
-                            model.openEvent(event.id)
+                            if notice.kind == .rush { model.openJoinRequests(event.id) } else { model.openEvent(event.id) }
                         }
                     }
                     Button { model.dismissNotices([notice.id]) } label: {

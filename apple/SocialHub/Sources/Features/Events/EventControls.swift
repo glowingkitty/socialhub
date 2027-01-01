@@ -147,6 +147,11 @@ struct EventHostActions: View {
                     }
                 }
             }
+            if own, pending > 0 {
+                RefinedFormAdd(icon: .userPlus, title: L10n.Events.requestsPeople(count: pending), identifier: "event-requests") {
+                    model.openJoinRequests(event.id)
+                }
+            }
             if confirming {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(ItemCopy.deleteQuestion).font(.lexend(15)).foregroundStyle(theme.ink)

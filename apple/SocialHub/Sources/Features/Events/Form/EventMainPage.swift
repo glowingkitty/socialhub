@@ -115,7 +115,7 @@ struct EventMainPage: View {
             RefinedFormOption(icon: .tag, label: L10n.Interests.tags, count: form.tags.count, identifier: "event-tags") { form.page = .tags }
             RefinedFormOption(icon: .ticket, label: L10n.Events.ticketAndLink,
                               on: form.ticketRequired || form.external || !form.parentEventId.isEmpty, identifier: "event-ticket") { form.page = .ticket }
-            RefinedFormOption(icon: .clipboardList, label: L10n.Events.signupPage, on: form.approval || !form.questions.isEmpty,
+            RefinedFormOption(icon: .clipboardList, label: L10n.Events.signupPage, on: form.approval || !form.questions.isEmpty || form.audience == .everyone && form.who == .plus,
                               identifier: "event-signup-settings") { form.page = .signup }
             if !form.editing || form.audience == .invited {
                 RefinedFormOption(icon: .userPlus, label: L10n.Events.invite, on: form.audience == .invited,

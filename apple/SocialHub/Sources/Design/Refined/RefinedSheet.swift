@@ -46,6 +46,8 @@ struct RefinedSheet<Content: View>: View {
     var closeLabel: String? = nil
     /// A control on the picture, in the corner opposite the close button.
     var pictureControl: AnyView? = nil
+    /// The floating card's width on iPad and Mac.
+    var width: CGFloat = 480
     var closeIdentifier = "bottom-sheet-close"
     var identifier = ""
     let close: () -> Void
@@ -70,7 +72,7 @@ struct RefinedSheet<Content: View>: View {
             ZStack(alignment: .bottom) {
                 scrim
                 sheet(limit: limit, floating: floating, safeBottom: proxy.safeAreaInsets.bottom)
-                    .frame(maxWidth: floating ? 480 : .infinity)
+                    .frame(maxWidth: floating ? width : .infinity)
                     .background { background(floating: floating) }
                     .frame(maxHeight: max(0, limit), alignment: .bottom)
                     .padding(.bottom, floating ? 24 : 0)

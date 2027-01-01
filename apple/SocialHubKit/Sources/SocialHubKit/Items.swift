@@ -370,10 +370,39 @@ public struct ItemAttendee: Equatable, Identifiable, Sendable {
     /// The sign-up form's answers by question id, opened on the host's device.
     public var answers: [String: String]
     public var answersUnreadable: Bool
+    /// Joined without an account.
+    public var guest: Bool
+    /// When they answered.
+    public var at: Date?
     public init(id: String, name: String, status: RsvpStatus, approval: SignupApproval? = nil,
-                answers: [String: String] = [:], answersUnreadable: Bool = false) {
+                answers: [String: String] = [:], answersUnreadable: Bool = false, guest: Bool = false, at: Date? = nil) {
+        self.guest = guest; self.at = at
         self.id = id; self.name = name; self.status = status
         self.approval = approval; self.answers = answers; self.answersUnreadable = answersUnreadable
+    }
+}
+
+/// The host's setting and the state of the rush guard (`event_joining`).
+public struct EventJoining: Equatable, Sendable {
+    public var who: WhoCanJoin
+    public var waiting: Int
+    public init(who: WhoCanJoin, waiting: Int = 0) { self.who = who; self.waiting = waiting }
+    init(_ view: JSONValue) {
+        self.init(who: view["who"].string.flatMap(WhoCanJoin.init(rawValue:)) ?? .everyone, waiting: view["waiting"].int ?? 0)
+    }
+}
+
+/// What the host's list of people who want to join shows (web HostRequests.tsx).
+public enum HostRequestsList {
+    /// Shown before "Show all".
+    public static let first = 3
+    /// Those still waiting, latest first.
+    public static func waiting(_ people: [ItemAttendee]) -> [ItemAttendee] {
+        people.filter { $0.approval == .pending }.sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
+    }
+    public static func title(_ people: [ItemAttendee]) -> String {
+        if people.isEmpty { return L10n.Events.requestsNone }
+        return people.allSatisfy(\.guest) ? L10n.Events.requestsGuests(count: people.count) : L10n.Events.requestsPeople(count: people.count)
     }
 }
 
@@ -422,7 +451,8 @@ public enum ItemViews {
         for (key, value) in a["answers"].object ?? [:] { if let text = value.string { answers[key] = text } }
         return ItemAttendee(id: p.id, name: p.name, status: status,
                             approval: a["approval"].string.flatMap(SignupApproval.init(rawValue:)),
-                            answers: answers, answersUnreadable: a["answers_unreadable"].bool == true)
+                            answers: answers, answersUnreadable: a["answers_unreadable"].bool == true,
+                            guest: a["guest"].bool == true, at: ItemDates.date(a["updated_at"].string))
     }
 
     /// One event view (`events`, `event_get`, `author_items`) → the card/detail item (web `toEventItem`).
@@ -474,6 +504,7 @@ public enum ItemViews {
         item.cover = cover
         item.ai = ai(view)
         item.status = status(view)
+        item.whoCanJoin = view["who_can_join"].string.flatMap(WhoCanJoin.init(rawValue:))
         item.moderationReason = item.status == nil ? nil : view["moderation"]["reason"].text
         item.interests = body.interests ?? []
         item.live = true

@@ -16,6 +16,8 @@ enum ItemSheet: Equatable, Identifiable {
     case report(kind: String, id: String, encrypted: Bool)
     /// The sign-up form of an event with questions (web `SignupForm`).
     case signup(EventItem)
+    /// The host's list of people who want to join (web `HostRequests`), by event id.
+    case requests(String)
 
     var id: String {
         switch self {
@@ -24,6 +26,7 @@ enum ItemSheet: Equatable, Identifiable {
         case .project(let p): "project-\(p?.id ?? "new")"
         case .report(let kind, let id, _): "report-\(kind)-\(id)" // i18n-ignore: id
         case .signup(let e): "signup-\(e.id)" // i18n-ignore: id
+        case .requests(let id): "requests-\(id)" // i18n-ignore: id
         }
     }
 }
@@ -156,6 +159,26 @@ extension AppModel {
         guard let live = liveItems else { return }
         try await live.decideSignup(id, person: person, accepted: accepted)
         mirrorLive()
+    }
+
+    /// All of these people together (web `events.decideAll`).
+    func decideSignups(_ id: String, people: [String], accepted: Bool) async throws {
+        guard let live = liveItems else { return }
+        try await live.decideSignups(id, people: people, accepted: accepted)
+        mirrorLive()
+    }
+
+    /// Who can join, changed first when `who` is given (web `events.joining`).
+    func eventJoining(_ id: String, who: WhoCanJoin? = nil) async throws -> EventJoining? {
+        guard let live = liveItems else { return nil }
+        let setting = try await live.eventJoining(id, who: who)
+        if who != nil { mirrorLive() }
+        return setting
+    }
+
+    /// From the event, the banner and the notification.
+    func openJoinRequests(_ id: String) {
+        withAnimation(Motion.fade) { itemSheet = .requests(id) }
     }
 
     /// The event's calendar file in a temporary folder, for the share sheet.

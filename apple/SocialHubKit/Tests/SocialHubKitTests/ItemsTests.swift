@@ -361,6 +361,29 @@ final class ItemsLiveTests: XCTestCase {
         XCTAssertEqual(bridge.args(of: "event_decide")?["decision"], "accepted")
     }
 
+    func testTheHostDecidesAboutEveryoneOnTheList() async throws {
+        let bridge = FakeBridge()
+        bridge.items = [Self.coreEvent()]
+        bridge.attendeeList = [
+            ["id": "g1", "username": "robin", "status": "going", "approval": "pending", "guest": true, "updated_at": "2027-01-01T10:00:00Z"],
+            ["id": "g2", "username": "elif", "status": "going", "approval": "pending", "guest": true, "updated_at": "2027-01-01T10:05:00Z"],
+            ["id": "p4", "username": "lea", "status": "going", "approval": "accepted"],
+        ]
+        let live = try await signedIn(bridge)
+        try await live.refreshEvents()
+        let waiting = HostRequestsList.waiting(try await live.attendees("ev1"))
+        XCTAssertEqual(waiting.map(\.name), ["elif", "robin"], "only those who wait, latest first")
+        XCTAssertEqual(HostRequestsList.title(waiting), "2 guests want to join")
+        try await live.decideSignups("ev1", people: waiting.map(\.id), accepted: false, who: .plus)
+        let args = try XCTUnwrap(bridge.args(of: "event_decide_all"))
+        XCTAssertEqual(args["accounts"], ["g2", "g1"], "exactly the people on the list")
+        XCTAssertEqual(args["decision"], "declined")
+        XCTAssertEqual(args["who"], "plus")
+        _ = try await live.eventJoining("ev1", who: .plus)
+        XCTAssertEqual(bridge.args(of: "event_joining")?["who"], "plus")
+        XCTAssertEqual(ItemViews.json(EventBody(title: "A", text: "", startsAt: "", endsAt: "", timezone: "", whoCanJoin: .plus))["who_can_join"], "plus")
+    }
+
     func testSavingAnInvitedEventSendsTheCoreArgs() async throws {
         let bridge = FakeBridge()
         let live = try await signedIn(bridge)

@@ -412,6 +412,8 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var ai: Bool? = nil
     /// An own item's server state other than published (PostStatus raw value).
     public var status: String? = nil
+    /// The host's choice for a public event (nil: everyone).
+    public var whoCanJoin: WhoCanJoin? = nil
     public var moderationReason: String? = nil
     /// From the live core: never written to the demo JSON.
     public var live: Bool? = nil
@@ -876,6 +878,9 @@ public struct EventPlace: Codable, Hashable, Sendable {
 }
 
 /// The body of an event as the core stores it (encrypted for private audiences).
+/// Who can join a public event: everyone, guests too, or people with Plus and the guests the host has met.
+public enum WhoCanJoin: String, Codable, Hashable, Sendable { case everyone, plus }
+
 public struct EventBody: Codable, Hashable, Sendable {
     public var title: String
     public var text: String
@@ -889,14 +894,19 @@ public struct EventBody: Codable, Hashable, Sendable {
     public var signup: EventSignup?
     public var parentEventId: String?
     public var ticketRequired: Bool?
+    /// Only sent when the host changes it; the server keeps it beside the event, never in the stored body.
+    public var whoCanJoin: WhoCanJoin?
     enum CodingKeys: String, CodingKey {
         case title, text, timezone, place, online, external, interests, signup
         case startsAt = "starts_at", endsAt = "ends_at", parentEventId = "parent_event_id", ticketRequired = "ticket_required"
+        case whoCanJoin = "who_can_join"
     }
     public init(title: String, text: String, startsAt: String, endsAt: String, timezone: String,
                 place: EventPlace? = nil, online: ItemLink? = nil, external: ItemLink? = nil, interests: [String]? = nil,
-                signup: EventSignup? = nil, parentEventId: String? = nil, ticketRequired: Bool? = nil) {
+                signup: EventSignup? = nil, parentEventId: String? = nil, ticketRequired: Bool? = nil,
+                whoCanJoin: WhoCanJoin? = nil) {
         self.ticketRequired = ticketRequired
+        self.whoCanJoin = whoCanJoin
         self.title = title; self.text = text; self.startsAt = startsAt; self.endsAt = endsAt; self.timezone = timezone
         self.place = place; self.online = online; self.external = external; self.interests = interests; self.signup = signup; self.parentEventId = parentEventId
     }

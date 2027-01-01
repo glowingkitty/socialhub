@@ -527,6 +527,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "item_delete": return ["id": args["id"], "deleted": true]
             case "event_rsvp", "event_leave", "event_signup": return rsvpResult
             case "event_decide": return ["approval": args["decision"]]
+            case "event_decide_all", "event_joining": return ["who": args["who"] == .null ? "everyone" : args["who"], "waiting": 0]
             case "event_attendees": return ["attendees": .array(attendeeList)]
             case "event_ics": return ["ics": "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", "filename": "picnic.ics"]
             case "item_notices": return ["notices": .array(itemNotices)]

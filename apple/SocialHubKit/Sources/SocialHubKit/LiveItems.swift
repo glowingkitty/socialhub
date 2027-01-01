@@ -205,6 +205,28 @@ extension LiveSession {
         try? await refreshEvents()
     }
 
+    /// Accepts or declines exactly these people together; with `who`, the host's setting changes in the same step.
+    @discardableResult
+    public func decideSignups(_ id: String, people: [String], accepted: Bool, who: WhoCanJoin? = nil) async throws -> EventJoining {
+        let accounts = people.map { $0.hasPrefix(LiveMirror.personPrefix) ? String($0.dropFirst(LiveMirror.personPrefix.count)) : $0 }
+        var args: [String: JSONValue] = ["id": .string(id), "accounts": .array(accounts.map { .string($0) }),
+                                         "decision": .string(accepted ? "accepted" : "declined")]
+        if let who { args["who"] = .string(who.rawValue) }
+        let result = try await call("event_decide_all", args)
+        try? await refreshEvents()
+        return EventJoining(result)
+    }
+
+    /// Who can join; with `who`, changed first (only the host's own events).
+    public func eventJoining(_ id: String, who: WhoCanJoin? = nil) async throws -> EventJoining {
+        let setting = EventJoining(try await call("event_joining", who.map { ["id": .string(id), "who": .string($0.rawValue)] } ?? ["id": .string(id)]))
+        if who != nil, let index = events?.firstIndex(where: { $0.id == id }) {
+            events?[index].whoCanJoin = setting.who
+            onChange?()
+        }
+        return setting
+    }
+
     /// The event's calendar file, written by the core: `(ics, filename)`.
     public func eventCalendar(_ id: String) async throws -> (ics: String, filename: String) {
         let result = try await call("event_ics", ["id": .string(id)])

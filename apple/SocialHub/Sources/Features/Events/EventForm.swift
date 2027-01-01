@@ -36,6 +36,8 @@ final class EventForm {
     var addressFor: AddressVisibility = .attendees
     var parentEventId = ""
     var approval = false
+    /// Who can join a public event.
+    var who: WhoCanJoin = .everyone
     /// "Ticket required" (any event; shown as a badge).
     var ticketRequired = false
     var questions: [SignupQuestion] = []
@@ -160,6 +162,7 @@ final class EventForm {
         addressFor = editing ? (body?.place?.visibility ?? .everyone) : .attendees
         parentEventId = body?.parentEventId ?? ""
         approval = body?.signup?.approval ?? false
+        who = event?.whoCanJoin ?? .everyone
         ticketRequired = body?.ticketRequired ?? event?.ticketRequired ?? false
         questions = body?.signup?.questions ?? []
         if let event, event.cover != nil {
@@ -244,7 +247,9 @@ final class EventForm {
                              place: place, online: online ? ItemLink(url: onlineUrl.trimmingCharacters(in: .whitespaces)) : nil,
                              external: external ? ItemLink(url: externalUrl.trimmingCharacters(in: .whitespaces)) : nil,
                              interests: tagDraft.tags(title: title, description: text), signup: signup, parentEventId: parentEventId.isEmpty ? nil : parentEventId,
-                             ticketRequired: ticketRequired ? true : nil)
+                             ticketRequired: ticketRequired ? true : nil,
+                             // Private events are open to their audience; only a change is sent.
+                             whoCanJoin: audience == .everyone && who != (event?.whoCanJoin ?? .everyone) ? who : nil)
         saving = true
         Task {
             defer { saving = false; stage = nil }
