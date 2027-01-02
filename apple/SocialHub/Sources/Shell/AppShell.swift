@@ -126,8 +126,6 @@ struct AppShell: View {
     static let paneGap: CGFloat = 14
 
     /// The call view or the incoming call sheet is up: the tab bar hides (web `html.call-open`).
-    /// The photo steps wait until the sign-up for Plus is through.
-    private var signingUpForPlus: Bool { PlanStore.shared.signup != nil }
     private var callScreenOpen: Bool { model.calls?.current != nil && model.calls?.minimized == false }
 
     private var keepControlsVisible: Bool {
@@ -916,6 +914,8 @@ private struct ShellLinkLayers: View {
 
 private struct ShellProfileLayers: View {
     @Environment(AppModel.self) private var model
+    /// The photo steps wait until the sign-up for Plus is through.
+    private var signingUpForPlus: Bool { PlanStore.shared.signup != nil }
 
     var body: some View {
         Group {

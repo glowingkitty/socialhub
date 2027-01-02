@@ -987,6 +987,9 @@ fn a_group_of_fifty() {
         s.moderation.provider = "mock".into();
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
         s.limits.promo.slots = 0;
+        let many = socialhub_server::limits::Window::new(None, None, None);
+        s.limits.account.qr_codes = many;
+        s.limits.account.connection_requests = many;
         s.limits.group_members_by_plan =
             Some(socialhub_server::limits::GroupMembersByPlan { guest: 5, paid: 50 });
     });
