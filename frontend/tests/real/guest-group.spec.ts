@@ -6,6 +6,14 @@ test('a guest starts a small group and sends a small file; past each limit the f
   test.skip(process.env.VITE_SOCIALHUB_GUEST_PLUS !== '1', 'needs the new plans');
   test.setTimeout(600_000);
   const offer = await meetThree(page, browser);
+  // What the page says goes into the test's output (synthetic data only).
+  const started = Date.now();
+  const say = (text: string) => console.log(`[page ${((Date.now() - started) / 1000).toFixed(1)}s] ${text.slice(0, 300)}`);
+  page.on('console', (message) => say(`${message.type()}: ${message.text()}`));
+  page.on('pageerror', (error) => say(`error: ${error.message}`));
+  page.on('load', () => say('loaded'));
+  page.on('requestfinished', (request) => { if (/\/media|\/messages|\/me\/limits/.test(request.url())) say(`${request.method()} ${new URL(request.url()).pathname.replace(/[0-9a-f-]{20,}/g, '…')}`); });
+  page.on('response', (response) => { if (response.status() >= 400) say(`${response.status()} ${new URL(response.url()).pathname.replace(/[0-9a-f-]{20,}/g, '…')}`); });
   await offer.getByRole('button', { name: 'Not now' }).click();
 
   await page.goto('/#chats');
@@ -44,6 +52,7 @@ test('a guest starts a small group and sends a small file; past each limit the f
   const log = page.getByRole('log', { name: 'Messages' });
   await expect(log.getByText('recipes.zip')).toBeVisible();
   await expect(send).toHaveCount(0);
+  await expect(page.locator('.cf-upload')).toHaveCount(0, { timeout: 60_000 });
   await expect(log.getByText('Not sent')).toHaveCount(0);
   await attach('all-recipes.zip', 3 * 1024 * 1024);
   await send.click();
@@ -57,4 +66,10 @@ test('a guest starts a small group and sends a small file; past each limit the f
   // The small one is on the server, not only in this browser.
   await page.reload();
   await expect(log.getByText('recipes.zip')).toBeVisible({ timeout: 60_000 });
+  // Reloading in the middle of an upload still opens the chats.
+  await attach('more.zip', 900_000);
+  await send.click();
+  await expect(log.getByText('more.zip')).toBeVisible();
+  await page.reload();
+  await expect(log.getByText('recipes.zip')).toBeVisible({ timeout: 90_000 });
 });
