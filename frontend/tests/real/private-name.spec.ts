@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, addPrivatePhoto, fillPrivateName, guestName, opened, showToCamera, skipPublicPhoto, skipRemainingSignupSteps, startSignUp } from './backend';
+import { account, addPrivatePhoto, fillPrivateName, guestName, opened, showToCamera, skipPublicPhoto, skipRemainingSignupSteps, startSignUp, nameGuest } from './backend';
 
 /** A People card: it shows the first name, its label the full one (0abee53e). */
 const card = (page: Page, name: string) => page.locator('.people-grid').getByRole('button', { name: `View ${name}'s profile` });
@@ -78,12 +78,11 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
   const other = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   wiretap(other, wire);
   try {
+    await nameGuest(other, guest);
     await other.goto('/#people');
     await opened(other);
     await showToCamera(other, bytes!);
     await other.getByRole('button', { name: 'Add contact', exact: true }).click();
-
-    await acceptProfileSheet(other, guest);
     await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
     await showToCamera(other, null);
     await page.goto('/#people');

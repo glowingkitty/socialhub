@@ -48,7 +48,18 @@ test('closing "Introduce yourself" loses nothing; scanning again works, also in 
     await write(b);
     await sheet(b).getByRole('button', { name: 'Close', exact: true }).click();
     await expect(field(b)).toHaveValue('Hello again');
+    // In People they are first, with what is still to do; the text is there after a reload too.
     await b.reload();
+    await expect(details(b).getByRole('button', { name: 'Message', exact: true })).toBeVisible({ timeout: 30_000 });
+    await details(b).getByRole('button', { name: 'Message', exact: true }).click();
+    await expect(field(b)).toHaveValue('Hello again');
+    await expect(b.getByRole('region', { name: 'Conversation with Lena Notnow' }).getByText('You just met')).toBeVisible();
+    await b.goto('/#people');
+    await expect(b.getByRole('heading', { name: 'You recently met' })).toBeVisible();
+    await expect(b.getByText('Message not sent yet')).toBeVisible();
+    await b.getByText('Message not sent yet').scrollIntoViewIfNeeded();
+    await b.screenshot({ path: info.outputPath('people.png') });
+    await b.getByRole('button', { name: "View Lena Notnow's profile" }).click();
     await expect(details(b).getByRole('heading', { name: 'Lena Notnow' }).first()).toBeVisible({ timeout: 30_000 });
     // The very same code again, in the new tab a phone's camera opens while the first one is still there.
     const c = await guest.newPage();

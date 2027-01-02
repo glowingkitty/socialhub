@@ -65,6 +65,7 @@ import { goto, usePage } from "#lib/router";
 import { panels, openPanel, closePanel, historyBackLabel } from "#lib/panels";
 import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
 import { lastSeenLine } from "#lib/last-seen";
+import { scanDraft } from "#lib/scan-chats";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
 import CatchUpCard from "#lib/components/CatchUpCard";
@@ -272,6 +273,7 @@ export default function ChatsPage({
   useEffect(() => { focusSummaries(selected?.id); }, [selected?.id]);
   const draft = useMemo(() => {
     if (!selected || !panel) return undefined;
+    if (selected.request?.scan) return scanDraft(selected.request.personId);
     const existing = chatDrafts.get(selected.id);
     if (existing) return existing;
     const next: MessageDraft = { text: "", mentions: [] };
@@ -814,7 +816,7 @@ export default function ChatsPage({
 
   // Rough last seen under the name: one-to-one chats with someone met in person only
   // (docs/specs/last-seen.md); never groups, communities or requests.
-  const headerLastSeen = selected && !isGroup(selected) && !isRequestChat(selected) && !selected.community && selected.personIds.length === 1
+  const headerLastSeen = selected?.request?.scan ? t("chats.justMet") : selected && !isGroup(selected) && !isRequestChat(selected) && !selected.community && selected.personIds.length === 1
     ? lastSeenLine(personById(selected.personIds[0])) : null;
   const [localPins, setLocalPins] = useState<{ chatId: string; messages: Message[] }>();
   const pinChanges = !selected?.messages.length || !remoteChats?.page ? undefined

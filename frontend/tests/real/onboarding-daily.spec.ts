@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { placeSheet, typePlace } from "../met-place";
-import { acceptProfileSheet, account, guestName, mailCode, opened, skipProfilePhotos } from "./backend";
+import { scannedMessage, sentBubble, writeFirst, account, guestName, mailCode, opened, skipProfilePhotos } from "./backend";
 import { proofCaptions } from "./proof";
 
 test("email signup and guest scan open the profile; Message starts a chat and calls @phone", async ({ page, browser }, info) => {
@@ -62,7 +62,8 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     expect(url, "the connection link carries the QR-shared profile key").toMatch(/[#&]k=/);
     await guest.route("https://nominatim.openstreetmap.org/**", (route) => route.fulfill({ json: [] }));
     await guest.goto(url!);
-    await expect(guest.getByRole("dialog", { name: "Your profile" })).toBeVisible();
+    await expect(scannedMessage(guest)).toBeVisible({ timeout: 60_000 });
+    await expect(guest.getByRole("dialog")).toHaveCount(0);
     await expect(guest).toHaveURL(/#people$/);
     const qr = page.getByRole("img", { name: "Your SocialHub connection QR code" });
     const oldQr = await qr.getAttribute("src");
@@ -71,31 +72,27 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await expect.poll(async () => !!(await qr.getAttribute("src")) && await qr.getAttribute("src") !== oldQr,
       { timeout: 75_000, message: "the host’s visible QR rotated while the guest waited" }).toBe(true);
     const banner = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${guestNameText} connected with you`) });
-    const connected = expect(banner).toBeVisible({ timeout: 45_000 });
-    const redeemed = guest.waitForResponse((response) =>
-      response.url().endsWith("/connections/code/redeem") && response.ok(), { timeout: 40_000 });
-    await acceptProfileSheet(guest, guestNameText);
-    await redeemed;
-    await connected;
-    const where = guest.getByRole("dialog", { name: "Where did you meet?" });
-    await expect(where).toBeVisible();
-    await typePlace(guest, placeSheet(guest), "Daily makerspace");
-    await where.getByRole("button", { name: "Save and share" }).click();
-    await expect(where).toHaveCount(0);
-    const profile = guest.getByRole("region", { name: "Profile details" });
+    const profile = guest.getByRole("region", { name: /details$/ });
     await expect(profile.getByRole("tab", { name: "About me" })).toHaveAttribute("aria-selected", "true");
     const methods = profile.getByRole("region", { name: /^Ways to reach/ });
     // The owner's QR-shared profile is fetched and decrypted after the scan.
     await expect(methods.getByRole("button", { name: "Copy Signal username maker.42" })).toBeVisible({ timeout: 30_000 });
     await expect(guest.getByRole("log", { name: "Messages" })).toHaveCount(0);
     const beforeBio = await methods.evaluate((element) => {
-      const bio = element.parentElement?.querySelector(".panel.stack, .refined-about");
+      const bio = element.closest(".page-content")?.querySelector(".panel.stack, .refined-about");
       return bio ? Boolean(element.compareDocumentPosition(bio) & Node.DOCUMENT_POSITION_FOLLOWING) : false;
     });
     expect(beforeBio).toBe(true);
     await guest.screenshot({ path: info.outputPath("connection-profile-about.png") });
     captions.endStep("The scan opens the saved profile in People with Signal before the bio.");
-    await profile.getByRole("button", { name: "Message", exact: true }).click();
+    const sendFirst = await writeFirst(guest, guestNameText, "Hello from the daily onboarding check");
+    const connected = expect(banner).toBeVisible({ timeout: 45_000 });
+    const redeemed = guest.waitForResponse((response) =>
+      response.url().endsWith("/connections/code/redeem") && response.ok(), { timeout: 40_000 });
+    await sendFirst.click();
+    await redeemed;
+    await connected;
+    await expect(sentBubble(guest, "Hello from the daily onboarding check")).toBeVisible({ timeout: 60_000 });
 
     await guest.locator(".composer-action-toggle").click();
     const attach = guest.getByRole("button", { name: "Add attachment" });
@@ -104,8 +101,6 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await expect(signup).toContainText("Sign up to send voice messages and files");
     await guest.screenshot({ path: info.outputPath("guest-files-signup.png") });
     await signup.getByRole("button", { name: "Close", exact: true }).click();
-    await guest.getByRole("textbox", { name: "Message", exact: true }).fill("Hello from the daily onboarding check");
-    await guest.getByRole("button", { name: "Send", exact: true }).click();
     await page.goto("/#chats");
     await page.getByRole("button", { name: `Open conversation with ${guestNameText}` }).click();
     await expect(page.getByRole("log", { name: "Messages" }).getByText("Hello from the daily onboarding check")).toBeVisible();

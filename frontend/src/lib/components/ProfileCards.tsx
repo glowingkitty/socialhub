@@ -133,9 +133,9 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
       {contact ? (
         <>
           <div className="contact-actions" data-component="ProfileCards">
-            <button type="button" className="icon-action edit" onClick={onEdit} aria-label={t("people.editContact")} title={t("people.editContact")} data-component="ProfileCards">
+            {onEdit ? <button type="button" className="icon-action edit" onClick={onEdit} aria-label={t("people.editContact")} title={t("people.editContact")} data-component="ProfileCards">
               <PencilIcon />
-            </button>
+            </button> : null}
             {confirmDelete ? (
               <>
                 <button type="button" className="delete" onClick={onDelete} data-component="ProfileCards">

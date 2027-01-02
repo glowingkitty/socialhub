@@ -29,7 +29,7 @@ export default function RequestComposer({ chat, draft }: { chat: Conversation; d
   // Just scanned (owner, 1 Jan 2027): an ordinary chat; closing "Introduce yourself" keeps the draft.
   if (chat.request?.scan) return <div className="request-composer" data-component="RequestComposer">
     <MessageComposer draft={draft} attachLockedReason={t("chats.attachLockedGuest")}
-      onSend={(text) => sendScanChat(chat, text).catch((error: Error) => {
+      onSend={(text, preview) => sendScanChat(chat, text, preview).catch((error: Error) => {
         if (error.message !== "profile_required") notify(friendlyError(error, t("addContact.connectionOpenFailed")));
         throw error;
       })} />

@@ -17124,6 +17124,23 @@
       },
       "comment": "Chat info tab"
     },
+    "chats.justMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You just met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr habt euch gerade kennengelernt"
+          }
+        }
+      }
+    },
     "chats.keepAfterOpening": {
       "extractionState": "manual",
       "localizations": {
@@ -73494,6 +73511,23 @@
       },
       "comment": "List heading while searching; {query} is what the user typed"
     },
+    "people.messageNotSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message not sent yet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachricht noch nicht gesendet"
+          }
+        }
+      }
+    },
     "people.messageOn": {
       "extractionState": "manual",
       "localizations": {
@@ -74173,6 +74207,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zum Sortieren ziehen. Das erste wird verwendet, wenn du auf Nachricht tippst."
+          }
+        }
+      }
+    },
+    "people.recentlyMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You recently met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor Kurzem kennengelernt"
           }
         }
       }

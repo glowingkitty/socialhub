@@ -4,7 +4,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader';
-import { acceptProfileSheet, account, opened, skipProfilePhotos, startSignUp } from './backend';
+import { scannedMessage, sentBubble, writeFirst, account, opened, skipProfilePhotos, startSignUp } from './backend';
 import { slowProxy } from './slow-proxy';
 
 const STORAGE = 'socialhub-connection-claim';
@@ -24,14 +24,12 @@ async function showCode(browser: Browser) {
   const link = async () => (await readBarcodes(new Blob([Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64')], { type: 'image/png' }), { formats: ['QRCode'] }))[0].text;
   return { context, link };
 }
-const sheet = (page: Page) => page.getByRole('dialog', { name: /Your profile|Updated terms/ });
-const met = (page: Page) => page.getByRole('dialog', { name: 'Where did you meet?' });
 const claimed = (page: Page) => page.waitForFunction((key) => sessionStorage.getItem(key)?.includes('"ticket"'), STORAGE, { timeout: 60_000 });
 async function connects(page: Page, name: string, wait = 60_000) {
-  await expect(sheet(page).or(page.getByRole('alert')).first()).toBeVisible({ timeout: wait });
+  await expect(scannedMessage(page).or(page.getByRole('alert')).first()).toBeVisible({ timeout: wait });
   expect(await page.getByRole('alert').allInnerTexts()).toEqual([]);
-  await acceptProfileSheet(page, name);
-  await expect(met(page)).toBeVisible({ timeout: 90_000 });
+  await (await writeFirst(page, name)).click();
+  await expect(sentBubble(page)).toBeVisible({ timeout: 90_000 });
   // Nothing is kept once connected, and the ticket never was in the address.
   expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE)).toBeNull();
 }
@@ -92,13 +90,13 @@ test('a connection lost while connecting only waits', async ({ browser }) => {
   try {
     const page = await context.newPage();
     await page.goto(await owner.link(), { waitUntil: 'commit' });
-    await expect(sheet(page)).toBeVisible({ timeout: 60_000 });
+    const sendFirst = await writeFirst(page, 'Offline Newbie');
     await context.setOffline(true);
-    await acceptProfileSheet(page, 'Offline Newbie');
+    await sendFirst.click();
     await page.waitForTimeout(8_000);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await context.setOffline(false);
-    await expect(met(page)).toBeVisible({ timeout: 60_000 });
+    await expect(sentBubble(page)).toBeVisible({ timeout: 60_000 });
   } finally { await context.close(); await owner.context.close(); }
 });
 
@@ -113,15 +111,15 @@ test('one code connects one new person; a code that is really over is refused', 
     await Promise.all([a.goto(link, { waitUntil: 'commit' }), b.goto(link, { waitUntil: 'commit' })]);
     await Promise.all([claimed(a), claimed(b)]);
     await connects(a, 'First Newbie');
-    await expect(sheet(b)).toBeVisible({ timeout: 60_000 });
-    await acceptProfileSheet(b, 'Second Newbie');
-    await expect(b.getByRole('alert').filter({ hasText: 'already' })).toBeVisible({ timeout: 60_000 });
-    await expect(met(b)).toHaveCount(0);
+    await (await writeFirst(b, 'Second Newbie')).click();
+    await expect(b.getByRole('status').filter({ hasText: 'already' })).toBeVisible({ timeout: 60_000 });
+    await expect(sentBubble(b)).toHaveCount(0);
+    await expect(b.getByRole('textbox', { name: 'Message', exact: true }), 'the text stays').toHaveValue('Hello from the scan');
 
     await c.waitForTimeout(100_000);
     await c.goto(link, { waitUntil: 'commit' });
     await expect(c.getByRole('alert')).toBeVisible({ timeout: 60_000 });
-    await expect(sheet(c)).toHaveCount(0);
+    await expect(scannedMessage(c)).toHaveCount(0);
     expect(await c.evaluate((key) => sessionStorage.getItem(key), STORAGE)).toBeNull();
   } finally { await first.close(); await second.close(); await late.close(); await owner.context.close(); }
 });

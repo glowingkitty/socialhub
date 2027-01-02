@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { acceptProfileSheet, opened, showToCamera } from './backend';
+import { acceptProfileSheet, opened, showToCamera, nameGuest } from './backend';
 
 // Someone with no account scans a code and lands connected with "Where did you meet?" ready, in
 // well under a minute (docs/specs/met-default.md "Scanning without an account").
@@ -18,12 +18,12 @@ test('a scan without an account: name and consent, then connected and asked wher
     await expect(qr).toBeVisible({ timeout: 30_000 });
     const bytes = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
 
+    await nameGuest(other, scanner);
     await other.goto('/#people');
     await opened(other);
     const started = Date.now();
     await showToCamera(other, bytes);
     await other.getByRole('button', { name: 'Add contact', exact: true }).click();
-    await acceptProfileSheet(other, scanner);
     const sheet = other.getByRole('dialog', { name: 'Where did you meet?' });
     await expect(sheet).toBeVisible({ timeout: 45_000 });
     const seconds = (Date.now() - started) / 1000;
@@ -52,6 +52,7 @@ test('a code scanned before the other new device is registered still connects @p
       await expect.poll(() => answers.length, { timeout: 60_000 }).toBeGreaterThan(0);
       await route.continue();
     });
+    await nameGuest(other, `Scan ${suffix}`);
     await other.goto('/#people');
     await opened(other);
     await page.goto('/#people');
@@ -62,7 +63,6 @@ test('a code scanned before the other new device is registered still connects @p
     await expect(qr).toBeVisible({ timeout: 30_000 });
     await showToCamera(other, Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64'));
     await other.getByRole('button', { name: 'Add contact', exact: true }).click();
-    await acceptProfileSheet(other, `Scan ${suffix}`);
     await expect(other.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible({ timeout: 45_000 });
     expect(answers[0]).toBe(404);
     expect(answers.at(-1)).toBe(200);

@@ -44,6 +44,12 @@ test('scan, profile, write, introduce yourself, connected: nothing is asked befo
     await b.waitForTimeout(600); // the picture only: the page has slid in
     await b.screenshot({ path: info.outputPath('1-profile.png') });
     await expect(b.getByRole('region', { name: /details$/ }).getByRole('button', { name: /Upload|phone number/ }), 'nothing to edit').toHaveCount(0);
+    // Their posts, not an invitation to SocialHub: they are on it.
+    await b.getByRole('tab', { name: 'Posts' }).click();
+    await expect(b.getByRole('tabpanel').or(b.getByRole('region', { name: /details$/ })).getByText(/Invite/)).toHaveCount(0);
+    await expect(b.getByText('No posts to show yet.')).toBeVisible();
+    await b.screenshot({ path: info.outputPath('1b-posts.png') });
+    await b.getByRole('tab', { name: 'About me' }).click();
     await toChat();
     await expect(asked(b)).toHaveCount(0);
     await field(b).fill('Hello from the scan');

@@ -1953,6 +1953,8 @@ extension L10n {
         public static var infoTabMedia: String { L10n.string("chats.infoTabMedia", "Media") }
         /// Voice messages
         public static var infoTabVoice: String { L10n.string("chats.infoTabVoice", "Voice messages") }
+        /// You just met
+        public static var justMet: String { L10n.string("chats.justMet", "You just met") }
         /// Keep for {duration} after opening
         public static func keepAfterOpening(duration: String) -> String { L10n.format("chats.keepAfterOpening", "Keep for %1$@ after opening", [L10n.Arg.string(duration)]) }
         /// Keep for 10 seconds after opening
@@ -8317,6 +8319,8 @@ extension L10n {
         public static var locationUseDevice: String { L10n.string("people.locationUseDevice", "Use my location") }
         /// People matching “{query}”
         public static func matching(query: String) -> String { L10n.format("people.matching", "People matching “%1$@”", [L10n.Arg.string(query)]) }
+        /// Message not sent yet
+        public static var messageNotSent: String { L10n.string("people.messageNotSent", "Message not sent yet") }
         /// Message {name} on {platform}
         public static func messageOn(name: String, platform: String) -> String { L10n.format("people.messageOn", "Message %1$@ on %2$@", [L10n.Arg.string(name), L10n.Arg.string(platform)]) }
         /// Met at {place}
@@ -8393,6 +8397,8 @@ extension L10n {
         public static var reachMoveRight: String { L10n.string("people.reachMoveRight", "Move right") }
         /// Drag to reorder. The first one is used when you tap Message.
         public static var reachReorderHint: String { L10n.string("people.reachReorderHint", "Drag to reorder. The first one is used when you tap Message.") }
+        /// You recently met
+        public static var recentlyMet: String { L10n.string("people.recentlyMet", "You recently met") }
         /// Remove address
         public static var removeAddress: String { L10n.string("people.removeAddress", "Remove address") }
         /// Remove {city}
