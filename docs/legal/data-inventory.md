@@ -110,6 +110,7 @@ real data into the demo too).
 | Notification key (X25519) | `socialhub-notify` | non-extractable | — | sign-out, deletion |
 | Demo sticker packs (own images; demo build only) | `socialhub-stickers` | **clear (open item)** | — | deletion |
 | Public directory (public profiles, 24 h) | localStorage `socialhub-directory-v1` | clear (public profiles); the lookup key (account and coarse own point) only as a salted hash | — | sign-out |
+| Whether this device is paused | localStorage / UserDefaults `socialhub.device-paused` | clear (yes or no, no personal data) | — | when it goes on, sign-out, deletion (`wipeDevice`) |
 | When a guest was last asked to sign up for Plus | localStorage / UserDefaults `socialhub.keep-safe-asked` | clear (a time, no personal data) | — | sign-out, deletion (`wipeDevice`) |
 | That a sign-up for Plus is under way | sessionStorage `socialhub.plus-signup` | clear (a flag, no personal data) | — | end of the sign-up, closing the tab, sign-out |
 | Consent record `{acceptedAt, terms, privacy}` | localStorage `socialhub-consent` | clear (no personal data) | — | sign-out, deletion (`wipeDevice`) |

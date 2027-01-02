@@ -1,6 +1,6 @@
 import { lookDue } from "../chat-enrolment";
 import { windowOf, type CheckinAudience, type CheckinSettings, type PeerSpaceCheckin, type SpaceCheckin } from "../checkins";
-import { devicePause, isDevicePaused } from "../device-pause";
+import { devicePause, isDevicePaused, setDevicePaused } from "../device-pause";
 import { events, record } from "#lib/diagnostics/log";
 import { applyJoined, interestedIds } from "../join-state";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
@@ -2474,7 +2474,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let syncing = false;
 /** Pull/merge/push contacts; refresh the list only when something changed. */
 export async function syncNow() {
-  if (syncing || session.phase !== "signed_in") return;
+  if (syncing || session.phase !== "signed_in" || devicePause.on) return;
   syncing = true;
   try {
     // Reminders set, moved or done on your other devices, and which chats wait for a reply.
@@ -4045,7 +4045,7 @@ async function initializeRealBackend() {
       // Signed out from another device: the core already forgot it; clear this one too.
       else if (/device_signed_out|device_verification_required/.test(event.data.error ?? "")) void signedOutElsewhere();
       // Paused, not signed out: everything here stays (docs/specs/account-security.md "One device").
-      else if (isDevicePaused(event.data.error)) devicePause.on = true;
+      else if (isDevicePaused(event.data.error) && !devicePause.on) setDevicePaused(true);
       w.reject(new Error(event.data.error));
     }
   };

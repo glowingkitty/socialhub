@@ -848,7 +848,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   }
   if (session.phase === "passive") return <OpenElsewhere />;
   // Back from paying here, the app itself finishes it (PlusSignupHost).
-  if (devicePause.on && !plusSignup.pending) return <DevicePausedHost />;
+  if (devicePause.on && !plusSignup.pending && (session.phase === "starting" || session.phase === "signed_in")) return <DevicePausedHost />;
   if (session.phase !== "signed_in")
     return (
       <GuestAccount.Provider value={openGuestAccount}>

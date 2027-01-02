@@ -665,7 +665,10 @@ public final class LiveSession {
     /// like after a deletion, with its own notice. Unset: `onAccountDeleted` handles it.
     @ObservationIgnored public var onDeviceSignedOut: (@MainActor () -> Void)?
     /// This device is paused: the account goes on on another one (Guest and Plus). Everything stays here.
-    public internal(set) var devicePaused = false
+    /// Remembered, so a restart never shows an app that seems to have lost things.
+    public internal(set) var devicePaused = UserDefaults.standard.bool(forKey: "socialhub.device-paused") {
+        didSet { UserDefaults.standard.set(devicePaused, forKey: "socialhub.device-paused") }
+    }
     /// How this device appears in the account's device list; sent to the core once per start.
     @ObservationIgnored public var devicePlatform: DevicePlatform?
 
@@ -707,6 +710,7 @@ public final class LiveSession {
 
     /// After a deletion: nothing of the identity stays in memory; the local profile is gone too.
     func forgetIdentity() {
+        if devicePaused { devicePaused = false }
         qrMaterial = nil
         banners.clear()
         lastPeerImagePoll = .distantPast
