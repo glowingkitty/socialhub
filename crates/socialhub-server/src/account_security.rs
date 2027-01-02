@@ -31,6 +31,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/me/devices", get(devices))
         .route("/me/devices/sign-out-others", post(sign_out_others))
+        .route("/me/devices/use-only-this", post(use_only_this))
         .route("/me/devices/{id}/sign-out", post(sign_out_one))
         .route("/me/security/reauth/options", post(reauth_options))
         .route("/me/security/reauth/email-code", post(reauth_email_code))
@@ -365,6 +366,83 @@ pub async fn logout(s: &AppState, h: &HeaderMap, account_id: &str) -> Result<()>
     Ok(())
 }
 
+/// Whether the session's device is paused.
+pub async fn paused(s: &AppState, h: &HeaderMap) -> Result<bool> {
+    let Some(token) = bearer(h) else {
+        return Ok(false);
+    };
+    Ok(sqlx::query_scalar::<_, bool>(
+        "SELECT d.paused_at IS NOT NULL FROM login_sessions l JOIN account_devices d ON d.id=l.device_id WHERE l.token_hash=$1",
+    )
+    .bind(token)
+    .fetch_optional(&s.pool)
+    .await?
+    .unwrap_or(false))
+}
+
+/// A paid plan is in force (again): every device goes on.
+pub async fn resume_all(conn: &mut PgConnection, account_id: &str) -> Result<()> {
+    sqlx::query(
+        "UPDATE account_devices SET paused_at=NULL WHERE account_id=$1 AND paused_at IS NOT NULL",
+    )
+    .bind(account_id)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// `POST /me/devices/use-only-this`: without a paid plan, go on with this device and pause the
+/// others. Nothing is deleted or signed out; any of them can be chosen later the same way.
+async fn use_only_this(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = security::current_or_paused(&s, &h).await?;
+    if !s.settings.free_one_device {
+        return Err(ApiError::unavailable());
+    }
+    let device = session_device(&s, &h)
+        .await?
+        .ok_or_else(|| ApiError::new(409, "device_unknown"))?;
+    let mut tx = s.pool.begin().await?;
+    // One choice at a time, and never beside a plan that is just being stored.
+    sqlx::query("SELECT 1 FROM accounts WHERE id=$1 FOR UPDATE")
+        .bind(&a.id)
+        .execute(&mut *tx)
+        .await?;
+    // The plan may have changed since the session was read.
+    let fresh: Account = sqlx::query_as("SELECT * FROM accounts WHERE id=$1")
+        .bind(&a.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if crate::quota::effective_plan(&mut tx, &s, &fresh).await?.0 != crate::limits::Plan::Free {
+        return Err(ApiError::new(409, "all_devices_included"));
+    }
+    sqlx::query(
+        "UPDATE account_devices SET paused_at=CASE WHEN id=$2 THEN NULL ELSE coalesce(paused_at, now()) END
+          WHERE account_id=$1 AND signed_out_at IS NULL",
+    )
+    .bind(&a.id)
+    .bind(&device)
+    .execute(&mut *tx)
+    .await?;
+    // Paused devices get no notifications; the apps register again when they go on.
+    for table in ["push_subscriptions", "alert_tokens", "voip_tokens"] {
+        sqlx::query(&format!(
+            "DELETE FROM {table} WHERE account_id=$1 AND device_id IN
+               (SELECT mls_device_id FROM account_devices WHERE account_id=$1 AND paused_at IS NOT NULL)"
+        ))
+        .bind(&a.id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    let paused: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM account_devices WHERE account_id=$1 AND signed_out_at IS NULL AND paused_at IS NOT NULL",
+    )
+    .bind(&a.id)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"paused": paused})))
+}
+
 async fn gate(conn: &mut PgConnection, account_id: &str) -> Result<()> {
     sqlx::query("INSERT INTO account_device_gate(account_id) VALUES($1) ON CONFLICT DO NOTHING")
         .bind(account_id)
@@ -376,7 +454,7 @@ async fn gate(conn: &mut PgConnection, account_id: &str) -> Result<()> {
 // ---- routes ----------------------------------------------------------------------------------
 
 async fn devices(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_or_paused(&s, &h).await?;
     let current = session_device(&s, &h).await?;
     let lang = crate::i18n::of(&a);
     let rows = sqlx::query(
@@ -466,7 +544,7 @@ async fn sign_out_others(State(s): State<AppState>, h: HeaderMap) -> Result<Json
 }
 
 async fn reauth_options(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_or_paused(&s, &h).await?;
     let mut methods = vec![];
     let mut passkey = Value::Null;
     if let Some(options) = crate::passkeys::reauth_options(&s, &a, "account-security").await? {
@@ -484,7 +562,7 @@ async fn reauth_options(State(s): State<AppState>, h: HeaderMap) -> Result<Json<
 }
 
 async fn reauth_email_code(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_or_paused(&s, &h).await?;
     let email = a.email.clone().ok_or_else(ApiError::unavailable)?;
     security::rate(&s, &format!("security-code:{}", a.id), 3).await?;
     let live: i64 = sqlx::query_scalar(
@@ -532,7 +610,7 @@ async fn reauth(
     h: HeaderMap,
     ApiJson(d): ApiJson<Reauth>,
 ) -> Result<Json<Value>> {
-    let a = security::current(&s, &h).await?;
+    let a = security::current_or_paused(&s, &h).await?;
     verify(&s, &a, &d).await?;
     let token = bearer(&h).unwrap_or_default();
     let until: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(&format!(

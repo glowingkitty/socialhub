@@ -635,6 +635,28 @@ fn an_earlier_payment_page_is_closed_and_a_paid_one_is_never_paid_twice() {
 }
 
 #[test]
+fn paying_again_lets_every_paused_device_go_on() {
+    let (s, _) = system(true);
+    let alice = s.user("alice", false);
+    let id = alice.account["id"].as_str().unwrap().to_owned();
+    s.sql(&format!(
+        "UPDATE account_devices SET paused_at=now() WHERE account_id='{id}'"
+    ));
+    let paused = format!(
+        "SELECT count(*) FROM account_devices WHERE account_id='{id}' AND paused_at IS NOT NULL"
+    );
+    assert!(s.count(&paused) > 0);
+    deliver(
+        &s,
+        "evt_1",
+        "customer.subscription.created",
+        ANCHOR,
+        subscription(&id, "active", "plus", "month"),
+    );
+    assert_eq!(s.count(&paused), 0);
+}
+
+#[test]
 fn subscribers_change_plan_on_the_portals_confirm_page() {
     let (s, calls) = system(true);
     let mut alice = s.user("alice", false);

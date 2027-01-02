@@ -97,6 +97,9 @@ pub struct Settings {
     /// has an acknowledged native copy; reads are then device-scoped. Off by default: phase 1 only collects coverage while the
     /// legacy reads keep working (docs/specs/chat-history.md "Migration").
     pub chat_relay_early_delete: bool,
+    /// Without a paid plan an account is used on one device, the others are paused
+    /// (`SOCIALHUB_FREE_ONE_DEVICE`, Guest and Plus). Off by default.
+    pub free_one_device: bool,
     /// Tests only: an APNs stand-in base URL (`SOCIALHUB_APNS_URL`); unset means Apple's hosts.
     pub apns_url: Option<String>,
     /// Paid plans: catalog and Checkout options (`SOCIALHUB_BILLING` JSON).
@@ -182,6 +185,7 @@ impl Default for Settings {
             apns_url: None,
             apns_team_id: None,
             chat_relay_early_delete: false,
+            free_one_device: false,
             billing: crate::billing::BillingSettings::default(),
             stripe_secret_key: None,
             stripe_publishable_key: None,
@@ -210,6 +214,7 @@ impl Settings {
                     | "beta_public_media_without_csam"
                     | "community_cloud_review"
                     | "chat_relay_early_delete"
+                    | "free_one_device"
                     | "stripe_live_enabled" => Value::Bool(matches!(
                         v.to_lowercase().as_str(),
                         "true" | "1" | "yes" | "on"

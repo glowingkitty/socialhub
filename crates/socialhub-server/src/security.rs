@@ -215,6 +215,25 @@ pub async fn current(s: &AppState, h: &HeaderMap) -> Result<Account> {
     Ok(actor)
 }
 pub async fn current_device(s: &AppState, h: &HeaderMap) -> Result<Account> {
+    let a = session(s, h).await?;
+    if s.settings.free_one_device && !a.anonymous() && crate::account_security::paused(s, h).await?
+    {
+        // Not signed out: the app keeps everything it holds.
+        return Err(ApiError::new(403, "device_paused"));
+    }
+    Ok(a)
+}
+/// [`current`] for what a paused device may still do: see its plan and devices, subscribe, be
+/// chosen, and export or delete the account.
+pub async fn current_or_paused(s: &AppState, h: &HeaderMap) -> Result<Account> {
+    let actor = session(s, h).await?;
+    if actor.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    Ok(actor)
+}
+/// The account of a valid session, whether its device is paused or not.
+pub async fn session(s: &AppState, h: &HeaderMap) -> Result<Account> {
     let token = h
         .get("authorization")
         .and_then(|h| h.to_str().ok())
