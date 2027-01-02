@@ -164,6 +164,8 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("events", "SELECT id, title, description, starts_at, ends_at, external_url FROM events WHERE owner_id=$1"),
         ("event_attendance", "SELECT event_id FROM event_attendance WHERE account_id=$1"),
         ("event_rsvps", "SELECT post_id, status, updated_at FROM event_rsvps WHERE account_id=$1"),
+        ("event_guest_joins", "SELECT post_id, joined_at, let_in FROM event_guest_joins WHERE account_id=$1"),
+        ("event_joining", "SELECT post_id, who, allowance, rush_until FROM event_joining WHERE post_id IN (SELECT id FROM posts WHERE author_id=$1)"),
         ("event_guest_joins", "SELECT post_id, joined_at FROM event_guest_joins WHERE account_id=$1"),
         ("event_joining", "SELECT j.post_id, j.who, j.allowance, j.rush_until FROM event_joining j JOIN posts p ON p.id=j.post_id WHERE p.author_id=$1"),
         ("event_checkins", "SELECT event_id, checked_in_at, ends_at FROM event_checkins WHERE account_id=$1"),
