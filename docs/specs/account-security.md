@@ -49,8 +49,8 @@ others (`account_devices.paused_at`) → `{paused: n}`; 409 `all_devices_include
 paused device is not signed out: its session, keys and everything on it stay, its requests answer 403
 `device_paused` and the app must clear nothing. It can still see plan and devices, subscribe, fetch its
 history from the device in use (which approves), choose
-itself the same way, and export or delete the account. It gets no notifications, and new chats don't
-pick it; maintenance never forgets it. `GET /me/billing` says `device_choice`: `choose`, `paused` or null. A paid plan lets every device go on.
+itself the same way, export or delete the account, and ask about its data. It gets no notifications, and new chats don't
+pick it; maintenance never forgets it (before switching this on, say so in "What we keep, and why": `keptDevicesUntil` promises 90 days). `GET /me/billing` says `device_choice`: `choose`, `paused` or null. A paid plan lets every device go on.
 
 **Device gate.** After the first remote sign-out on an account (one device or all others), a
 device can renew its daily session with only its stored keys (`/auth/challenge` +

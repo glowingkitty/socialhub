@@ -579,6 +579,9 @@ fn without_a_plan_one_device_goes_on_and_the_others_keep_everything() {
     let choice =
         |core: &mut AppleCore| ok(core, "billing_status", json!({}))["device_choice"].clone();
     assert_eq!(choice(&mut laptop), "paused");
+    // Questions about the person's own data don't depend on a plan.
+    let asked = json!({"kind": "object", "message": "Please stop."});
+    assert!(ok(&mut laptop, "data_request", asked)["id"].is_string());
     assert_eq!(choice(&mut phone), Value::Null);
     // Long unused, it is still known: a forgotten device would clear itself.
     s.sql(&format!(
