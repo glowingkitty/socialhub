@@ -330,7 +330,11 @@ fn what_may_be_sent_follows_the_plan() {
     }
     guest.send_chat_media(&chat, "ten", items).unwrap();
     alice.sync_chat(&chat).unwrap();
-    assert_eq!(last(&mut alice, &chat)["text"], "ten");
+    let ten = last(&mut alice, &chat)["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        alice.chat_media(&chat, &ten, 9, "full").unwrap(),
+        pdf(1_000)
+    );
     s.sql("UPDATE media_objects SET created_at=created_at-interval '2 days' WHERE purpose='chat_file'");
     let limits = guest.my_limits().unwrap();
     assert_eq!(limits["files_left_today"], 250_000);
