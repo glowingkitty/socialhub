@@ -142,8 +142,9 @@ final class ComposerSurfaceUITests: XCTestCase {
     func testChatLocationOpensAndSharesFromTheBottomSheet() {
         continueAfterFailure = false
         let app = XCUIApplication()
+        // -SHTestPlaces stays last: before -SHTestSpot, macOS opens the position as a file and shows no window.
         app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
-                               "-SHSection", "chats", "-SHAppearance", "light", "-SHTestPlaces", "-SHTestSpot", "52.5132,13.4537"]
+                               "-SHSection", "chats", "-SHAppearance", "light", "-SHTestSpot", "52.5132,13.4537", "-SHTestPlaces"]
         app.launch()
         defer { app.terminate() }
         let chat = app.buttons["chat-christopher"]
