@@ -395,6 +395,7 @@ struct RootView: View {
     private func privacy(_ content: some View) -> some View {
         content
             .modifier(KeepSafeHost())
+            .modifier(PlusEndedHost())
             .modifier(PlusSignupHost())
             // Paid plans (Features/Plans): the upgrade sheet and the launch promo's welcome note
             // over the whole app; StoreKit's transaction listener from launch.

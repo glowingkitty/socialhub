@@ -52,6 +52,9 @@ public struct BillingSubscription: Equatable, Sendable {
 }
 
 public struct BillingStatus: Equatable, Sendable {
+    /// Without a paid plan one device goes on: this one is paused, or one has to be chosen.
+    public enum DeviceChoice: String, Sendable { case choose, paused }
+    public var deviceChoice: DeviceChoice?
     /// Paid plans are open on this server (the sandbox keys are set).
     public var available: Bool
     public var plan: String
@@ -91,6 +94,7 @@ public struct BillingStatus: Equatable, Sendable {
         ownPlan = json["own_plan"].string ?? plan
         promoUntil = json["promo_until"].string.flatMap(LivePosts.date)
         welcome = json["welcome"].bool ?? false
+        deviceChoice = json["device_choice"].string.flatMap(DeviceChoice.init)
         promoEnding = json["promo_ending"].bool ?? false
         source = json["source"].text
         let products = (json["apple"]["products"].array ?? []).compactMap(\.text)
@@ -405,7 +409,9 @@ extension LiveSession {
     /// The plan, its subscription and every tier's limits; nil without an account.
     public func billingStatus() async throws -> BillingStatus? {
         guard phase == .signedIn else { return nil }
-        return BillingStatus(try await call("billing_status"))
+        let status = BillingStatus(try await call("billing_status"))
+        if let status, devicePaused != (status.deviceChoice == .paused) { devicePaused = status.deviceChoice == .paused }
+        return status
     }
 
     /// Hands an App Store purchase to the server (`billing_apple_transaction`): the transaction's

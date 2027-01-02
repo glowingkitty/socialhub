@@ -16,6 +16,7 @@
 //   -SHPlanSource stripe|apple   the plan was bought on the web or in the App Store (a Plus subscription)
 //   -SHUpgradeSheet post|event|project|community|horizon[,yearly][,plus|pro|max]   open the upgrade sheet at launch (with a plan picked)
 //   -SHBillingWelcome            the launch promo's welcome note at launch
+//   -SHPlusEnded choose|paused   when Plus ends: the sheet, or the page of a paused device (Guest and Plus)
 //   -SHPlusSignup stopped|unconfirmed|error|done   a page of the sign-up for Plus at launch (Guest and Plus)
 //   -SHBillingStoreUnavailable   keep StoreKit unavailable for billing UI coverage
 //
@@ -45,6 +46,12 @@ final class PlanStore {
     var upgradePlan: String?
     /// The sign-up for Plus under way (`PlusSignupSheet`), the page it shows; nil: none.
     private(set) var signup: PlusSignup.View?
+    /// Plus ended and several devices are in use: the devices to choose from; nil: nothing to ask.
+    private(set) var endedDevices: [SecurityDevice]?
+    private(set) var choosingDevice = false
+    private(set) var deviceError: String?
+    /// Asked once per start.
+    @ObservationIgnored private var askedForDevice = false
     /// The welcome note was answered on this launch (the server stores it for the account).
     private(set) var welcomeDismissed = false
 
@@ -77,6 +84,9 @@ final class PlanStore {
             case "error": .error(L10n.Billing.appStoreUnavailable)
             default: .done
             }
+        }
+        if Self.testing, GuestPlus.isOn(), Self.argument("-SHPlusEnded") == "choose" {
+            endedDevices = SecurityCopy.demoDevices()
         }
         if Self.testing, let value = Self.argument("-SHUpgradeSheet") {
             let parts = value.split(separator: ",").map(String.init)
@@ -138,7 +148,49 @@ final class PlanStore {
         if products.isEmpty { await loadProducts() }
     }
 
-    func refreshQuietly() async { try? await refresh() }
+    func refreshQuietly() async {
+        try? await refresh()
+        await askForDevice()
+    }
+
+    // MARK: When Plus ends
+
+    /// This device is paused: the account goes on on another one.
+    var showsPaused: Bool {
+        guard GuestPlus.isOn() else { return false }
+        return Self.testing && Self.argument("-SHPlusEnded") == "paused" || model?.guest.live?.devicePaused == true
+    }
+
+    private func askForDevice() async {
+        guard GuestPlus.isOn(), !askedForDevice, signup == nil, status?.deviceChoice == .choose, let live,
+              let devices = try? await live.securityDevices().devices else { return }
+        askedForDevice = true
+        endedDevices = devices
+    }
+
+    func closeEnded() {
+        guard !choosingDevice else { return }
+        endedDevices = nil
+        deviceError = nil
+    }
+
+    /// Goes on with one device (nil: this one) and pauses the others.
+    func useOnly(_ device: SecurityDevice?) {
+        guard !choosingDevice else { return }
+        guard let live else { endedDevices = nil; return } // the example app
+        choosingDevice = true
+        deviceError = nil
+        Task {
+            do {
+                try await live.useOnlyDevice(device?.id)
+                endedDevices = nil
+                await refreshQuietly()
+            } catch {
+                deviceError = CoreErrors.message(error, fallback: L10n.Settings.plansError)
+            }
+            choosingDevice = false
+        }
+    }
 
     /// Publishing (posts, events, projects, communities) needs a subscription (any plan).
     var blocksPublishing: Bool { status?.publishes == false }

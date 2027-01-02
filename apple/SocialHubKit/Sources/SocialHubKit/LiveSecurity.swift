@@ -200,6 +200,11 @@ extension CoreError {
             || text.contains("device_verification_required")
     }
 
+    /// Paused: the account goes on on another device (Guest and Plus). Never clears anything.
+    public static func devicePaused(_ error: Error) -> Bool {
+        String(describing: error).contains("device_paused")
+    }
+
     /// Signed out remotely rather than deleted (the app words its notice differently).
     public static func deviceSignedOut(_ error: Error) -> Bool {
         let text = String(describing: error)
@@ -226,6 +231,11 @@ extension LiveSession {
     @discardableResult
     public func signOutOtherDevices() async throws -> Int {
         try await call("security_sign_out_others")["signed_out"].int ?? 0
+    }
+
+    /// Without a paid plan: goes on with one device (nil: this one); the others are paused and keep everything.
+    public func useOnlyDevice(_ id: String?) async throws {
+        try await call("security_use_only", ["id": id.map { .string($0) } ?? .null])
     }
 
     public func reauthOptions() async throws -> ReauthOptions {
