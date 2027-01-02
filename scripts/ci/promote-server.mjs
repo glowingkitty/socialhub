@@ -26,7 +26,7 @@ import { appleRelevant } from './apple-relevant.mjs';
 import { newSpecParts, releaseTests, split } from './release-tests.mjs';
 import { loadCore } from './quarantine.mjs';
 import { archivePath, prebuiltWasm } from './prebuilt-wasm.mjs';
-import { fixesIn, generated, guardedBy, serverIsMain, webRelease } from './web-release.mjs';
+import { fixesIn, generated, guardedBy, homeModule, serverIsMain, webRelease } from './web-release.mjs';
 import { changeList, noted, readList, runPart, selection } from './flaky.mjs';
 import { ownerOfTest } from './revert.mjs';
 import { everFailed, exceptionFor, onlyAddsTexts, exceptionsPath, excusedPath, failures, greenSpecs, judge, readRun, repeatWebReds, validate } from './release-red.mjs';
@@ -55,7 +55,7 @@ for (const file of texts) {
 const web = webRelease(revision, main);
 if (web) serverIsMain(main);
 const kind = web ? 'web-only' : 'server-only';
-const relevance = appleRelevant({ changed: changed.filter((file) => !texts.includes(file) && !(web && generated.includes(file))), crateToml, lock: { before: lockAt(main), after: lockAt(revision) } });
+const relevance = appleRelevant({ changed: changed.filter((file) => !texts.includes(file) && !(web && (generated.includes(file) || (singleFix && homeModule(file))))), crateToml, lock: { before: lockAt(main), after: lockAt(revision) } });
 if (relevance.needed) throw new Error(`Not server-only (${relevance.reason}); the full run promotes this revision`);
 const commits = git('log', '--format=%h %s', `${main}..${revision}`).trim();
 log(`${web ? 'Web' : 'Server'}-only promotion of ${revision.slice(0, 12)} over main ${main.slice(0, 12)}:\n${commits}`);

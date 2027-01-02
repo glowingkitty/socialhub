@@ -43,6 +43,27 @@ const messages = 'frontend/src/lib/i18n';
 const ownerMessage = '/home/superdev/projects/OpenMates/scripts/owner_message.py';
 /** The web app: its code, the approved boards its tests compare it with, and the licences of what it ships. */
 export const webFiles = ['frontend', 'docs/ui', 'THIRD_PARTY_NOTICES.md'];
+/**
+ * Home's picking logic (docs/specs/home.md), the one crate a web release may bring: it runs in the page as WASM, and no
+ * other crate of main uses it. Every other crate, the server and its migrations still need a server release. Its build
+ * step sits in files the server is built from too; they may only gain Home's own lines: without those they must be
+ * main's, byte for byte (`sharedOnlyAddsHome`).
+ */
+const isHome = (path) => /^crates\/socialhub-home\//.test(path) || path === 'scripts/build-home.sh';
+const buildStep = ' \\\n    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-home.sh\n';
+/** Home's own lines per shared file: what to take out, and what stands there without Home. */
+const homeLines = {
+  '.gitignore': [['frontend/src/lib/home/generated/\n', '']],
+  'Cargo.toml': [['    "crates/socialhub-home",\n', ''],
+    ['\n# What Home shows (scripts/build-home.sh): part of the first view, so size first.\n[profile.home-wasm]\ninherits = "release"\nopt-level = "z"\nlto = "fat"\ncodegen-units = 1\npanic = "abort"\n', '']],
+  'Cargo.lock': [[/\[\[package\]\]\nname = "socialhub-home"\nversion = "[\d.]+"\ndependencies = \[\n(?: "(?:anyhow|serde|serde_json|wasm-bindgen)",\n)*\]\n\n/, '']],
+  'infra/staging/Dockerfile': [[' scripts/build-home.sh scripts/pack-face-model.sh', ' scripts/pack-face-model.sh'], [buildStep, '\n'],
+    ['COPY --from=rust-build /src/frontend/src/lib/home/generated/ ./src/lib/home/generated/\n', '']],
+};
+const withoutHome = (file, text) => homeLines[file].reduce((rest, [line, instead]) => rest.replace(line, () => instead), text);
+export const sharedOnlyAddsHome = (file, before, after) => file in homeLines && withoutHome(file, before) === withoutHome(file, after);
+/** Home's crate, its build script and the shared files that gain only its lines. */
+export const homeModule = (file) => isHome(file) || file in homeLines;
 const isWeb = (path) => webFiles.some((root) => path === root || path.startsWith(`${root}/`));
 
 /** The files of the web app the crates embed. `sources`: path -> text of every Rust file; `files`: every path of the
@@ -97,8 +118,8 @@ export function oneChange(commits, reason) {
 }
 /** Which files of a commit go out, which stay for dev, and which stop it. */
 export function fixFiles(changed, kept) {
-  const web = changed.filter((file) => isWeb(file) && !generated.includes(file));
-  const left = changed.filter((file) => /^(apple|docs|scripts|tests|\.agents)\//.test(file) && !isWeb(file) && !generated.includes(file));
+  const web = changed.filter((file) => (isWeb(file) || homeModule(file)) && !generated.includes(file));
+  const left = changed.filter((file) => !web.includes(file) && /^(apple|docs|scripts|tests|\.agents)\//.test(file) && !isWeb(file) && !generated.includes(file));
   const wrong = changed.filter((file) => !web.includes(file) && !left.includes(file) && !generated.includes(file));
   if (wrong.length) throw new Error(`Not a web fix, it needs a server release: ${wrong.slice(0, 8).join(', ')}`);
   const inServer = web.filter((file) => kept.includes(file));
@@ -129,6 +150,9 @@ export function webRelease(revision, main, rehearsal = false) {
     const other = git('diff', '--name-only', '--no-renames', tree, revision).split('\n').filter((file) => file && !generated.includes(file));
     if (other.length) throw new Error(`The release differs from its fixes: ${other.slice(0, 8).join(', ')}`);
     if (languages(treeOf(main)) !== languages(treeOf(revision))) throw new Error('The languages differ, and the server embeds the list of languages');
+    const shared = git('diff', '--name-only', '--no-renames', main, revision).split('\n')
+      .filter((file) => file in homeLines && !sharedOnlyAddsHome(file, git('show', `${main}:${file}`), git('show', `${revision}:${file}`)));
+    if (shared.length) throw new Error(`Not a web fix, it needs a server release: ${shared.join(', ')} changes more than Home's own lines`);
     return from;
   }
   if (!rehearsal && (!ancestor(from, sha('origin/dev')) || checkStatus(from, tier1) !== 'success')) throw new Error(`${from} is not a dev revision with a green Tier 1`);
