@@ -32430,6 +32430,23 @@
       },
       "comment": "Apple app wording of code guest_data_requires_signup."
     },
+    "errors.guestsFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's no room for new guests right now. You can still sign up. What you've entered stays here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerade ist kein Platz für neue Gäste. Du kannst dich trotzdem registrieren. Was du eingegeben hast, bleibt hier."
+          }
+        }
+      }
+    },
     "errors.inPersonConnectionRequired": {
       "extractionState": "manual",
       "localizations": {

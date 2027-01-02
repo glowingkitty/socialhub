@@ -59,6 +59,7 @@ async fn registration_limit(s: &AppState, ip: &ClientIp, scope: &str) -> Result<
 async fn registration_challenge(
     State(s): State<AppState>,
     ip: ClientIp,
+    headers: HeaderMap,
     ApiJson(keys): ApiJson<RegistrationKeys>,
 ) -> Result<Json<Value>> {
     opaque_id(&keys.id)?;
@@ -76,6 +77,9 @@ async fn registration_challenge(
     };
     rate_strict(&s, "device-registration-challenge", 600).await?;
     registration_limit(&s, &ip, "registration-challenge").await?;
+    if !crate::test_accounts::requested(&s, &headers) {
+        crate::guest_limit::check(&s, &keys.id).await?;
+    }
     let expiry = chrono::Utc::now() + chrono::Duration::minutes(2);
     let mut identity = json!({
         "id": keys.id, "auth_public_key": keys.auth_public_key,
@@ -137,6 +141,7 @@ async fn register(
     opaque_id(&proof.id)?;
     rate_strict(&s, "device-registration", 600).await?;
     registration_limit(&s, &ip, "registration").await?;
+    let _turn = crate::guest_limit::turn().await;
     let mut tx = s.pool.begin().await?;
     let challenge: Value = sqlx::query_scalar(
         "SELECT payload FROM challenges WHERE id=$1 AND account_id IS NULL AND NOT used
@@ -170,6 +175,11 @@ async fn register(
         &json!({"challenge":challenge,"counter":proof.counter}),
         &proof.signature,
     )?;
+    // Our own test runs take no place (test_accounts.rs erases them a day later).
+    let synthetic = crate::test_accounts::requested(&s, &headers);
+    if !synthetic {
+        crate::guest_limit::claim(&mut tx, &proof.id).await?;
+    }
     let actor = sqlx::query_as::<_, Account>(
         "INSERT INTO accounts(id,auth_public_key,signing_public_key,receiving_public_key,device_origin,share_met_history,synthetic,pq_identity)
          VALUES($1,$2,$3,$4,true,false,$5,$6) RETURNING *",
@@ -178,7 +188,7 @@ async fn register(
     .bind(string(keys, "auth_public_key")?)
     .bind(string(keys, "signing_public_key")?)
     .bind(string(keys, "receiving_public_key")?)
-    .bind(crate::test_accounts::requested(&s, &headers))
+    .bind(synthetic)
     .bind(keys.get("pq").filter(|v| v.is_object()))
     .fetch_one(&mut *tx)
     .await?;

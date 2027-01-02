@@ -41,6 +41,7 @@
   "connectionRateLimited": "You’ve sent a lot of connection requests today. Try again tomorrow.",
   "dailyConnectionLimit": "You’ve made a lot of new connections today. Try again tomorrow.",
   "qrRateLimited": "Your QR code refreshed very often. Wait a moment, then try again.",
+  "guestsFull": "There's no room for new guests right now. You can still sign up. What you've entered stays here.",
   "registrationRateLimited": "Too many new devices from this network right now. Try again later.",
   "guestDailyCallLimit": "This guest account has reached its daily call limit. Try again tomorrow or create a free account.",
   "guestDailyCallLimitMinutes": "Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account.",

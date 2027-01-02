@@ -36,4 +36,6 @@ Implement matching onboarding, repeated warnings, QR refresh/scan, acceptance an
   the app or signing out loses a guest's contacts**; only an account syncs them.
 - The guest's server identity (device registration, connections, codes, requests) is deleted after
   90 days without the device connecting (`accounts.last_seen_at`, refreshed at most daily). Guests
-  are told once, when the device first registers with the server.
+  are told once, when the device first registers with the server. Someone who signed up since is not
+  a guest any more and is never deleted this way.
+- The server takes a limited number of guests: [guest-limit-and-numbers.md](guest-limit-and-numbers.md).

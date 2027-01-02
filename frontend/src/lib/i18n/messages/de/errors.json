@@ -41,6 +41,7 @@
   "connectionRateLimited": "Du hast heute viele Kontaktanfragen gesendet. Versuch es morgen noch mal.",
   "dailyConnectionLimit": "Du hast heute viele neue Kontakte geknüpft. Versuch es morgen noch mal.",
   "qrRateLimited": "Dein QR-Code wurde sehr oft erneuert. Warte kurz und versuch es dann noch mal.",
+  "guestsFull": "Gerade ist kein Platz für neue Gäste. Du kannst dich trotzdem registrieren. Was du eingegeben hast, bleibt hier.",
   "registrationRateLimited": "Gerade kommen zu viele neue Geräte aus diesem Netzwerk. Versuch es später noch mal.",
   "guestDailyCallLimit": "Dieses Gastkonto hat sein tägliches Anruflimit erreicht. Versuch es morgen noch mal oder erstell ein kostenloses Konto.",
   "guestDailyCallLimitMinutes": "Gäste können bis zu 30 Minuten pro Tag telefonieren. Versuch es morgen noch mal oder erstell ein kostenloses Konto.",

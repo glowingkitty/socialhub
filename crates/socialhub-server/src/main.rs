@@ -132,6 +132,16 @@ enum Command {
         #[arg(long)]
         probe: bool,
     },
+    /// How many guest profiles this server takes (docs/specs/guest-limit-and-numbers.md).
+    GuestLimit {
+        #[command(subcommand)]
+        action: GuestLimit,
+    },
+    /// The collected totals per day, newest first (no personal data).
+    Numbers {
+        #[arg(long, default_value_t = 14)]
+        days: i64,
+    },
     /// Human review of held posts and reports. Every action is written to the moderator audit
     /// log with the operator's name (`--operator` or SOCIALHUB_OPERATOR).
     Moderation {
@@ -288,6 +298,19 @@ enum Legal {
         account: Option<String>,
         #[arg(long, default_value_t = 100)]
         limit: i64,
+    },
+}
+#[derive(Subcommand)]
+enum GuestLimit {
+    /// The limit, how many guests there are and how many places are free.
+    Show,
+    /// Change the limit at once. Logged with the operator's name; existing guests stay.
+    Set {
+        limit: u32,
+        #[arg(long)]
+        operator: Option<String>,
+        #[arg(long)]
+        reason: String,
     },
 }
 #[derive(Subcommand)]
@@ -721,6 +744,31 @@ async fn main() -> anyhow::Result<()> {
                 println!("{row}");
             }
         }
+        Command::GuestLimit { action } => {
+            let shown = match action {
+                GuestLimit::Show => socialhub_server::guest_limit::show(&state)
+                    .await
+                    .map_err(|e| anyhow::anyhow!(e.detail))?,
+                GuestLimit::Set {
+                    limit,
+                    operator,
+                    reason,
+                } => {
+                    let op =
+                        socialhub_server::audit::Operator::from_flag_or_env(operator.as_deref())?;
+                    socialhub_server::guest_limit::set(&state, &op, limit, &reason).await?
+                }
+            };
+            println!("{shown}");
+        }
+        Command::Numbers { days } => {
+            for day in socialhub_server::numbers::days(&state, days)
+                .await
+                .map_err(|e| anyhow::anyhow!(e.detail))?
+            {
+                println!("{day}");
+            }
+        }
         Command::Providers { probe } => println!(
             "{}",
             if probe {
@@ -747,6 +795,10 @@ async fn main() -> anyhow::Result<()> {
                 // Notice a provider outage without anyone uploading (at most every few hours).
                 if let Err(e) = socialhub_server::provider_health::probe(&state, false).await {
                     eprintln!("provider probe failed: {}", e.detail)
+                }
+                // Yesterday's totals and the operator's warnings (at most once a minute).
+                if let Err(e) = socialhub_server::numbers::run(&state).await {
+                    eprintln!("numbers: {}", e.detail)
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
             }

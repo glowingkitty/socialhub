@@ -37,12 +37,19 @@ pub struct Http {
 }
 impl Http {
     pub fn new(base: &str) -> Self {
+        Self::on(base, Self::network())
+    }
+    pub fn network() -> reqwest::blocking::Client {
+        reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(30))
+            .build()
+            .unwrap()
+    }
+    /// On a shared network client: hundreds of devices with their own run out of open files.
+    pub fn on(base: &str, inner: reqwest::blocking::Client) -> Self {
         Self {
             base: base.into(),
-            inner: reqwest::blocking::Client::builder()
-                .timeout(std::time::Duration::from_secs(30))
-                .build()
-                .unwrap(),
+            inner,
             before: None,
             after: None,
             after_path: None,

@@ -3656,6 +3656,8 @@ extension L10n {
         public static var guestDataRequiresSignup: String { L10n.string("errors.guestDataRequiresSignup", "Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.") }
         /// Sign up on this device to keep your guest contacts and chats. To log in to a different account, delete the app’s data first.
         public static var guestDataRequiresSignupDevice: String { L10n.string("errors.guestDataRequiresSignupDevice", "Sign up on this device to keep your guest contacts and chats. To log in to a different account, delete the app’s data first.") }
+        /// There's no room for new guests right now. You can still sign up. What you've entered stays here.
+        public static var guestsFull: String { L10n.string("errors.guestsFull", "There's no room for new guests right now. You can still sign up. What you've entered stays here.") }
         /// You can only add people you’ve met in person.
         public static var inPersonConnectionRequired: String { L10n.string("errors.inPersonConnectionRequired", "You can only add people you’ve met in person.") }
         /// You’ve tried a lot of tags in a short time. Try again in a while.

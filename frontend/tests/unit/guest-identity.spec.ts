@@ -146,3 +146,11 @@ test('the in-app legal texts are the docs/legal drafts', () => {
   expect(readFileSync(root('frontend/src/lib/legal/community-guidelines.md'), 'utf8'), 'run scripts/sync-legal.sh').toBe(guidelines);
   expect(guidelines).toContain('DRAFT for legal review. Not legal advice.');
 });
+
+test('a server without room for another guest gets its own sentence, not the older ones', () => {
+  const full = new Error('403: guest_signup_full_registration_rate_limited');
+  expect(friendlyError(full, 'fallback')).toBe(
+    "There's no room for new guests right now. You can still sign up. What you've entered stays here.",
+  );
+  expect(friendlyError(new Error('429: registration_rate_limited'), 'fallback')).toContain('this network');
+});

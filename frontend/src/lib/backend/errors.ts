@@ -9,6 +9,9 @@ import { t, type MessageKey, type MessageParams } from "#lib/i18n";
 export type PlainMessageKey = { [K in MessageKey]: MessageParams[K] extends undefined ? K : never }[MessageKey];
 
 const FRIENDLY: Record<string, PlainMessageKey> = {
+  // No place for another guest; its code contains two older ones, so it comes first
+  // (docs/specs/guest-limit-and-numbers.md).
+  guest_signup_full: "errors.guestsFull",
   // Group chats (docs/specs/group-chats.md); before the generic "rate_limited".
   community_cloud_acknowledgment_required: "groups.communityReviewCloudWarning",
   community_cloud_unavailable: "groups.communityReviewUnavailable",
