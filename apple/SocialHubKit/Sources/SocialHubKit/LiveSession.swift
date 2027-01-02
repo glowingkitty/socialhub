@@ -2036,13 +2036,14 @@ public final class LiveSession {
     // MARK: Chat photos and videos (docs/specs/chat-media.md; web real.ts `sendMedia`, `media`)
 
     /// Upload every size of the prepared items in this chat's scope (progress per chunk), then
-    /// send one message with them. Returns the new message id. Accounts only.
+    /// send one message with them. Returns the new message id. Accounts, and guests where
+    /// the plans allow it.
     public func sendMedia(_ chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
                           files: PostDraftFiles, attachments: [ChatFileUpload] = [],
                           expiry: ChatMediaPolicy? = nil, replyTo: String? = nil,
                           messageId: String? = nil, onSubmit: @MainActor () -> Void = {},
                           progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
-        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        guard canAttachFiles else { throw CoreError("403: account_required") }
         try Task.checkCancellation()
         if items.isEmpty {
             return try await sendFiles(chatId, text: text, attachments: attachments, before: [], replyTo: replyTo,
@@ -2050,7 +2051,7 @@ public final class LiveSession {
         }
         let queue = chatUploads[chatId] ?? PostUploadQueue(files: files, core: { [client] op, args, bytes in
             try await client.call(op, args, bytes: bytes)
-        }, canUpload: { [weak self] in self?.phase == .signedIn }, chat: chatId)
+        }, canUpload: { [weak self] in self?.canAttachFiles == true }, chat: chatId)
         chatUploads[chatId] = queue
         let prepared = items.map(\.0)
         let handles = try await queue.ready(prepared) { stage in
@@ -2099,7 +2100,7 @@ public final class LiveSession {
     func sendFiles(_ chatId: String, text: String, attachments: [ChatFileUpload], before: [JSONValue], replyTo: String? = nil,
                    messageId: String?, onSubmit: @MainActor () -> Void,
                    progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
-        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        guard canAttachFiles else { throw CoreError("403: account_required") }
         var media = before
         var handles: [String] = []
         var submitted = false

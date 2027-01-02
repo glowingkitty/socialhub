@@ -44,6 +44,7 @@ test('a guest starts a small group and sends a small file; past each limit the f
   const log = page.getByRole('log', { name: 'Messages' });
   await expect(log.getByText('recipes.zip')).toBeVisible();
   await expect(send).toHaveCount(0);
+  await expect(log.getByText('Not sent')).toHaveCount(0);
   await attach('all-recipes.zip', 3 * 1024 * 1024);
   await send.click();
   await expect(limit).toHaveAccessibleName('This file is too big');
@@ -52,6 +53,7 @@ test('a guest starts a small group and sends a small file; past each limit the f
   await limit.getByRole('button', { name: 'Don’t send it' }).click();
   await expect(limit).toHaveCount(0);
   await expect(log.getByText('all-recipes.zip')).toHaveCount(0);
+  await expect(log.getByText('Not sent')).toHaveCount(0);
   // The small one is on the server, not only in this browser.
   await page.reload();
   await expect(log.getByText('recipes.zip')).toBeVisible({ timeout: 60_000 });
