@@ -279,6 +279,8 @@ const EXPORTED: &[(&str, &str)] = &[
     ("event_attendance", "event_attendance"),
     ("event_checkins", "event_checkins"),
     ("event_rsvps", "event_rsvps"),
+    ("event_guest_joins", "event_guest_joins"),
+    ("event_joining", "event_joining"),
     ("event_settings", "event_settings"),
     ("events", "events"),
     ("follow_edges", "following"),
