@@ -399,6 +399,11 @@ struct RootView: View {
             // Lockdown mode's code setup (Features/Privacy/Lockdown.swift).
             .overlay { LockdownHost() }
             .showsLockdownNotice()
+            #if os(macOS)
+            // The notice's sheet lies over the whole window: outside the host in search(_:spotlight:), so it needs its own.
+            // Without one the Mac app stopped at start (2 Jan 2027). The app lock below still covers it.
+            .modifier(PostViewerOverlayHost())
+            #endif
             .overlay {
                 let live = model.guest.live
                 PlanSheetsLayer(
