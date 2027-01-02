@@ -26,5 +26,6 @@ export const sendsFilesAsGuest = () => !!planLimits.value.fileBytes;
 export async function loadPlanLimits() {
   if (!GUEST_PLUS) return;
   const limits = await backend().planLimits?.().catch(() => undefined); // asked again the next time
-  if (limits) planLimits.value = limits;
+  // Only a change is told to the screens: a new object each time would draw, and ask, again and again.
+  if (limits && JSON.stringify(limits) !== JSON.stringify(planLimits.value)) planLimits.value = limits;
 }
