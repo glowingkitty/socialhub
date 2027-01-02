@@ -5,7 +5,7 @@
 //
 // Web counterparts: frontend/src/lib/backend/real.ts (events, projects), frontend/src/lib/gatherings.ts
 // (fixtureEvents, fixtureProjects, downloadIcs), frontend/src/lib/components/ItemNotices.tsx
-import Foundation
+import SwiftUI
 import SocialHubKit
 
 /// The composer or dialog of an event or project, shown above the shell.

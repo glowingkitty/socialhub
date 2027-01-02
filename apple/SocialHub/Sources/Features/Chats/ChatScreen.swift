@@ -235,7 +235,7 @@ struct ChatScreen: View {
         })
     }
 
-    private var chatBody: some View {
+    private var chatBodyLayout: some View {
         GeometryReader { proxy in
             // The shell can retain its full height while a docked keyboard covers the bottom.
             let miniPadding = VoiceMiniPlayer.visible() ? VoiceMiniPlayer.height + VoiceMiniPlayer.gap : 0
@@ -390,6 +390,11 @@ struct ChatScreen: View {
             .padding(.bottom, bottomPadding)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
+    }
+
+    /// What happens around the layout, apart from it: as one expression the compiler gives up.
+    private var chatBody: some View {
+        chatBodyLayout
         .background(theme.page)
         .onAppear(perform: openConversation)
         // A call transcript still without its AI summary: this device writes it when it can
@@ -466,23 +471,29 @@ struct ChatScreen: View {
         .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
             ChatMediaViewer(chatId: conversationId, start: target, close: closeViewer)
         }
-        .coverPresentation(isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } })) {
-            if let message = reporting {
-                ReportPostDialog(kind: .message, encrypted: true, close: { reporting = nil }) { reason, note in
-                    try await model.reportMessage(message, chatId: conversationId, reason: reason, note: note)
-                    model.toast(L10n.Requests.reported)
-                }
-                .environment(model)
-                .environment(\.theme, theme)
-                .environment(\.reducedMotion, reduced)
-                .presentationBackground(.clear)
-            }
-        }
+        .coverPresentation(isPresented: reportOpen) { reportDialog }
         .disappearingPicker(isPresented: $disappearingOpen, chat: model.conversation(conversationId), model: model, theme: theme)
         // Disappearing messages: stamp (demo) and drop expired messages once a second.
         .disappearingTick()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-screen")
+    }
+
+    private var reportOpen: Binding<Bool> {
+        Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } })
+    }
+    /// On its own: inside `body` the compiler gave up on the type (Mac, 2 Jan 2027).
+    @ViewBuilder private var reportDialog: some View {
+        if let message = reporting {
+            ReportPostDialog(kind: .message, encrypted: true, close: { reporting = nil }) { reason, note in
+                try await model.reportMessage(message, chatId: conversationId, reason: reason, note: note)
+                model.toast(L10n.Requests.reported)
+            }
+            .environment(model)
+            .environment(\.theme, theme)
+            .environment(\.reducedMotion, reduced)
+            .presentationBackground(.clear)
+        }
     }
 
     private func openConversation() {

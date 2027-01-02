@@ -13,7 +13,11 @@ private struct HomeSuggestion: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        #if os(iOS)
         let shown = content.clipShape(shape).contentShape(shape).contentShape(.contextMenuPreview, shape)
+        #else
+        let shown = content.clipShape(shape).contentShape(shape)
+        #endif
         if let card {
             shown
                 .contextMenu {

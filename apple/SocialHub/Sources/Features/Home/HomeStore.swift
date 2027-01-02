@@ -94,8 +94,10 @@ final class HomeStore {
 
     func makeVisitor(_ input: HomeInput, people: [Person]) async {
         let json = input.visitor(people: people)
-        guard let next = try? await Task.detached({ try FFICore.home("visitor", json).decoded(as: HomeVisitorPlan.self) }).value, // i18n-ignore: op
-              !Task.isCancelled, loaded else { return }
+        let made = Task.detached { () throws -> HomeVisitorPlan in
+            try FFICore.home("visitor", json).decoded(as: HomeVisitorPlan.self) // i18n-ignore: op
+        }
+        guard let next = try? await made.value, !Task.isCancelled, loaded else { return }
         if next != visitor { visitor = next }
     }
 

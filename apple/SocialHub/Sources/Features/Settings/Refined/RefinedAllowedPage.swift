@@ -6,6 +6,7 @@ import AVFoundation
 import Contacts
 import CoreLocation
 import SwiftUI
+import UserNotifications
 import SocialHubKit
 #if os(iOS)
 import UIKit
