@@ -12,7 +12,8 @@ for (const tab of tabs) {
     await page.goto(`/#${tab}`);
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
     // The Spaces tab points to the existing Spaces section.
-    const name = tab === 'spaces' ? 'Spaces' : tab[0].toUpperCase() + tab.slice(1);
+    // All posts are one tap away from Home: its tab stays active there.
+    const name = tab === 'posts' && await inNewLook(page) ? 'Home' : tab[0].toUpperCase() + tab.slice(1);
     const active = nav.getByRole('link', { name, exact: true });
     await expect(active).toHaveAttribute('aria-current', 'page');
     await page.mouse.move(0, 0);

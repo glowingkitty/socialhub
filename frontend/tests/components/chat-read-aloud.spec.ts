@@ -88,7 +88,7 @@ test("the read-aloud mini-player keeps its controls after leaving the conversati
   const mini = page.locator('.voice-mini[data-kind="speech"]');
   await expect(mini).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await nav.getByRole("link", { name: "Posts", exact: true }).click();
+  await nav.getByRole("link", { name: "Events", exact: true }).click();
   await expect(mini).toBeVisible();
   await mini.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(mini.getByRole("button", { name: "Play", exact: true })).toBeVisible();

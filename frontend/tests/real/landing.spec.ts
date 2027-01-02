@@ -48,3 +48,15 @@ test("a visitor sees the start page, How it works, one privacy window and Sign u
   await expect(how).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "SocialHub account" }).getByRole("form", { name: "Sign up" })).toBeVisible();
 });
+
+test("the site opens on Home: a visitor can start, sign up or log in there @phone", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".section-stack")).toHaveAttribute("data-section", "home");
+  await expect(page.locator(".landing").getByRole("button", { name: "Start now" })).toBeVisible();
+  const account = page.getByRole("dialog", { name: "SocialHub account" });
+  await page.getByRole("button", { name: "Sign up", exact: true }).click();
+  await expect(account.getByRole("form", { name: "Sign up" })).toBeVisible();
+  await account.getByRole("button", { name: "Close" }).click();
+  await page.locator(".app-header").getByRole("button", { name: "Log in", exact: true }).click();
+  await expect(account.getByRole("form", { name: "Log in" })).toBeVisible();
+});

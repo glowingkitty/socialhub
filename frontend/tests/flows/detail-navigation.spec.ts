@@ -76,13 +76,13 @@ test('scrolling a detail screen hides the bars until the gesture settles', async
 test('the tab bar switches sections from a detail screen', async ({ page }) => {
   await page.goto('/#events');
   await page.getByRole('button', { name: /^View / }).first().click();
-  await tabBar(page).getByRole('link', { name: 'Posts', exact: true }).click();
-  await expect(page.locator('.section-stack')).toHaveAttribute('data-section', 'posts');
-  // Phones show the Posts list (the detail screen closes); wide screens keep the side pane.
+  await tabBar(page).getByRole('link', { name: 'People', exact: true }).click();
+  await expect(page.locator('.section-stack')).toHaveAttribute('data-section', 'people');
+  // Phones show the People list (the detail screen closes); wide screens keep the side pane.
   if (phone(page)) {
     await expect(page.locator('#context-pane')).toHaveCount(0);
-    await page.locator('.post-card').first().scrollIntoViewIfNeeded();
-    await expect(page.locator('.post-card').first()).toBeInViewport();
+    await page.locator('.profile-card').first().scrollIntoViewIfNeeded();
+    await expect(page.locator('.profile-card').first()).toBeInViewport();
   } else await expect(page.locator('#context-pane')).toHaveCount(1);
 });
 

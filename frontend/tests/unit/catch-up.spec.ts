@@ -46,7 +46,14 @@ test('thresholds, groups, requests, dummies and muted chats are left out', () =>
   expect(first(input({ conversations: [chat('three', [message('three', 3.5)])], people: [person('three')] })).key).toBe('three');
 });
 
-test('the pick inside a level is stable within the week', () => {
+test('close friends first, then people met, then others; the longest quiet first', () => {
+  const quiet = [['other', 90], ['met', 60], ['friend', 20], ['oldfriend', 40]] as const;
+  const people = [person('other'), person('met', { connected: true }), person('friend', { connected: true, closeFriend: true }), person('oldfriend', { connected: true, closeFriend: true })];
+  const all = input({ conversations: quiet.map(([id, ago]) => chat(id, [message('me', ago)])), people });
+  expect(C.contactCandidates(all).map(({ key }) => key)).toEqual(['oldfriend', 'friend', 'met', 'other']);
+});
+
+test('the pick is the same on every device', () => {
   const chats = [0, 1, 2, 3, 4, 5].map((i) => chat(`p${i}`, [message('me', 30)]));
   const people = [0, 1, 2, 3, 4, 5].map((i) => person(`p${i}`));
   expect(first(input({ conversations: [...chats].reverse(), people })).key).toBe(first(input({ conversations: chats, people })).key);

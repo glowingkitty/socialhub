@@ -56,7 +56,7 @@ const MOMENTS: { name: string; plan?: MicPlan; reach?: (page: Page) => Promise<u
 
 async function openComments(page: Page, place: Place) {
   await page.goto("/#people");
-  await tab(page, "Posts").click();
+  await page.evaluate(() => { location.hash = "posts"; });
   const photo = page.getByRole("button", { name: "Open photo fullscreen" }).first();
   await expect(photo).toBeVisible();
   if (place === "viewer") {

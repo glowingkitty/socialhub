@@ -6,6 +6,7 @@ import Icon from "./Icon";
 import NavBadge from "./NavBadge";
 import type { Section } from "#lib/types";
 import { sectionHref } from "#lib/navigation";
+import { HOME, TABS } from "#lib/home/switch";
 import { switchTab } from "#lib/panels";
 import { t } from "#lib/i18n";
 import { REFINED } from "#lib/refined";
@@ -18,12 +19,12 @@ type NavigationProps = Props & (
   | { preview: { href: string; select: (section: Section) => void }; scrollRootToTop?: never }
   | { preview?: never; scrollRootToTop: () => void }
 );
-const SECTION_KEYS = { people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats" } as const;
+const SECTION_KEYS = { home: "common.home", people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats" } as const;
 export default function BottomNav(props: NavigationProps) {
   useStore();
   const page = usePage();
   const { active, palette = "terracotta" } = props;
-  const items = ["people", "posts", "events", "spaces", "chats"] as const;
+  const items = TABS;
   return (
     <>
       <nav
@@ -47,7 +48,7 @@ export default function BottomNav(props: NavigationProps) {
                 switchTab(item, palette, window.matchMedia("(min-width: 900px)").matches, props.scrollRootToTop);
               }}
               data-section={item}
-              aria-current={active === item ? "page" : undefined}
+              aria-current={(HOME && active === "posts" ? "home" : active) === item ? "page" : undefined}
               data-component="BottomNav"
             >
               <Icon name={item} width={REFINED ? 22 : 28} height={REFINED ? 22 : 28}></Icon>

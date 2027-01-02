@@ -8,7 +8,7 @@ import { DEFAULT_SORT, validSort, type ListSection, type ListSort } from "./list
 import type { PostAudienceFilter } from "./circles";
 import { demo } from "./demo";
 
-export const FILTER_SECTIONS = ["people", "posts", "events", "spaces", "chats"];
+export const FILTER_SECTIONS = ["home", "people", "posts", "events", "spaces", "chats"];
 export const MAP_SECTIONS = ["people", "posts", "events", "spaces"];
 const PEOPLE_SORT_KEY = "socialhub-people-sort";
 const PEOPLE_VIEW_KEY = "socialhub-people-view";

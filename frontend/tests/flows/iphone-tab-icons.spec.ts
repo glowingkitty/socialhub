@@ -4,9 +4,9 @@ import { inNewLook } from "../refined";
 // The bar's icons were masks from separate files served with no-store. Safari's engine asked for them
 // again after a tap and again for a picture of the page, and such pictures lacked the chosen tab's
 // icon. They are part of the page now: here no icon file arrives at all.
-const tabs = ["People", "Posts", "Events", "Spaces", "Chats"];
+const bars = { refined: ["Home", "People", "Events", "Spaces", "Chats"], current: ["People", "Posts", "Events", "Spaces", "Chats"] };
 
-for (const design of ["refined", "current"]) for (const tapped of tabs) {
+for (const [design, tabs] of Object.entries(bars)) for (const tapped of tabs) {
   test(`all five icons show after a tap on ${tapped} (${design} design)`, async ({ page }) => {
     const asked: string[] = [];
     await page.route(/\/figma\/people-img(Fluent|Famicons|Boxicons|ElMap|BiChat)/, (route) => {

@@ -2603,6 +2603,8 @@ extension L10n {
         public static var errorOffline: String { L10n.string("common.errorOffline", "You’re offline. Check your connection and try again.") }
         /// Events
         public static var events: String { L10n.string("common.events", "Events") }
+        /// Home
+        public static var home: String { L10n.string("common.home", "Home") }
         /// Less
         public static var less: String { L10n.string("common.less", "Less") }
         /// Loading…
@@ -5548,6 +5550,243 @@ extension L10n {
         public static var working: String { L10n.string("history.working", "Working…") }
     }
 
+    public enum Home {
+        /// Call {name}
+        public static func a11yCall(name: String) -> String { L10n.format("home.a11yCall", "Call %1$@", [L10n.Arg.string(name)]) }
+        /// Options for {name}
+        public static func a11yCardOptions(name: String) -> String { L10n.format("home.a11yCardOptions", "Options for %1$@", [L10n.Arg.string(name)]) }
+        /// Reply to {name}
+        public static func a11yReplyTo(name: String) -> String { L10n.format("home.a11yReplyTo", "Reply to %1$@", [L10n.Arg.string(name)]) }
+        /// Video call with {name}
+        public static func a11yVideo(name: String) -> String { L10n.format("home.a11yVideo", "Video call with %1$@", [L10n.Arg.string(name)]) }
+        /// After this
+        public static var afterThis: String { L10n.string("home.afterThis", "After this") }
+        /// {day} afternoon in
+        public static func afternoonIn(day: String) -> String { L10n.format("home.afternoonIn", "%1$@ afternoon in", [L10n.Arg.string(day)]) }
+        /// Going too
+        public static var alsoGoing: String { L10n.string("home.alsoGoing", "Going too") }
+        /// Also going today
+        public static var alsoGoingToday: String { L10n.string("home.alsoGoingToday", "Also going today") }
+        /// Also going tomorrow
+        public static var alsoGoingTomorrow: String { L10n.string("home.alsoGoingTomorrow", "Also going tomorrow") }
+        /// Also going tonight
+        public static var alsoGoingTonight: String { L10n.string("home.alsoGoingTonight", "Also going tonight") }
+        /// {name}, {other} and others
+        public static func andOthers(name: String, other: String) -> String { L10n.format("home.andOthers", "%1$@, %2$@ and others", [L10n.Arg.string(name), L10n.Arg.string(other)]) }
+        /// Ask first
+        public static var askFirst: String { L10n.string("home.askFirst", "Ask first") }
+        /// Back in {city}
+        public static func backIn(city: String) -> String { L10n.format("home.backIn", "Back in %1$@", [L10n.Arg.string(city)]) }
+        /// Birthday today
+        public static var birthdayToday: String { L10n.string("home.birthdayToday", "Birthday today") }
+        /// Bring your people
+        public static var bringPeople: String { L10n.string("home.bringPeople", "Bring your people") }
+        /// From Signal, Telegram or your contacts
+        public static var bringPeopleNote: String { L10n.string("home.bringPeopleNote", "From Signal, Telegram or your contacts") }
+        /// Call
+        public static var call: String { L10n.string("home.call", "Call") }
+        /// Catch up
+        public static var catchUp: String { L10n.string("home.catchUp", "Catch up") }
+        /// Choose an app
+        public static var chooseApp: String { L10n.string("home.chooseApp", "Choose an app") }
+        /// Show your code next time you meet.
+        public static var codeNote: String { L10n.string("home.codeNote", "Show your code next time you meet.") }
+        /// Add someone you know
+        public static var codeTitle: String { L10n.string("home.codeTitle", "Add someone you know") }
+        /// {day} in
+        public static func dayIn(day: String) -> String { L10n.format("home.dayIn", "%1$@ in", [L10n.Arg.string(day)]) }
+        /// {day} evening in
+        public static func eveningIn(day: String) -> String { L10n.format("home.eveningIn", "%1$@ evening in", [L10n.Arg.string(day)]) }
+        /// Filter Home
+        public static var filter: String { L10n.string("home.filter", "Filter Home") }
+        /// What you like
+        public static var filterInterests: String { L10n.string("home.filterInterests", "What you like") }
+        /// For you in
+        public static var forYouIn: String { L10n.string("home.forYouIn", "For you in") }
+        /// From {city}
+        public static func fromCity(city: String) -> String { L10n.format("home.fromCity", "From %1$@", [L10n.Arg.string(city)]) }
+        /// From close friends
+        public static var fromCloseFriends: String { L10n.string("home.fromCloseFriends", "From close friends") }
+        /// From friends
+        public static var fromFriends: String { L10n.string("home.fromFriends", "From friends") }
+        /// From {names}
+        public static func fromNames(names: String) -> String { L10n.format("home.fromNames", "From %1$@", [L10n.Arg.string(names)]) }
+        /// Going
+        public static var going: String { L10n.string("home.going", "Going") }
+        /// You’re going on {day}
+        public static func goingOn(day: String) -> String { L10n.format("home.goingOn", "You’re going on %1$@", [L10n.Arg.string(day)]) }
+        /// You’re going today
+        public static var goingToday: String { L10n.string("home.goingToday", "You’re going today") }
+        /// You’re going tomorrow
+        public static var goingTomorrow: String { L10n.string("home.goingTomorrow", "You’re going tomorrow") }
+        /// You’re going tonight
+        public static var goingTonight: String { L10n.string("home.goingTonight", "You’re going tonight") }
+        /// Good morning,
+        public static var goodMorning: String { L10n.string("home.goodMorning", "Good morning,") }
+        /// Good to see you,
+        public static var goodToSeeYou: String { L10n.string("home.goodToSeeYou", "Good to see you,") }
+        /// Here now
+        public static var hereNow: String { L10n.string("home.hereNow", "Here now") }
+        /// At {event}
+        public static func hereNowNote(event: String) -> String { L10n.format("home.hereNowNote", "At %1$@", [L10n.Arg.string(event)]) }
+        /// Hidden until tomorrow
+        public static var hidden: String { L10n.string("home.hidden", "Hidden until tomorrow") }
+        /// Won’t be suggested again
+        public static var hiddenForGood: String { L10n.string("home.hiddenForGood", "Won’t be suggested again") }
+        /// I’m here
+        public static var imHere: String { L10n.string("home.imHere", "I’m here") }
+        /// In town
+        public static var inTown: String { L10n.string("home.inTown", "In town") }
+        /// In town since today
+        public static var inTownToday: String { L10n.string("home.inTownToday", "In town since today") }
+        /// In town since yesterday
+        public static var inTownYesterday: String { L10n.string("home.inTownYesterday", "In town since yesterday") }
+        /// {space} is open
+        public static func isOpen(space: String) -> String { L10n.format("home.isOpen", "%1$@ is open", [L10n.Arg.string(space)]) }
+        /// Join
+        public static var join: String { L10n.string("home.join", "Join") }
+        /// You last talked {when}
+        public static func lastTalked(when: String) -> String { L10n.format("home.lastTalked", "You last talked %1$@", [L10n.Arg.string(when)]) }
+        /// Likes {interests}
+        public static func likes(interests: String) -> String { L10n.format("home.likes", "Likes %1$@", [L10n.Arg.string(interests)]) }
+        /// You met at {place}
+        public static func metAt(place: String) -> String { L10n.format("home.metAt", "You met at %1$@", [L10n.Arg.string(place)]) }
+        /// Met someone?
+        public static var metSomeone: String { L10n.string("home.metSomeone", "Met someone?") }
+        /// More events
+        public static var moreEvents: String { L10n.string("home.moreEvents", "More events") }
+        /// More people
+        public static var morePeople: String { L10n.string("home.morePeople", "More people") }
+        /// More posts
+        public static var morePosts: String { L10n.string("home.morePosts", "More posts") }
+        /// More spaces
+        public static var moreSpaces: String { L10n.string("home.moreSpaces", "More spaces") }
+        /// What would you like more of?
+        public static var moreTitle: String { L10n.string("home.moreTitle", "What would you like more of?") }
+        /// Don’t suggest again
+        public static var neverSuggest: String { L10n.string("home.neverSuggest", "Don’t suggest again") }
+        /// {event}, {day}
+        public static func nextEvent(event: String, day: String) -> String { L10n.format("home.nextEvent", "%1$@, %2$@", [L10n.Arg.string(event), L10n.Arg.string(day)]) }
+        /// Next week
+        public static var nextWeek: String { L10n.string("home.nextWeek", "Next week") }
+        /// Nothing found on Home
+        public static var noResults: String { L10n.string("home.noResults", "Nothing found on Home") }
+        /// Not now
+        public static var notNow: String { L10n.string("home.notNow", "Not now") }
+        /// Nothing here fits yet. Try fewer filters.
+        public static var nothingFits: String { L10n.string("home.nothingFits", "Nothing here fits yet. Try fewer filters.") }
+        /// On now
+        public static var onNow: String { L10n.string("home.onNow", "On now") }
+        /// Check in and see who’s here.
+        public static var onNowNote: String { L10n.string("home.onNowNote", "Check in and see who’s here.") }
+        /// Are you at {event}?
+        public static func onNowTitle(event: String) -> String { L10n.format("home.onNowTitle", "Are you at %1$@?", [L10n.Arg.string(event)]) }
+        /// Open to everyone
+        public static var openToEveryone: String { L10n.string("home.openToEveryone", "Open to everyone") }
+        /// Open until {time}
+        public static func openUntil(time: String) -> String { L10n.format("home.openUntil", "Open until %1$@", [L10n.Arg.string(time)]) }
+        /// {count, plural, one {# going} other {# going}}
+        public static func peopleGoing(count: Int) -> String { L10n.plural("home.peopleGoing", count: count, english: L10n.Forms(one: "%1$lld going", other: "%1$lld going"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// People in {city}
+        public static func peopleIn(city: String) -> String { L10n.format("home.peopleIn", "People in %1$@", [L10n.Arg.string(city)]) }
+        /// People with a public profile
+        public static var peoplePublic: String { L10n.string("home.peoplePublic", "People with a public profile") }
+        /// Apply filters
+        public static var pickApply: String { L10n.string("home.pickApply", "Apply filters") }
+        /// Tap what you like. Then we show you what fits.
+        public static var pickNote: String { L10n.string("home.pickNote", "Tap what you like. Then we show you what fits.") }
+        /// No account needed. Your choice stays on this device.
+        public static var pickPrivate: String { L10n.string("home.pickPrivate", "No account needed. Your choice stays on this device.") }
+        /// Find people and things to do near you
+        public static var pickTitle: String { L10n.string("home.pickTitle", "Find people and things to do near you") }
+        /// Places for you
+        public static var placesForYou: String { L10n.string("home.placesForYou", "Places for you") }
+        /// What people share publicly
+        public static var postsPublic: String { L10n.string("home.postsPublic", "What people share publicly") }
+        /// Your chats stay yours
+        public static var privateHeading: String { L10n.string("home.privateHeading", "Your chats stay yours") }
+        /// What stays private
+        public static var privateMore: String { L10n.string("home.privateMore", "What stays private") }
+        /// Encrypted. No ads, no selling your data.
+        public static var privateNote: String { L10n.string("home.privateNote", "Encrypted. No ads, no selling your data.") }
+        /// Private
+        public static var privateTitle: String { L10n.string("home.privateTitle", "Private") }
+        /// Recent chats
+        public static var recentChats: String { L10n.string("home.recentChats", "Recent chats") }
+        /// Reply
+        public static var reply: String { L10n.string("home.reply", "Reply") }
+        /// Say hi
+        public static var sayHi: String { L10n.string("home.sayHi", "Say hi") }
+        /// Say more than hi
+        public static var sayMore: String { L10n.string("home.sayMore", "Say more than hi") }
+        /// Search on Home
+        public static var search: String { L10n.string("home.search", "Search on Home") }
+        /// See them again
+        public static var seeAgain: String { L10n.string("home.seeAgain", "See them again") }
+        /// Show my code
+        public static var showCode: String { L10n.string("home.showCode", "Show my code") }
+        /// Start here
+        public static var startHere: String { L10n.string("home.startHere", "Start here") }
+        /// Start now
+        public static var startNow: String { L10n.string("home.startNow", "Start now") }
+        /// Stay in touch
+        public static var stayInTouch: String { L10n.string("home.stayInTouch", "Stay in touch") }
+        /// They like {interests}
+        public static func theyLike(interests: String) -> String { L10n.format("home.theyLike", "They like %1$@", [L10n.Arg.string(interests)]) }
+        /// This week near you
+        public static var thisWeek: String { L10n.string("home.thisWeek", "This week near you") }
+        /// Community
+        public static var tileCommunity: String { L10n.string("home.tileCommunity", "Community") }
+        /// Crafts
+        public static var tileCrafts: String { L10n.string("home.tileCrafts", "Crafts") }
+        /// Food
+        public static var tileFood: String { L10n.string("home.tileFood", "Food") }
+        /// Games
+        public static var tileGames: String { L10n.string("home.tileGames", "Games") }
+        /// Learning
+        public static var tileLearning: String { L10n.string("home.tileLearning", "Learning") }
+        /// Music
+        public static var tileMusic: String { L10n.string("home.tileMusic", "Music") }
+        /// Outdoors
+        public static var tileOutdoors: String { L10n.string("home.tileOutdoors", "Outdoors") }
+        /// Tech
+        public static var tileTech: String { L10n.string("home.tileTech", "Tech") }
+        /// Tomorrow
+        public static var tomorrow: String { L10n.string("home.tomorrow", "Tomorrow") }
+        /// All
+        public static var topicsAll: String { L10n.string("home.topicsAll", "All") }
+        /// {name}: what exactly?
+        public static func topicsOf(name: String) -> String { L10n.format("home.topicsOf", "%1$@: what exactly?", [L10n.Arg.string(name)]) }
+        /// Free and without an account. With one, on all your devices.
+        public static var tryNote: String { L10n.string("home.tryNote", "Free and without an account. With one, on all your devices.") }
+        /// Start without an account
+        public static var tryStart: String { L10n.string("home.tryStart", "Start without an account") }
+        /// Want to try it?
+        public static var tryTitle: String { L10n.string("home.tryTitle", "Want to try it?") }
+        /// Video
+        public static var video: String { L10n.string("home.video", "Video") }
+        /// Waiting for your reply
+        public static var waitingForYou: String { L10n.string("home.waitingForYou", "Waiting for your reply") }
+        /// This week, for you
+        public static var weekForYou: String { L10n.string("home.weekForYou", "This week, for you") }
+        /// This week in {city}
+        public static func weekIn(city: String) -> String { L10n.format("home.weekIn", "This week in %1$@", [L10n.Arg.string(city)]) }
+        /// Wrote {when}
+        public static func wrote(when: String) -> String { L10n.format("home.wrote", "Wrote %1$@", [L10n.Arg.string(when)]) }
+        /// Wrote on {day}
+        public static func wroteOn(day: String) -> String { L10n.format("home.wroteOn", "Wrote on %1$@", [L10n.Arg.string(day)]) }
+        /// Yesterday at {event}
+        public static func yesterdayAt(event: String) -> String { L10n.format("home.yesterdayAt", "Yesterday at %1$@", [L10n.Arg.string(event)]) }
+        /// {count, plural, one {You met # person} other {You met # people}}
+        public static func youMet(count: Int) -> String { L10n.plural("home.youMet", count: count, english: L10n.Forms(one: "You met %1$lld person", other: "You met %1$lld people"), [L10n.Arg.int(count)], countIndex: 0) }
+        /// You wrote {when}
+        public static func youWrote(when: String) -> String { L10n.format("home.youWrote", "You wrote %1$@", [L10n.Arg.string(when)]) }
+        /// You wrote on {day}
+        public static func youWroteOn(day: String) -> String { L10n.format("home.youWroteOn", "You wrote on %1$@", [L10n.Arg.string(day)]) }
+        /// You’re at
+        public static var youreAt: String { L10n.string("home.youreAt", "You’re at") }
+    }
+
     public enum HowItWorks {
         /// With the people you’ve met. Post-quantum end-to-end encrypted.
         public static var chatBody: String { L10n.string("howItWorks.chatBody", "With the people you’ve met. Post-quantum end-to-end encrypted.") }
@@ -7826,8 +8065,8 @@ extension L10n {
         public static var guestDataNoteDevice: String { L10n.string("onboarding.guestDataNoteDevice", "Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.") }
         /// Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.
         public static var guestExpiryNotice: String { L10n.string("onboarding.guestExpiryNotice", "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months.") }
-        /// Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.
-        public static var guestLearnMoreBody: String { L10n.string("onboarding.guestLearnMoreBody", "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.") }
+        /// Browse public profiles and posts as a guest.
+        public static var guestLearnMoreBody: String { L10n.string("onboarding.guestLearnMoreBody", "Browse public profiles and posts as a guest.") }
         /// Your profile
         public static var guestProfileName: String { L10n.string("onboarding.guestProfileName", "Your profile") }
         /// Meet friends in person & stay connected. No ads, no bots, privacy first.
@@ -8181,8 +8420,8 @@ extension L10n {
         public static var guestLinkDevice: String { L10n.string("people.guestLinkDevice", "Link device") }
         /// Log in
         public static var guestLogIn: String { L10n.string("people.guestLogIn", "Log in") }
-        /// Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.
-        public static var guestMore: String { L10n.string("people.guestMore", "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.") }
+        /// Browse public profiles and posts as a guest.
+        public static var guestMore: String { L10n.string("people.guestMore", "Browse public profiles and posts as a guest.") }
         /// Sign up
         public static var guestSignUp: String { L10n.string("people.guestSignUp", "Sign up") }
         /// Sign up to sync

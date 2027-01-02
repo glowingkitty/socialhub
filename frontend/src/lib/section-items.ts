@@ -11,6 +11,8 @@ export function sectionHasItems(section: Section) {
   // The live build always lists the demo filler after the real data (demo-filler.ts).
   if (FILLER_MIXED && (section === "people" || section === "posts" || section === "events" || section === "spaces")) return true;
   switch (section) {
+    case "home":
+      return true;
     case "people":
       // The live build always lists the public directory ("Around the world"), so People keeps
       // its search, filter and map controls before the first connection too, as on Apple

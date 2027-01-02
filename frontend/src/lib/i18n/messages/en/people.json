@@ -89,7 +89,7 @@
   "guestDataNote": "Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.",
   "a11yGuestDataNote": "Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.",
   "guestLearnMore": "Or learn more",
-  "guestMore": "Browse public profiles and posts as a guest. Create a free account to sync your contacts and chats across devices.",
+  "guestMore": "Browse public profiles and posts as a guest.",
   "guestLogIn": "Log in",
   "guestLinkDevice": "Link device",
   "guestAccountDialog": "SocialHub account",

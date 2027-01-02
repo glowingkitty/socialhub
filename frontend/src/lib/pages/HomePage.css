@@ -1,0 +1,28 @@
+/* Home (docs/specs/home.md; boards PhHomeV1m, MacHomeV1m). Greeting, parts, "more of"; the header
+   reaches up behind the top bar. */
+.home-page { --home-card: 290px; margin-top: var(--app-header-offset, 0px); padding-bottom: 190px; color: var(--ink); }
+.home-page[data-columns="3"] { --home-card: 320px; }
+.home-greeting { padding: 88px 16px 24px; background: linear-gradient(to bottom, var(--accent-soft), color-mix(in srgb, var(--accent-soft) 55%, var(--page)) 55%, var(--page)); min-height: 172px; }
+[data-theme="dark"] .home-greeting { background: linear-gradient(to bottom, #6b3a28, #3a2219 55%, var(--page)); }
+.home-greeting h1 { margin: 0; font-size: 2.125rem; line-height: 1.18; font-weight: var(--weight-bold); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.home-greeting h1 > span { display: block; margin-bottom: 2px; font-size: 1rem; line-height: 1.4; font-weight: var(--weight-regular); letter-spacing: 0; color: var(--muted); }
+[data-theme="dark"] .home-greeting h1 > span { color: #f0e0d4; }
+.home-main { padding-inline: 16px; }
+/* A part with two cards takes two columns; the next part that fits fills the row. */
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px 20px; grid-auto-flow: row dense; align-items: start; }
+.home-page[data-columns="2"] .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home-page[data-columns="3"] .home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 32px; }
+.home-section { display: grid; gap: 14px; min-width: 0; }
+.home-cards { display: grid; grid-template-columns: repeat(var(--across), minmax(0, 1fr)); gap: 20px; }
+.home-page[data-columns="1"] .home-cards { gap: 10px; }
+.home-rows { display: grid; gap: 8px; }
+.home-page[data-columns="2"] :is(.home-greeting, .home-main) { padding-inline: 24px; }
+.home-page[data-columns="3"] :is(.home-greeting, .home-main) { padding-inline: 80px; }
+.home-more { margin-top: 32px; }
+.home-more > h2 { margin: 0 0 14px; font-size: var(--font-heading); line-height: 26px; font-weight: var(--weight-semibold); }
+.home-more > div { display: grid; gap: 8px 20px; }
+.home-page:not([data-columns="1"]) .home-more > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home-results { padding-top: 92px; }
+.home-results .home-more-row { width: 100%; }
+.home-empty { margin: 24px 0; color: var(--muted); text-align: center; }
+[data-design="refined"] .top-bar:not(.on-landing) .top-log-in { background: var(--surface-strong); color: var(--accent); }
