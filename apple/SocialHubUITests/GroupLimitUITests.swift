@@ -1,5 +1,5 @@
 // The sixth person in a guest's group: the free way first, then Plus.
-// Screenshots: <device>-<appearance>-limit-group.
+// Screenshots: <device>-<appearance>-limit-{group,video,file}.
 //
 // Web counterpart: frontend/tests/components/limit-sheet.spec.ts
 import XCTest
@@ -36,6 +36,18 @@ final class GroupLimitUITests: SocialHubUITestCase {
             app.buttons["limit-free"].tap()
             waitFor(app.buttons["new-group-create"])
             XCTAssertEqual(people(app).matching(NSPredicate(format: "isSelected == true")).count, 2)
+            app.terminate()
+        }
+    }
+
+    func testABigVideoCanGoSmallerAndOtherFilesOnlyWithPlus() {
+        for (kind, appearance) in [("video", "dark"), ("video", "light"), ("file", "light")] {
+            let app = launch(section: "chats", appearance: appearance, extra: ["-SHLook", "refined", "-SHGuestPlus", "-SHGuestPlusPrices", "-SHFileLimit", kind])
+            waitFor(app.buttons["limit-plus"])
+            XCTAssertEqual(app.buttons["limit-free"].exists, kind == "video")
+            snapshot(app, "\(device)-\(appearance)-limit-\(kind)")
+            app.buttons["limit-later"].tap()
+            XCTAssertTrue(app.buttons["limit-plus"].waitForNonExistence(timeout: 5))
             app.terminate()
         }
     }

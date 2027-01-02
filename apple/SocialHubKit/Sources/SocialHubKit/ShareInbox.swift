@@ -23,11 +23,14 @@ public struct ShareAccess: Codable, Equatable, Sendable {
     public var accountID: String
     public var guest: Bool
     public var publishingAllowed: Bool?
+    /// Guests send files only where the plans allow it.
+    public var sendsFiles: Bool?
 
-    public init(accountID: String, guest: Bool, publishingAllowed: Bool?) {
+    public init(accountID: String, guest: Bool, publishingAllowed: Bool?, sendsFiles: Bool? = nil) {
         self.accountID = accountID
         self.guest = guest
         self.publishingAllowed = publishingAllowed
+        self.sendsFiles = sendsFiles
     }
 }
 

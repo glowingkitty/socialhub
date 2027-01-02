@@ -164,7 +164,8 @@ enum PostMediaProcessing {
 
     /// Transcodes or remuxes `url` to the post policy, then makes the poster sizes and keyframes.
     /// Cancelling the task stops it and removes the partial files.
-    static func video(_ url: URL, id: String = UUID().uuidString, files: PostDraftFiles,
+    /// `maxBytes`: a smaller version for a chat (`PostVideoPolicy.smaller`).
+    static func video(_ url: URL, id: String = UUID().uuidString, files: PostDraftFiles, maxBytes: Int? = nil,
                       progress: @escaping Progress = { _ in }) async throws -> PreparedPostMedia {
         let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         let asset = AVURLAsset(url: url)
@@ -181,7 +182,7 @@ enum PostMediaProcessing {
         } catch {
             throw PostVideoError.unreadable
         }
-        let plan = try PostVideoPolicy.plan(source)
+        let plan = try maxBytes.map { try PostVideoPolicy.smallerPlan(source, maxBytes: $0) } ?? PostVideoPolicy.plan(source)
         var item = PreparedPostMedia(id: id, kind: .video, fileExtension: "mp4", width: source.width, height: source.height,
                                      duration: source.duration, hasPoster: true, keyframes: PostMediaLimits.keyframeShares.count)
         try files.prepareFolder(id)

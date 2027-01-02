@@ -89,6 +89,7 @@ public enum CoreErrors {
         ("invalid_public_link", L10n.Errors.invalidPublicLink),
         ("too_many_public_links", L10n.Errors.tooManyPublicLinks),
         ("document_too_large", L10n.Errors.documentTooLarge),
+        ("daily_files_limit", L10n.Errors.dailyFilesLimit),
         ("unsupported_public_document", PostDocument.publicError),
         ("private_profile_too_large", L10n.Errors.privateProfileTooLarge),
         // Ways to reach you, as the core checks them (contact_model::validate_account).

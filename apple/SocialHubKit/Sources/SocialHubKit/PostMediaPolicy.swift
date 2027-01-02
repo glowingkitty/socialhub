@@ -172,7 +172,7 @@ public struct PostVideoTarget: Equatable, Sendable {
     public var fps: Double
     public var keyframeSeconds: Double { PostVideoPolicy.keyframeSeconds }
     public var keyframeInterval: Int { max(1, Int((fps * keyframeSeconds).rounded())) }
-    public var audioBitrate: Int { PostVideoPolicy.audioBitrate }
+    public var audioBitrate = PostVideoPolicy.audioBitrate
 }
 
 public enum PostVideoPolicy {
@@ -186,7 +186,7 @@ public enum PostVideoPolicy {
 
     /// The output size for a source of this display size: never upscaled, even dimensions
     /// (web `targetVideoSize`).
-    public static func targetSize(width: Int, height: Int) -> (size: PixelSize, scaled: Bool) {
+    public static func targetSize(width: Int, height: Int, shortEdge: Int = shortEdge) -> (size: PixelSize, scaled: Bool) {
         let long = Double(max(width, height)), short = Double(max(1, min(width, height)))
         let scale = min(1, Double(longEdge) / max(1, long), Double(shortEdge) / short)
         guard scale < 1 else { return (PixelSize(width: width, height: height), false) }
@@ -218,6 +218,23 @@ public enum PostVideoPolicy {
     /// Longer than the limit (with the web's half-second grace).
     public static func tooLong(_ duration: Double) -> Bool {
         duration.isFinite && duration > PostMediaLimits.maxVideoSeconds + 0.5
+    }
+
+    /// Less than this looks bad at any size.
+    static let smallestBitrate = 500_000
+    static let smallAudio = 96_000
+    /// Size and bitrate of a version of at most `maxBytes`; nil: too long to look good in that
+    /// (web `smallerVideo`).
+    public static func smaller(_ maxBytes: Int, seconds: Double?) -> (bitrate: Int, shortEdge: Int)? {
+        guard let seconds, seconds.isFinite, seconds > 0 else { return nil }
+        let rate = Int((Double(maxBytes) * 8 * 0.94 / seconds).rounded(.down)) - smallAudio
+        guard rate >= smallestBitrate else { return nil }
+        return (min(rate, bitrate), rate >= 2_500_000 ? 1080 : rate >= 1_200_000 ? 720 : 480)
+    }
+    public static func smallerPlan(_ source: PostVideoSource, maxBytes: Int) throws -> PostVideoPlan {
+        guard source.width > 0, source.height > 0, let small = smaller(maxBytes, seconds: source.duration) else { throw PostVideoError.unreadable }
+        return .transcode(PostVideoTarget(size: targetSize(width: source.width, height: source.height, shortEdge: small.shortEdge).size,
+                                          bitrate: small.bitrate, fps: source.fps > 0 ? min(source.fps, maxFPS) : maxFPS, audioBitrate: smallAudio))
     }
 
     /// Remux or transcode, or why the video can't be used.

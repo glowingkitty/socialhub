@@ -45,6 +45,14 @@ final class ShareDeliveryRunner {
     var running = false
     var deferredRetries: Set<UUID> = []
     var refreshingIdentity = false
+    /// Somebody is looking, so a question can be answered.
+    static var canAsk: Bool {
+        #if os(iOS)
+        UIApplication.shared.applicationState == .active
+        #else
+        NSApplication.shared.isActive
+        #endif
+    }
     #if os(iOS)
     var sessions: [String: URLSession] = [:]
     #endif
@@ -68,7 +76,8 @@ extension AppModel {
         let targets = shareTargets
         try? inbox.writeTargets(targets)
         try? inbox.writeAccess(ShareAccess(accountID: account, guest: !live.isSignedIn,
-                                           publishingAllowed: PlanStore.shared.status?.publishes))
+                                           publishingAllowed: PlanStore.shared.status?.publishes,
+                                           sendsFiles: live.canAttachFiles))
         if !live.isSignedIn {
             try? inbox.writeTransferIdentity(nil)
             return
@@ -153,6 +162,9 @@ extension AppModel {
                 try await deliverShare(&request, inbox: inbox, live: live)
                 inbox.remove(request.id)
                 withdrawShareNotice(request.id)
+            } catch is FileNotSent {
+                inbox.remove(request.id)
+                withdrawShareNotice(request.id)
             } catch is CancellationError {
                 ShareContainer.requestDelivery()
                 break
@@ -211,10 +223,15 @@ extension AppModel {
         else { preview = nil }
         var seen = Set<String>()
         var firstFailure: Error?
+        var agreed = false
         for id in ids where seen.insert(id).inserted {
             do {
                 if !live.isSignedIn {
-                    guard live.status?.guestOnline == true, share.files.isEmpty, voiceName == nil else { throw CoreError.accountRequired }
+                    guard live.status?.guestOnline == true else { throw CoreError.accountRequired }
+                    if !share.files.isEmpty || voiceName != nil {
+                        await live.refreshPlanLimits()
+                        guard live.canAttachFiles else { throw CoreError.accountRequired }
+                    }
                 }
                 try Task.checkCancellation()
                 if !parts.text.isEmpty || !share.files.isEmpty {
@@ -263,6 +280,13 @@ extension AppModel {
                                 documents.append(await DocumentAttachment.prepare(upload))
                             } else { throw CocoaError(.fileReadUnknown) }
                         }
+                        // Nobody sees a question in the background: the notice brings them back to it.
+                        if let limit = planLimits.fileBytes, !ShareDeliveryRunner.canAsk,
+                           visual.contains(where: { $0.0.fileBytes > limit }) || documents.contains(where: { $0.data.count > limit }) {
+                            throw CoreError("file_too_large")
+                        }
+                        visual = try await fitToPlan(visual, attachments: documents, files: mediaFiles, agreed: agreed)
+                        agreed = true
                         let sent = try await live.sendMedia(id, text: parts.text, items: visual, files: mediaFiles,
                                                             attachments: documents, messageId: messageId) { _, _ in }
                         if !sent.isEmpty {
@@ -288,6 +312,8 @@ extension AppModel {
                 donateGroupInteraction(chatId: id)
             } catch is CancellationError {
                 throw CancellationError()
+            } catch let error as FileNotSent {
+                throw error
             } catch {
                 if firstFailure == nil { firstFailure = error }
             }
@@ -430,7 +456,8 @@ extension AppModel {
 
     private func sendShare(_ share: IncomingShare, message: String?, files: [LoadedSharedFile], voice: ChatFileUpload?,
                            to chatId: String) async {
-        if let live = guest.live, !live.isSignedIn, !files.isEmpty || voice != nil {
+        if let live = guest.live, !live.isSignedIn { await live.refreshPlanLimits() }
+        if filesLocked, !files.isEmpty || voice != nil {
             notify(L10n.Chats.attachLockedGuest)
             return
         }

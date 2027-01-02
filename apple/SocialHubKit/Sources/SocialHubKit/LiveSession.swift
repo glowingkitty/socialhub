@@ -519,7 +519,7 @@ public final class LiveSession {
     public var hasProfile: Bool { !name.isEmpty && consent?.isCurrent == true }
     public var isSignedIn: Bool { phase == .signedIn }
     /// Files are for accounts only (the server refuses guest uploads as well).
-    public var canAttachFiles: Bool { phase == .signedIn }
+    public var canAttachFiles: Bool { phase == .signedIn || (online && planLimits.fileBytes != nil) }
     /// Online: requests, connections and chats can be read.
     var online: Bool { phase == .signedIn || status?.guestOnline == true }
     /// The People tab badge.
@@ -612,6 +612,7 @@ public final class LiveSession {
         status = next
         // First and local (no network): the QR is ready before Share is opened.
         background { await self.prepareQRMaterial() }
+        background { await self.refreshPlanLimits() }
         if next.anonymous {
             phase = .guest
             if next.guestOnline {
@@ -2376,9 +2377,9 @@ public final class LiveSession {
                      pictureReply: PictureReply? = nil, shared: SharedItem? = nil,
                      place: ChatPlace? = nil, messageId: String = LiveSession.newMessageId()) async throws {
         if let file {
-            // Guests never reach the core with a file (the server refuses them as well).
-            guard phase == .signedIn else { throw CoreError.accountRequired }
-            guard file.bytes.count <= Self.attachmentLimit else { throw CoreError("attachment_too_large") }
+            // Guests reach the core with a file only where the plans allow it (so does the server).
+            guard canAttachFiles else { throw CoreError.accountRequired }
+            guard file.bytes.count <= planLimits.fileBytes ?? Self.attachmentLimit else { throw CoreError("attachment_too_large") }
         }
         var message = LiveMessage(id: messageId, authorId: "me", sender: username, text: text,
                                   createdAt: ChatActions.iso(Date()), attachment: file?.name)
