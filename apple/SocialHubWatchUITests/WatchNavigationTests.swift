@@ -82,8 +82,8 @@ final class WatchNavigationTests: XCTestCase {
 
     // Frame 08: the picture alone, a tap shows the text, press and hold the like and comment
     // buttons. Every state can be left: the back button, a tap on the text, a swipe right.
-    private func openViewer(_ post: String = "craft-night") -> XCUIApplication {
-        let app = launch(["-SHTab", "posts", "-SHViewer", post])
+    private func openViewer(_ post: String = "craft-night", _ extra: [String] = []) -> XCUIApplication {
+        let app = launch(["-SHTab", "posts", "-SHViewer", post] + extra)
         XCTAssertTrue(element(app, "watch-viewer").waitForExistence(timeout: 10))
         sleep(1)
         return app
@@ -173,10 +173,13 @@ final class WatchNavigationTests: XCTestCase {
         shot(app, "08-exit-from-like-comment")
         app.terminate()
 
-        // A video plays with sound in the viewer.
-        let video = openViewer("studio-motion")
-        XCTAssertTrue(element(video, "watch-viewer-video").waitForExistence(timeout: 10), "the video plays in the viewer")
-        sleep(2)
+        // A video post opens in the viewer. The repo bundles no demo video (non-original media
+        // was removed, docs/specs/media-placeholders.md), so with media off the poster shows the
+        // play disc and no player is made; with media the video plays with sound.
+        let video = openViewer("studio-motion", ["-SHMedia", "none"])
+        XCTAssertTrue(element(video, "watch-viewer-page-studio-motion").waitForExistence(timeout: 10), "the video post opens in the viewer")
+        XCTAssertTrue(element(video, "watch-viewer-video-placeholder").waitForExistence(timeout: 5), "the play disc stands in for the video")
+        XCTAssertFalse(element(video, "watch-viewer-video").exists, "no video is requested with media off")
         shot(video, "08-viewer-video")
     }
 
@@ -386,8 +389,10 @@ final class WatchNavigationTests: XCTestCase {
 
     // Owner feedback, 20 Dec 2026: the long press shows Like, Comment and Share; Share opens the
     // QR code with the plain link under it. Events and spaces have the same Share at the top.
+    // A public post has the link; someone else's met post has none (only its author makes the
+    // key link, WatchShare.post, the iPhone PostShare rule).
     func testViewerShareAndGatheringShare() {
-        let app = openViewer()
+        let app = openViewer("drawing")
         app.press(forDuration: 0.8)
         XCTAssertTrue(element(app, "watch-viewer-actions").waitForExistence(timeout: 3))
         XCTAssertTrue(element(app, "watch-viewer-like").exists)
@@ -399,6 +404,15 @@ final class WatchNavigationTests: XCTestCase {
         XCTAssertTrue(element(app, "watch-share-item-link").exists, "the plain link under it")
         shot(app, "08-post-share-qr")
         app.terminate()
+
+        let met = openViewer()
+        met.press(forDuration: 0.8)
+        XCTAssertTrue(element(met, "watch-viewer-share").waitForExistence(timeout: 3))
+        element(met, "watch-viewer-share").tap()
+        XCTAssertTrue(element(met, "watch-share-withheld").waitForExistence(timeout: 8), "only the author shares a met post")
+        XCTAssertFalse(element(met, "watch-share-item-qr").exists, "no QR code for someone else's met post")
+        shot(met, "08-post-share-withheld")
+        met.terminate()
 
         let event = launch(["-SHTab", "events", "-SHRoute", "event:crafting"])
         XCTAssertTrue(element(event, "watch-share-event").waitForExistence(timeout: 10))
@@ -448,14 +462,19 @@ final class WatchNavigationTests: XCTestCase {
         // The same guest after giving a name (local guest identity on the watch): the sticker sends.
         let app = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher"])
         XCTAssertTrue(element(app, "watch-mic").waitForExistence(timeout: 10))
-        let before = app.images.count
+        // Sticker messages by identifier: the drawing, or with media off its placeholder tile
+        // (counting all images missed it: the message bubble merges its children).
+        let stickerMessages = app.descendants(matching: .any).matching(identifier: "watch-message-sticker")
+        let before = stickerMessages.count
         element(app, "watch-sticker").tap()
         let sticker = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-sticker-'")).firstMatch
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
+        let name = sticker.label
         sticker.tap()
         XCTAssertTrue(element(app, "watch-mic").waitForExistence(timeout: 5))
-        sleep(1)
-        XCTAssertGreaterThan(app.images.count, before, "the sticker shows in the chat")
+        let sent = stickerMessages.element(boundBy: before)
+        XCTAssertTrue(sent.waitForExistence(timeout: 5), "the sticker shows in the chat")
+        XCTAssertTrue(sent.label.contains(name), "the message is the picked sticker")
         shot(app, "12-chat-sticker-sent")
         // A short tap on the microphone starts hands-free recording.
         element(app, "watch-mic").tap()

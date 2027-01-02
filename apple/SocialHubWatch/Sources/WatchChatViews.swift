@@ -264,6 +264,7 @@ struct MessageBubble: View {
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
             .accessibilityElement(children: (group && !mine) || !mentions.isEmpty || SharedItems.messageShared(message) != nil
                                   ? .contain : .combine)
+            .accessibilityIdentifier(message.sticker != nil ? "watch-message-sticker" : "watch-message")
             .onLongPressGesture {
                 if mine && message.isUnsent { confirmingDelete = true }
             }
@@ -405,9 +406,54 @@ struct StickerImage: View {
     var body: some View {
         if !WatchMedia.off, let asset = AssetName.forWebPath(sticker.src), WatchMedia.hasAsset(asset) {
             Image(asset).resizable().scaledToFit().accessibilityLabel(sticker.alt)
+        } else if let id = WatchStickerTile.catalogID(sticker.src) {
+            WatchStickerTile(id: id)
+                .accessibilityElement()
+                .accessibilityLabel(sticker.alt)
+                .accessibilityAddTraits(.isImage)
         } else {
             Text(sticker.alt).font(WatchFont.small).padding(6).background(Circle().fill(WatchColor.surface))
         }
+    }
+}
+
+/// The media-off stand-in for a catalog sticker drawing (docs/specs/media-placeholders.md, iOS
+/// `DemoSticker`, web `media.ts`): a rounded tile in a palette colour with a white shape, both
+/// picked from the hash of `sticker/<pack>/<name>`.
+struct WatchStickerTile: View {
+    let id: String
+
+    /// "pack/name" from "/stickers/pack/name.svg" or "media:sticker/pack/name".
+    static func catalogID(_ src: String) -> String? {
+        if src.hasPrefix("media:sticker/") { return String(src.dropFirst("media:sticker/".count)) } // i18n-ignore: path
+        guard src.hasPrefix("/stickers/"), src.hasSuffix(".svg") else { return nil } // i18n-ignore: path
+        return String(src.dropFirst("/stickers/".count).dropLast(".svg".count)) // i18n-ignore: path
+    }
+
+    var body: some View {
+        let hash = DemoMedia.hash("sticker/\(id)") // i18n-ignore: hash input
+        Canvas { context, size in
+            var ink = context
+            ink.scaleBy(x: size.width / 160, y: size.height / 160)
+            let tile = Path(roundedRect: CGRect(x: 8, y: 8, width: 144, height: 144), cornerRadius: 32)
+            ink.fill(tile, with: .color(.hex(DemoMedia.palette[Int(hash % 8)])))
+            let paint = GraphicsContext.Shading.color(.white.opacity(0.9))
+            switch (hash >> 16) % 4 {
+            case 0:
+                ink.fill(Path(ellipseIn: CGRect(x: 44, y: 44, width: 72, height: 72)), with: paint)
+            case 1, 2:
+                let points = (hash >> 16) % 4 == 1
+                    ? [CGPoint(x: 80, y: 42), CGPoint(x: 118, y: 110), CGPoint(x: 42, y: 110)]
+                    : [CGPoint(x: 80, y: 40), CGPoint(x: 120, y: 80), CGPoint(x: 80, y: 120), CGPoint(x: 40, y: 80)]
+                var glyph = Path()
+                glyph.addLines(points)
+                glyph.closeSubpath()
+                ink.fill(glyph, with: paint)
+            default:
+                ink.stroke(Path(ellipseIn: CGRect(x: 46, y: 46, width: 68, height: 68)), with: paint, lineWidth: 14)
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
     }
 }
 

@@ -13,4 +13,6 @@ internal terms. Nothing user-visible changed: leave it empty ("Small fixes and i
 - fixed: Two new chats started in a row: your other device can write in the second one within about a minute, not only after ten.
 - new: Scan someone's code without an account: you see their profile at once and can write at once. Only your first message asks who you are.
 - fixed: A post you hid stays hidden when you open the app again.
+- fixed: Apple Watch: a video post shows a play symbol in the full-screen viewer when demo media is off.
+- fixed: Apple Watch: stickers show as coloured tiles in the picker and in chats when demo media is off, as on iPhone.
 <!-- pending:end -->
