@@ -60,6 +60,25 @@ fn periods(now: DateTime<Utc>, anchor: Option<DateTime<Utc>>) -> Periods {
     }
 }
 
+/// Most members of a group started by `starter`. A plan that ends removes nobody: a larger group
+/// stays as it is and only can't grow.
+pub async fn group_capacity(c: &mut PgConnection, s: &AppState, starter: &str) -> Result<usize> {
+    let limits = &s.settings.limits;
+    let Some(sizes) = limits.group_members_by_plan else {
+        return Ok(limits.group_members);
+    };
+    let account: Option<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=$1")
+        .bind(starter)
+        .fetch_optional(&mut *c)
+        .await?;
+    Ok(match account {
+        Some(a) if effective_plan(c, s, &a).await?.0 != Plan::Free => sizes.paid,
+        Some(_) => sizes.guest,
+        // Its account is gone: the size every group had before.
+        None => limits.group_members,
+    })
+}
+
 /// The plan that decides an account's quotas: its own, or an active promo grant if higher. The
 /// second value is when that promo ends.
 pub async fn effective_plan(
