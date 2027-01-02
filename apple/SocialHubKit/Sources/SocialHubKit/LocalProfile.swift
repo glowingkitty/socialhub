@@ -38,7 +38,7 @@ public struct LocalConsent: Codable, Equatable, Sendable {
 
 /// Why the name and consent sheet opened (decides its note).
 public enum ProfileReason: String, Sendable, CaseIterable {
-    case profile, share, connect, chat, contact
+    case profile, share, connect, chat, contact, event
 
     public var note: String {
         switch self {
@@ -47,6 +47,7 @@ public enum ProfileReason: String, Sendable, CaseIterable {
         case .connect: L10n.Profile.localReasonConnect
         case .chat: L10n.Profile.localReasonChat
         case .contact: L10n.Profile.localReasonContact
+        case .event: L10n.Profile.localReasonEvent
         }
     }
 }

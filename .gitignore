@@ -74,6 +74,7 @@ frontend/src/lib/whistle/generated/
 frontend/static/models/whistle/
 # Voice pauses before sending: scripts/build-vad.sh and frontend/scripts/fetch-vad-model.mjs.
 frontend/src/lib/voice-pauses-wasm/generated/
+frontend/src/lib/home/generated/
 frontend/static/models/vad/
 apple/SocialHub/Resources/VoiceModels/
 apple/SocialHub/Resources/FaceModels/

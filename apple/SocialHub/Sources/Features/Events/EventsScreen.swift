@@ -176,14 +176,14 @@ struct ItemNoticesView: View {
             ForEach(model.itemNotices.prefix(3)) { notice in
                 let event = model.event(notice.postId)
                 let title = event?.title ?? notice.title ?? L10n.Events.noticeSomeEvent
-                let text = ItemCopy.notice(notice.kind, title: title)
+                let text = ItemCopy.notice(notice.kind, title: title, count: notice.count)
                 HStack(spacing: 10) {
                     Text(text).font(.lexend(14.4)).foregroundStyle(theme.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let event, notice.kind != .cancelled {
                         ItemButton(title: L10n.Events.noticeView, identifier: "notice-view-\(notice.id)") {
                             model.dismissNotices([notice.id])
-                            model.openEvent(event.id)
+                            if notice.kind == .rush { model.openJoinRequests(event.id) } else { model.openEvent(event.id) }
                         }
                     }
                     Button { model.dismissNotices([notice.id]) } label: {

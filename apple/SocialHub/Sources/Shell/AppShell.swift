@@ -265,7 +265,8 @@ struct AppShell: View {
                                    }
                                },
                                showsProfileUtilities: !ownPane,
-                               showsMenu: !backAtTop)
+                               showsMenu: !backAtTop,
+                               back: HomeSwitch.isOn && model.section == .posts && model.topRoute == nil ? { model.openHomeSection(.home) } : nil)
                             .environment(\.shellControlInteraction, controlInteraction)
                             .disabled(hidden)
                             .background(alignment: .top) {
@@ -457,6 +458,8 @@ struct AppShell: View {
             }
             // Blocked people from the account's other devices join this device's list (web syncBlocks).
             .task(id: model.guest.live?.isSignedIn) { await model.syncBlocks() }
+            // The public events are often here before a guest's session is back; they carry no answers.
+            .task(id: model.guest.live?.status?.guestOnline) { await model.showGuestJoins() }
             .task {
                 if let seed = model.guest.pendingBannerSeed {
                     model.guest.pendingBannerSeed = nil
@@ -537,7 +540,7 @@ struct AppShell: View {
                                    bottomInset: bottomInset)
         let canCollapse = (paneOpen || model.topRoute == nil) && collapsedControls != section
             && !keepControlsVisible && !model.mapMode.contains(section)
-            && (paneOpen || !chromeHidden) && AppSection.tabs.contains(section)
+            && (paneOpen || !chromeHidden) && section.isOverview
         return SectionHost(section: section, direction: model.sectionDirection)
             .environment(\.shellMetrics, metrics)
             .environment(\.searchHighlight, model.searches[section] ?? "")
@@ -671,7 +674,7 @@ struct AppShell: View {
     /// Switch section: set the slide direction first, then animate the change.
     private func go(_ next: AppSection) {
         Haptics.tap()
-        let retainPane = shellWide && AppSection.tabs.contains(model.section) && AppSection.tabs.contains(next)
+        let retainPane = shellWide && model.section.isOverview && next.isOverview
         model.prepareSwitch(to: next)
         DispatchQueue.main.async {
             if next == model.section {
@@ -698,7 +701,7 @@ struct AppShell: View {
 
     private func add() {
         switch model.section {
-        case .people: go(.addContact)
+        case .people, .home: go(.addContact)
         default: model.requestAdd(in: model.section)
         }
     }
@@ -860,6 +863,10 @@ private struct ShellLinkLayers: View {
                         .zIndex(10)
                         .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topLeading)))
                 }
+            }
+            if model.section == .home && model.overlay == .filter {
+                HomeFilterSheet()
+                    .zIndex(11)
             }
             if model.section == .people && model.overlay == .filter {
                 if RefinedDesign.isOn {

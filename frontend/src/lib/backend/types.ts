@@ -856,7 +856,7 @@ export interface Backend {
   /** Your profile link and chats started through one (docs/specs/profile-links.md). */
   profileLinks?: ProfileLinksBackend;
   /** Guests: open the name and consent sheet if needed, then create the device identity. */
-  ensureIdentity?: (reason: import("../local-profile").ProfileReason) => Promise<void>;
+  ensureIdentity?: (reason: import("../local-profile").ProfileReason, detail?: import("../local-profile").ProfileDetail) => Promise<void>;
   /** Files in chats are for accounts only. */
   canAttachFiles?: () => boolean;
   /** Creating group chats is for accounts only; guests join groups they are added to. */
@@ -940,9 +940,16 @@ export interface ItemSave<B> {
   id?: string;
 }
 /** In-app notice about an event: you were invited, it changed, or it was cancelled. */
-export interface ItemNotice { id: string; postId: string; kind: "invited" | "changed" | "cancelled" | "signup" | "accepted" | "declined"; title: string | null; createdAt: string; seen: boolean }
+export interface ItemNotice { id: string; postId: string; kind: "invited" | "changed" | "cancelled" | "signup" | "accepted" | "declined" | "rush"; title: string | null; createdAt: string; seen: boolean;
+  /** `rush`: how many people wait for the host. */
+  count?: number }
+type WhoCanJoin = import("../types").WhoCanJoin;
+/** The host's view: who can join, how many people wait, and until when new guests wait because of a rush. */
+export interface EventJoining { who: WhoCanJoin; waiting: number; rushUntil: string | null }
 /** One person on the host's list: going or interested, a sign-up's approval and its answers (opened on the host's device). */
-export interface EventAttendee { id: string; name: string; status: "going" | "interested"; approval?: "none" | import("../types").SignupApproval; answers?: Record<string, string>; answersUnreadable?: boolean }
+export interface EventAttendee { id: string; name: string; status: "going" | "interested"; approval?: "none" | import("../types").SignupApproval; answers?: Record<string, string>; answersUnreadable?: boolean;
+  /** Someone without an account, and when they asked. */
+  guest?: boolean; at?: string }
 export interface EventsBackend {
   /** Upcoming events into `demo.events`; `interests` narrows public events to these interest ids. */
   refresh(interests?: string[]): Promise<void>;
@@ -969,6 +976,9 @@ export interface EventsBackend {
   attendees(id: string): Promise<EventAttendee[]>;
   /** The host accepts or declines a sign-up. */
   decide(id: string, person: string, decision: "accepted" | "declined"): Promise<void>;
+  /** Accept or decline all requests the host sees (`people`), and change who can join in the same step. */
+  decideAll?(id: string, people: string[], decision: "accepted" | "declined", who?: WhoCanJoin): Promise<EventJoining>;
+  joining?: { get(id: string): Promise<EventJoining>; set(id: string, who: WhoCanJoin): Promise<EventJoining> };
   /** The calendar file of one event. */
   ics(id: string): Promise<{ ics: string; filename: string }>;
   notices(): Promise<ItemNotice[]>;

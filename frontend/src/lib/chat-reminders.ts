@@ -15,6 +15,8 @@
  * arrives while the page is visible comes here as a message and is shown once.
  */
 import { demo, notify, saveDemo } from "./demo";
+import { sectionForUrl } from "./navigation";
+import { HOME } from "./home/switch";
 import { dueReminders } from "./chat-actions";
 import { openPanel } from "./panels";
 import { backend } from "./backend";
@@ -170,6 +172,8 @@ function fireManual(chat: Conversation, api: ReturnType<typeof accountApi>, quie
 function fireReplies(chats: Conversation[]) {
   for (const chat of chats) chat.replyRemindedFor = waitingSinceOf(chat) ?? undefined;
   if (workerShows()) return;
+  // Home shows who waits for an answer.
+  if (HOME && sectionForUrl(new URL(location.href)) === "home" && document.visibilityState === "visible") return;
   show(replyTitle(), replyReminderText(chats.map((chat) => chat.title)), "socialhub-reply-reminders", chats.length === 1 ? chats[0].id : null);
 }
 

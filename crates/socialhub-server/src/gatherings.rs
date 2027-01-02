@@ -565,6 +565,7 @@ pub(crate) async fn extend_view(
     .bind(&p.id)
     .fetch_optional(&mut *c)
     .await?;
+    view["who_can_join"] = json!(crate::event_guard::who(c, &p.id).await?);
     let Some((approval, required, place, lat, lon, radius)) = row else {
         return Ok(());
     };
@@ -1236,7 +1237,7 @@ async fn rsvp_extras(
         .map(|id| {
             (
                 id.clone(),
-                json!({"going":0,"interested":0,"pending":0,"mine":null,"approval":null,"connections_going":[]}),
+                json!({"going":0,"interested":0,"pending":0,"mine":null,"approval":null,"may_ask_again":false,"connections_going":[]}),
             )
         })
         .collect();
@@ -1250,15 +1251,18 @@ async fn rsvp_extras(
         e["interested"] = json!(r.get::<i64, _>("interested"));
         e["pending"] = json!(r.get::<i64, _>("pending"));
     }
-    let mine: Vec<(String, String, String)> = sqlx::query_as(
-        "SELECT post_id,status,approval FROM event_rsvps WHERE account_id=$1 AND post_id=ANY($2)",
+    let mine: Vec<(String, String, String, bool)> = sqlx::query_as(
+        "SELECT r.post_id,r.status,r.approval,r.declined_in_bulk AND r.approval='declined' AND coalesce(j.who,'everyone')<>'plus' AND (j.reopened_at IS NULL OR j.reopened_at<=$3)
+         FROM event_rsvps r LEFT JOIN event_joining j ON j.post_id=r.post_id WHERE r.account_id=$1 AND r.post_id=ANY($2)",
     )
     .bind(reader)
     .bind(ids)
+    .bind(Utc::now())
     .fetch_all(&mut *c)
     .await?;
-    for (id, status, approval) in mine {
+    for (id, status, approval, again) in mine {
         let e = out.get_mut(&id).unwrap();
+        e["may_ask_again"] = json!(again);
         // A declined sign-up reads as "declined", never as going.
         e["mine"] = json!(if approval == "declined" {
             "not_going".to_owned()
@@ -1651,7 +1655,7 @@ async fn event_get(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     if crate::community_catalog::is_event_id(&id) {
         return crate::community_catalog::event(&mut c, &id)
@@ -1676,15 +1680,23 @@ async fn attendees(
     if p.author_id != a.id {
         return Err(ApiError::new(403, "host_only"));
     }
-    let rows: Vec<AttendeeRow> = sqlx::query_as("SELECT a.id,a.username,r.status,r.approval,r.answers::jsonb FROM event_rsvps r JOIN accounts a ON a.id=r.account_id WHERE r.post_id=$1 AND (r.status IN('going','interested') OR r.approval='declined') ORDER BY r.updated_at")
+    let rows: Vec<AttendeeRow> = sqlx::query_as("SELECT a.id,a.username,r.status,r.approval,r.answers::jsonb,a.email IS NULL,r.updated_at FROM event_rsvps r JOIN accounts a ON a.id=r.account_id WHERE r.post_id=$1 AND (r.status IN('going','interested') OR r.approval='declined') ORDER BY r.updated_at")
         .bind(&id).fetch_all(&mut *c).await?;
     Ok(Json(
-        json!({"attendees":rows.into_iter().map(|(id,username,status,approval,answers)|json!({"id":id,"username":username.unwrap_or_default(),"status":if approval == "declined" {"going".to_owned()} else {status},"approval":approval,"answers":answers})).collect::<Vec<_>>()}),
+        json!({"attendees":rows.into_iter().map(|(id,username,status,approval,answers,guest,at)|json!({"guest":guest,"updated_at":at.to_rfc3339(),"id":id,"username":username.unwrap_or_default(),"status":if approval == "declined" {"going".to_owned()} else {status},"approval":approval,"answers":answers})).collect::<Vec<_>>()}),
     ))
 }
 
-/// id, username, status, approval, sealed answers
-type AttendeeRow = (String, Option<String>, String, String, Option<Value>);
+/// id, username, status, approval, sealed answers, a guest (no account), last change
+type AttendeeRow = (
+    String,
+    Option<String>,
+    String,
+    String,
+    Option<Value>,
+    bool,
+    DateTime<Utc>,
+);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1710,7 +1722,7 @@ async fn attendee_decide(
     if p.author_id != a.id {
         return Err(ApiError::new(403, "host_only"));
     }
-    let n = sqlx::query("UPDATE event_rsvps SET approval=$3,updated_at=now() WHERE post_id=$1 AND account_id=$2 AND status='going' AND approval<>'none'")
+    let n = sqlx::query("UPDATE event_rsvps SET approval=$3,declined_in_bulk=false,updated_at=now() WHERE post_id=$1 AND account_id=$2 AND status='going' AND approval<>'none'")
         .bind(&id)
         .bind(&account)
         .bind(&d.decision)
@@ -1756,19 +1768,47 @@ fn valid_answers(v: &Value) -> Result<()> {
     envelope(&v["packet"], true)
 }
 
-async fn rsvp_gate(s: &AppState, ip: &ClientIp, a: &crate::state::Account, p: &Post) -> Result<()> {
-    // Like posting (owner decision 28 Nov 2026): every signed-up account, no guests for
-    // public events; private and invited events are among connections.
-    if p.visibility == "public" && a.anonymous() {
-        return Err(ApiError::new(403, "account_required"));
+/// New public events a guest may join in seven days (docs/specs/home.md).
+const GUEST_JOINS_PER_WEEK: i64 = 3;
+
+/// Guests may join a public event (owner decision 1 Jan 2027), a few new ones a week. Others learn
+/// only the count: the list with accounts is the host's (`attendees`), `connections_going` is
+/// empty. The guest's row is locked, so parallel joins count one after the other.
+async fn guest_week(tx: &mut PgConnection, a: &crate::state::Account, p: &Post) -> Result<()> {
+    if p.visibility != "public" || !a.anonymous() {
+        return Ok(());
     }
+    sqlx::query("SELECT 1 FROM accounts WHERE id=$1 FOR NO KEY UPDATE")
+        .bind(&a.id)
+        .execute(&mut *tx)
+        .await?;
+    let joined: i64 = sqlx::query_scalar("SELECT count(*) FROM event_rsvps r JOIN posts p ON p.id=r.post_id WHERE r.account_id=$1 AND r.post_id<>$2 AND r.status='going' AND p.visibility='public' AND r.updated_at>now()-interval '7 days'")
+        .bind(&a.id)
+        .bind(&p.id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if joined >= GUEST_JOINS_PER_WEEK {
+        return Err(ApiError::new(403, "guest_event_limit"));
+    }
+    Ok(())
+}
+
+/// Takes the request's own connection: waiting for a second one while holding the first would
+/// stall every join once as many people join at the same moment as the pool has connections.
+async fn rsvp_gate(
+    c: &mut PgConnection,
+    s: &AppState,
+    ip: &ClientIp,
+    a: &crate::state::Account,
+    p: &Post,
+) -> Result<()> {
     if !social::published(p) {
         return Err(ApiError::new(409, "event_not_published"));
     }
     let ends: Option<DateTime<Utc>> =
         sqlx::query_scalar("SELECT ends_at FROM event_index WHERE post_id=$1")
             .bind(&p.id)
-            .fetch_optional(&s.pool)
+            .fetch_optional(c)
             .await?;
     if ends.is_some_and(|e| e <= s.now()) {
         return Err(ApiError::new(409, "event_over"));
@@ -1779,7 +1819,7 @@ async fn rsvp_gate(s: &AppState, ip: &ClientIp, a: &crate::state::Account, p: &P
         ip,
         "rsvp",
         &s.settings.limits.tier(a).rsvps,
-        &crate::limits::Window::default(),
+        &s.settings.limits.per_ip.guest_rsvps,
         "rsvp_rate_limited",
     )
     .await
@@ -1792,29 +1832,46 @@ async fn rsvp_put(
     Path(id): Path<String>,
     ApiJson(d): ApiJson<RsvpBody>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     if !RSVP.contains(&d.status.as_str()) {
         return Err(ApiError::invalid("invalid_rsvp"));
     }
     let mut c = s.pool.acquire().await?;
     let p = readable(&mut c, &id, &a.id, "event").await?;
-    rsvp_gate(&s, &ip, &a, &p).await?;
     let going = d.status == "going";
+    rsvp_gate(&mut c, &s, &ip, &a, &p).await?;
     if let Some(x) = &d.answers {
         if !going || p.author_id == a.id {
             return Err(ApiError::invalid("invalid_answers"));
         }
         valid_answers(x)?;
     }
+    drop(c);
+    let mut c = s.pool.begin().await?;
+    let own = p.author_id == a.id;
+    let joining = if going && !own {
+        guest_week(&mut c, &a, &p).await?;
+        Some(crate::event_guard::lock(&mut c, &id).await?)
+    } else {
+        None
+    };
     let (needs_approval, answers_required) = signup_policy(&mut c, &id).await?;
-    let was: Option<(String, String, bool)> = sqlx::query_as(
-        "SELECT status,approval,answers IS NOT NULL FROM event_rsvps WHERE post_id=$1 AND account_id=$2",
+    let was: Option<(String, String, bool, bool)> = sqlx::query_as(
+        "SELECT status,approval,answers IS NOT NULL,declined_in_bulk FROM event_rsvps WHERE post_id=$1 AND account_id=$2",
     )
     .bind(&id)
     .bind(&a.id)
     .fetch_optional(&mut *c)
     .await?;
-    let was_approval = was.as_ref().map_or("none", |w| w.1.as_str()).to_owned();
+    let mut was_approval = was.as_ref().map_or("none", |w| w.1.as_str()).to_owned();
+    // Declined together with others: they may ask again once the event is open again.
+    if going
+        && was_approval == "declined"
+        && was.as_ref().is_some_and(|w| w.3)
+        && joining.as_ref().is_some_and(|j| j.reopened(s.now()))
+    {
+        was_approval = "none".to_owned();
+    }
     if going && was_approval == "declined" {
         return Err(ApiError::new(403, "signup_declined"));
     }
@@ -1822,11 +1879,24 @@ async fn rsvp_put(
     if going && answers_required && p.author_id != a.id && d.answers.is_none() && !had_answers {
         return Err(ApiError::invalid("answers_required"));
     }
+    // Who can join, and the rush guard: only for people who are not in yet, and who do not
+    // already wait for the host.
+    // As stored: someone declined before is not in, also when they may ask again.
+    let in_already = was
+        .as_ref()
+        .is_some_and(|w| w.0 == "going" && w.1 != "declined");
+    let mut rush = false;
+    if let (Some(j), false) = (&joining, in_already) {
+        let met = social::connected(&mut c, &p.author_id, &a.id).await?;
+        crate::event_guard::may_join(&s, &a, met, j)?;
+        rush = crate::event_guard::must_wait(&mut c, &s, &id, &a, met, j).await?;
+    }
+    let waits = rush || (in_already && was_approval == "pending");
     // Approval: the host's own answer and events without approval need none; an accepted or
     // declined decision stays; everyone else waits for the host.
     let approval = if was_approval == "accepted" || was_approval == "declined" {
         was_approval.clone()
-    } else if going && needs_approval && p.author_id != a.id {
+    } else if going && !own && (needs_approval || waits) {
         "pending".to_owned()
     } else {
         "none".to_owned()
@@ -1850,9 +1920,14 @@ async fn rsvp_put(
         }
     };
     // Answers live only with a sign-up: another answer drops them.
-    sqlx::query("INSERT INTO event_rsvps(post_id,account_id,status,approval,answers,answers_expire_at)VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(post_id,account_id) DO UPDATE SET status=excluded.status,approval=excluded.approval,answers=CASE WHEN excluded.status<>'going' THEN NULL ELSE coalesce(excluded.answers,event_rsvps.answers) END,answers_expire_at=CASE WHEN excluded.status<>'going' THEN NULL ELSE coalesce(excluded.answers_expire_at,event_rsvps.answers_expire_at) END,updated_at=now()")
+    sqlx::query("INSERT INTO event_rsvps(post_id,account_id,status,approval,answers,answers_expire_at)VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(post_id,account_id) DO UPDATE SET status=excluded.status,approval=excluded.approval,answers=CASE WHEN excluded.status<>'going' THEN NULL ELSE coalesce(excluded.answers,event_rsvps.answers) END,answers_expire_at=CASE WHEN excluded.status<>'going' THEN NULL ELSE coalesce(excluded.answers_expire_at,event_rsvps.answers_expire_at) END,declined_in_bulk=false,updated_at=now()")
         .bind(&id).bind(&a.id).bind(&d.status).bind(&approval).bind(d.answers.as_ref()).bind(expire).execute(&mut *c).await?;
-    if approval == "pending" && was_approval != "pending" {
+    let mut push = None;
+    if approval == "pending" && rush {
+        if let Some(j) = &joining {
+            push = crate::event_guard::announce(&mut c, &s, &id, &p.author_id, j).await?;
+        }
+    } else if approval == "pending" && was_approval != "pending" {
         // The host learns someone asked to join.
         notify(
             &mut c,
@@ -1864,6 +1939,10 @@ async fn rsvp_put(
         .await?;
     }
     let extras = rsvp_extras(&mut c, &a.id, std::slice::from_ref(&id)).await?;
+    c.commit().await?;
+    if let Some(count) = push {
+        crate::notifications::event_rush(&s, &id, &p.author_id, count);
+    }
     Ok(Json(extras.get(&id).cloned().unwrap_or(Value::Null)))
 }
 
@@ -1873,7 +1952,7 @@ async fn rsvp_delete(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
     // A declined sign-up is remembered (as "not going", without answers), so leaving and
@@ -2159,16 +2238,24 @@ async fn item_update(
     ))
 }
 
-/// id, post_id, kind, title, created_at, seen
-type NoticeRow = (String, String, String, Option<String>, DateTime<Utc>, bool);
+/// id, post_id, kind, title, created_at, seen, count (`rush`: people waiting)
+type NoticeRow = (
+    String,
+    String,
+    String,
+    Option<String>,
+    DateTime<Utc>,
+    bool,
+    Option<i32>,
+);
 
 /// Recent in-app notices: `{notices:[{id, post_id, kind, title, created_at, seen}]}`.
 async fn notices(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    let rows: Vec<NoticeRow> = sqlx::query_as("SELECT id,post_id,kind,title,created_at,seen_at IS NOT NULL FROM item_notices WHERE account_id=$1 AND created_at>now()-interval '30 days' ORDER BY created_at DESC LIMIT 50")
+    let a = current_device(&s, &h).await?;
+    let rows: Vec<NoticeRow> = sqlx::query_as("SELECT id,post_id,kind,title,created_at,seen_at IS NOT NULL,count FROM item_notices WHERE account_id=$1 AND created_at>now()-interval '30 days' ORDER BY created_at DESC LIMIT 50")
         .bind(&a.id).fetch_all(&s.pool).await?;
     Ok(Json(
-        json!({"notices":rows.into_iter().map(|(id,post_id,kind,title,at,seen)|json!({"id":id,"post_id":post_id,"kind":kind,"title":title,"created_at":at.to_rfc3339(),"seen":seen})).collect::<Vec<_>>()}),
+        json!({"notices":rows.into_iter().map(|(id,post_id,kind,title,at,seen,count)|json!({"id":id,"count":count,"post_id":post_id,"kind":kind,"title":title,"created_at":at.to_rfc3339(),"seen":seen})).collect::<Vec<_>>()}),
     ))
 }
 
@@ -2183,7 +2270,7 @@ async fn notices_seen(
     h: HeaderMap,
     ApiJson(d): ApiJson<Seen>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     if d.ids.len() > 100 {
         return Err(ApiError::invalid("invalid_request"));
     }

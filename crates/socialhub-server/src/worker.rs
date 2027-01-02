@@ -238,6 +238,7 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     crate::conference_feeds::tick(state);
     let calls = crate::calls::maintain(state).await?;
     let likes = crate::notifications::maintain(state).await?;
+    crate::event_guard::maintain(state).await?;
     crate::photo_confirmation::notify_due(state).await?;
     if let Err(error) = crate::diagnostic_reports::maintain(state).await {
         eprintln!("diagnostics maintenance: {}", error.detail);

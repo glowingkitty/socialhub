@@ -49,6 +49,8 @@ char *sh_face_compare_photos(const char *detector_path, const char *model_path, 
 // Voice pauses before sending: 16 kHz mono samples -> {"ok":true,"result":{"duration","shortened",
 // "speech":[[s,e]...],"cuts":[[s,e]...]}} (seconds) or {"ok":false,"error":"..."}.
 char *sh_voice_pause_cuts(const float *samples, size_t len);
+// What Home shows (crates/socialhub-home): "plan", "visitor", "catch_up" or "hide", JSON in, envelope out.
+char *sh_home(const char *op, const char *input_json);
 void sh_string_free(char *value);
 void sh_bytes_free(uint8_t *bytes, size_t len);
 

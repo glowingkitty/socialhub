@@ -200,6 +200,7 @@ async function onPush(event) {
   if (data && data.message && typeof data.message === "object") return onMessagePush(data.message);
   if (data && data.like && typeof data.like === "object") return onActivityPush("like", data.like);
   if (data && data.comment && typeof data.comment === "object") return onActivityPush("comment", data.comment);
+  if (data && data.event_rush && typeof data.event_rush === "object") return onEventRushPush(data.event_rush);
   if (data && data.request === true) return onRequestPush();
   if (data && data.group_join_request === true) return onGroupJoinPush(data.chat);
   if (data && data.test === true) return onTestPush();
@@ -360,6 +361,15 @@ async function onActivityPush(kind, push) {
   const preview = await openSealed(push.sealed);
   await show(format(kind, push, preview, "", await texts()));
 }
+/** Many new guests ask to join your event: the number of people waiting, no names. */
+async function onEventRushPush(push) {
+  const text = typeof push.text === "string" ? push.text.slice(0, 200) : "";
+  if (!text) return;
+  await self.registration.showNotification(text, {
+    tag: `event-rush-${opaque(push.post) ? push.post : "event"}`,
+    data: { requests: opaque(push.post) ? push.post : null, href: "/events" },
+  });
+}
 /**
  * A new connection request (docs/specs/invite-links.md). The push names no one; an open page
  * loads the request itself and shows its in-app banner.
@@ -465,6 +475,22 @@ self.addEventListener("notificationclick", (event) => {
         const query = new URLSearchParams({ call, call_action: event.action });
         if (chat) query.set("reminder", chat);
         await self.clients.openWindow(`/chats?${query}`);
+      })(),
+    );
+    return;
+  }
+  // People who want to join your event: the host's list opens (lib/host-requests.ts).
+  const requests = event.notification.data && event.notification.data.requests;
+  if (requests) {
+    event.waitUntil(
+      (async () => {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        if (windows[0]) {
+          await windows[0].focus();
+          windows[0].postMessage({ type: "socialhub-open-requests", event: requests });
+          return;
+        }
+        await self.clients.openWindow(`/events?requests=${encodeURIComponent(requests)}`);
       })(),
     );
     return;

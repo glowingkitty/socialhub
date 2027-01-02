@@ -11,7 +11,7 @@ import "./LandingHeader.css";
  * MacVisit). The three pictures come from the app's previews with invented people and places
  * (scripts/landing-screens.mjs); they load after everything that matters more.
  */
-export default function LandingHeader({ onSignup, hasGuestData = false }: { onSignup: () => void; hasGuestData?: boolean }) {
+export default function LandingHeader({ onSignup, onStart, hasGuestData = false }: { onSignup: () => void; /** Home: starting needs no account. */ onStart?: () => void; hasGuestData?: boolean }) {
   useLanguage();
   const screen = (src: string, place: string) =>
     <span className={`landing-phone ${place}`}><img src={src} alt="" width={450} height={974} decoding="async" fetchPriority="low" draggable={false} /></span>;
@@ -27,7 +27,8 @@ export default function LandingHeader({ onSignup, hasGuestData = false }: { onSi
             <h2>{t("onboarding.landingTitle")}</h2>
             <p>{t("onboarding.landingNote")}</p>
             <div className="landing-actions">
-              <button type="button" onClick={onSignup}>{t(hasGuestData ? "onboarding.signUpToSync" : "onboarding.signUp")}</button>
+              {onStart ? <button type="button" onClick={onStart}>{t("home.startNow")}</button>
+                : <button type="button" onClick={onSignup}>{t(hasGuestData ? "onboarding.signUpToSync" : "onboarding.signUp")}</button>}
               <a href={howItWorksHref()} onClick={(click) => { click.preventDefault(); openHowItWorks(); }}>{t("onboarding.landingHow")}</a>
             </div>
           </div>

@@ -24,6 +24,8 @@ struct ItemSheetLayer: View {
             ProjectComposer(project: project, close: close)
         case .signup(let event):
             SignupSheet(event: event, close: close)
+        case .requests(let id):
+            HostRequestsSheet(eventId: id, close: close)
         case .report(let kind, let id, let encrypted):
             ReportPostDialog(kind: .post, noun: kind, encrypted: encrypted, close: close) { reason, note in
                 try await model.reportItem(id, reason: reason, note: note)

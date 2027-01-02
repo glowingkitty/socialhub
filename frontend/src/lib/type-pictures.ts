@@ -25,11 +25,16 @@ export function typePictureSrc(type: PictureType): string {
 }
 export const typePictureColour = (type: PictureType): string => PICTURES[type].colour;
 
+/** Behind white words: two of the colours take their picture's darker tone, for contrast. */
+export const topicColour = (type: PictureType): string => ({ food: "#a94f20", outdoors: "#28707a" } as Partial<Record<PictureType, string>>)[type] ?? PICTURES[type].colour;
+
 /** Interest category (interests/catalog.json) → picture. */
 const BY_INTEREST: Record<string, PictureType> = {
   crafts: "crafts", creative: "crafts", food: "food", outdoors: "outdoors", sports: "outdoors", fitness: "outdoors",
   music: "music", games: "games", tech: "tech", learning: "learning", culture: "learning",
 };
+/** The picture a category of the interest catalogue belongs to. */
+export const pictureOfCategory = (category: string): PictureType => BY_INTEREST[category] ?? "community";
 /** Words in a stored type, in the order they decide: a repair café is about repairing, not coffee. */
 const BY_WORD: [RegExp, PictureType][] = [
   [/repair|craft|\bart\b|\barts?\b|studio|atelier|werkstatt/i, "crafts"],

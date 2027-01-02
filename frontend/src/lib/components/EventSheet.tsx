@@ -133,7 +133,7 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
         {!compact ? <>
           <SheetIcon icon="tag" label={t("interests.tags")} count={form.tags.tags.length} onClick={() => setPage("tags")} />
           <SheetIcon icon="ticket" label={titles.ticket} on={form.ticket || form.external || !!form.parent} onClick={() => setPage("ticket")} />
-          <SheetIcon icon="clipboard-list" label={titles.signup} on={form.approval || !!form.questions.length} onClick={() => setPage("signup")} />
+          <SheetIcon icon="clipboard-list" label={titles.signup} on={form.approval || !!form.questions.length || form.audience === "public" && form.who === "plus"} onClick={() => setPage("signup")} />
           {!editing || form.audience === "invited" ? <SheetIcon icon="user-plus" label={titles.invite} on={form.audience === "invited"} count={form.audience === "invited" ? form.invitees.length : 0} onClick={() => setPage("invite")} /> : null}
         </> : null}
         <div className="sheet-audience" role="radiogroup" aria-label={t("events.whoCanSee")}>
@@ -180,6 +180,11 @@ export default function EventSheet({ form, onClose, preview }: { form: EventForm
     </div> : null}
 
     {page === "signup" ? <div className="form-sheet-page" data-testid="signup-settings">
+      {form.audience === "public" ? <div className="sheet-rows sheet-who" role="group" aria-labelledby={`${id}-who`}>
+        <strong id={`${id}-who`} className="sheet-label">{t("events.whoCanJoin")}</strong>
+        <SheetRow icon="users" title={t("events.joinEveryone")} note={t("events.joinEveryoneNote")} end={null} selected={form.who === "everyone"} onClick={() => form.setWho("everyone")} />
+        <SheetRow icon="sparkles" title={t("events.joinPlus")} note={t("events.joinPlusNote")} end={null} selected={form.who === "plus"} onClick={() => form.setWho("plus")} />
+      </div> : null}
       <div className="sheet-group">
         <SheetToggle icon="user-check" checked={form.approval} onChange={form.setApproval}>{t("events.confirmEveryone")}</SheetToggle>
         {!form.online && form.audience === "public" ? <SheetToggle icon="map-pin" checked={form.addressFor === "attendees"} onChange={(on) => form.setAddressFor(on ? "attendees" : "everyone")}>{t("events.addressAfterSignup")}</SheetToggle> : null}

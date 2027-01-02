@@ -38,7 +38,7 @@ import "./bars-offset.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { scrollEdges } from "#lib/scrollEdges";
 import { FILTER_SECTIONS, MAP_SECTIONS, filterPanelId, floating, setMapView } from "#lib/floating";
-import { sectionForUrl, sectionHref, testFlightInvite } from "#lib/navigation";
+import { sectionForUrl, sectionHref, startSection, testFlightInvite } from "#lib/navigation";
 import CompactNav from "./CompactNav";
 import type { Section } from "#lib/types";
 import { usePage } from "#lib/router";
@@ -138,6 +138,8 @@ import SocialContactDetail from "./SocialContactDetail";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
 import { isVisitor } from "#lib/visitor";
+import { HOME } from "#lib/home/switch";
+import { homePicks } from "#lib/home/picks";
 import { isPopulationPersonId } from "#lib/population";
 import { people as samplePeople, posts as samplePosts, events as sampleEvents, spaces as sampleSpaces } from "#lib/fixtures";
 import { FILLER_MIXED, fillerPostById } from "#lib/demo-filler";
@@ -163,12 +165,12 @@ const shellControls = ".app-shell > :is(.app-header, .nav-position, .add-fab, .f
 const edgeZone = 90;
 /** Back-button names of the sections (a detail opened from the section). */
 const SECTION_BACK_KEYS: Record<Section, MessageKey> = {
-  people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces",
+  home: "common.home", people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces",
   chats: "common.chats", add_contact: "shell.sectionAddContact", profile: "common.profile",
 };
 /** The search field's name per section ("Search people"). */
 const SECTION_SEARCH_KEYS: Record<Section, MessageKey> = {
-  people: "shell.searchPeople", posts: "shell.searchPosts", events: "shell.searchEvents", spaces: "shell.searchSpaces",
+  home: "home.search", people: "shell.searchPeople", posts: "shell.searchPosts", events: "shell.searchEvents", spaces: "shell.searchSpaces",
   chats: "shell.searchChats", add_contact: "shell.searchAddContact", profile: "shell.searchProfile",
 };
 const PANEL_LABEL_KEYS: Record<Panel["kind"], MessageKey> = {
@@ -489,7 +491,8 @@ export default function AppShell({
     goto(url.pathname + url.search + url.hash, { reset: false });
   }
 
-  const fabVisible = ["people", "posts", "events", "spaces", "chats"].includes(section) &&
+  const newHere = !!guestAccount && isVisitor();
+  const fabVisible = ["home", "people", "posts", "events", "spaces", "chats"].includes(section) &&
     (section !== "spaces" || REAL_BACKEND) && (section !== "events" || REAL_BACKEND || GATHERING_FIXTURES) &&
     !(section === "posts" && panel?.kind === "profile");
   const hasItems = !!guestAccount && (section === "people" || section === "posts" || section === "events" || section === "spaces")
@@ -678,11 +681,11 @@ export default function AppShell({
   }, [state]);
 
   function add() {
-    if (guestAccount && section !== "people" && section !== "chats") {
+    if (guestAccount && section !== "home" && section !== "people" && section !== "chats") {
       guestAccount("signup");
       return;
     }
-    if (section === "people")
+    if (section === "home" || section === "people")
       goto(sectionHref("add_contact", { preservePanel: false }));
     else if (section === "posts")
       goto(sectionHref("posts", { query: { compose: "1" } }));
@@ -733,11 +736,12 @@ export default function AppShell({
           ></CompactNav>
         </div>
         {REFINED ? <TopBar
-          landing={!!guestAccount && section === "people"}
-          onLogIn={guestAccount && section === "people" && isVisitor() ? () => guestAccount("login") : undefined}
+          landing={HOME ? newHere && section === "home" && !ui.search && !homePicks.list.length : !!guestAccount && section === "people"}
+          onLogIn={newHere && section === startSection ? () => guestAccount?.("login") : undefined}
           hidden={chromeHidden}
           inert={chromeHidden || (covered && panel?.kind === "share")}
           menuOpen={state.menuOpen}
+          back={HOME && section === "posts" && !panel ? { label: t("common.home"), onBack: () => goto(sectionHref("home", { preservePanel: false })) } : undefined}
           onMenu={phoneDetail ? undefined : () => (state.menuOpen = !state.menuOpen)}
           onShare={() => void openOwn({ kind: "share" }, "share")}
           shareOpen={panel?.kind === "share"}
@@ -1330,7 +1334,7 @@ export default function AppShell({
           inert={!fabVisible || covered}
           tabIndex={fabVisible ? undefined : -1}
           onClick={add}
-          aria-haspopup={section === "people" ? "dialog" : undefined}
+          aria-haspopup={section === "home" || section === "people" ? "dialog" : undefined}
           className={["sc-appshell", "add-fab", fabVisible ? "" : "fab-hidden"].filter(Boolean).join(" ")}
         >
           {REFINED ? <Lucide name="plus" size={26} /> : <AddGlyph />}

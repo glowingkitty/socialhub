@@ -9,8 +9,8 @@
 //     c) any other contact quiet for 2+ weeks.
 //   Slot 2 (Saturday evening): an imported contact (not on SocialHub) not nudged for 60 days.
 //
-// Inside a level the pick is spread by a hash of the week and the person, so it does not feel
-// like working down a list, yet every device computes the same pick. Any new message with a
+// Forgotten replies come first, then Home's order: close friends, people met, others, the longest
+// quiet first; every device computes the same pick. Any new message with a
 // person changes the chat's data, so the next plan drops them and the next candidate takes the
 // slot ("cancel and re-pick"). One device books (a lease in the synced state); the choices
 // (nudged, "we're in touch", "don't suggest") sync through the encrypted `preferences` record.
@@ -241,7 +241,6 @@ public enum CatchUp {
 
     /// Eligible SocialHub contacts for slot 1, best first.
     public static func contactCandidates(_ input: Input, at slotDate: Date) -> [Candidate] {
-        let week = weekKey(slotDate, calendar: input.calendar)
         let byId = Dictionary(input.people.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var best: [String: Candidate] = [:]
         for chat in input.conversations {
@@ -273,10 +272,13 @@ public enum CatchUp {
             if let old = best[personId], let oldLevel = old.level, oldLevel.rawValue <= level.rawValue { continue }
             best[personId] = candidate
         }
-        return best.values.sorted {
-            let a = ($0.level?.rawValue ?? 9, spread("\(week)|\($0.key)")), b = ($1.level?.rawValue ?? 9, spread("\(week)|\($1.key)"))
-            return a < b
+        // Home's order (crates/socialhub-home/src/catch_up.rs; Marco, 1 Jan 2027): a forgotten reply, then
+        // close friends, people met in person, other contacts; the longest quiet first.
+        func order(_ c: Candidate) -> (Int, Int, Date, String) {
+            let person = byId[c.key]
+            return (c.level == .unanswered ? 0 : 1, person?.isCloseFriend == true ? 0 : person?.connected == true ? 1 : 2, c.since ?? .distantPast, c.key)
         }
+        return best.values.sorted { order($0) < order($1) }
     }
 
     /// Eligible imported contacts for slot 2: never nudged first, then the longest ago.

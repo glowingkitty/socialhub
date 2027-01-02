@@ -8,6 +8,17 @@ extension PictureType {
         "crafts": .crafts, "creative": .crafts, "food": .food, "outdoors": .outdoors, "sports": .outdoors, "fitness": .outdoors,
         "music": .music, "games": .games, "tech": .tech, "learning": .learning, "culture": .learning,
     ]
+    /// Behind white words: two of the colours take their picture's darker tone, for contrast.
+    public var topicColour: UInt32 {
+        switch self {
+        case .food: 0xa94f20ff
+        case .outdoors: 0x28707aff
+        default: colour
+        }
+    }
+
+    /// The picture a category of the interest catalogue belongs to.
+    public static func of(interestCategory: String) -> PictureType { byInterest[interestCategory] ?? .community }
     /// Words in a stored type, in the order they decide: a repair café is about repairing, not coffee.
     private static let byWord: [(words: String, type: PictureType)] = [
         (#"repair|craft|\barts?\b|studio|atelier|werkstatt"#, .crafts),

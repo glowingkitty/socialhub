@@ -95,7 +95,7 @@ async function connectScanned(personId: string | undefined, action: "send" | "ca
   const scan = await ticketFor(personId);
   const { connectionCodes: codes, chats } = backend();
   if (!scan || !codes || !chats) throw new Error("connection_code_expired");
-  await requireLocalProfile("connect", { name: scan.name, action });
+  await requireLocalProfile("connect", { to: { name: scan.name, action } });
   // The name from their code, until their encrypted card brings it.
   social.names[scan.peer.id] ??= scan.name;
   await codes.redeem(scan.ticket, scan.token, scan.peer);

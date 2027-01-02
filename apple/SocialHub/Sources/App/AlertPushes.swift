@@ -321,6 +321,8 @@ final class AlertPushes: NSObject {
                     model.show(.chat(chat))
                 }
             }
+        case .eventRush:
+            if let event = payload.post { model.openJoinRequests(event) }
         // A like or a comment on your post: open the post.
         case .like, .comment:
             if let post = payload.post { openPost(post) }

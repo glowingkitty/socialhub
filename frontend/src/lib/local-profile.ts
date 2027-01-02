@@ -24,7 +24,9 @@ export interface Consent {
 }
 /** The action that waits for the sheet, and for whom. */
 export interface ProfileAction { name: string; action: "send" | "call" }
-export type ProfileReason = "profile" | "share" | "connect" | "chat" | "contact";
+export type ProfileReason = "profile" | "share" | "connect" | "chat" | "contact" | "event";
+/** `host`: the event has a host in the app who sees the name and picture too; `to`: what the button finishes. */
+export interface ProfileDetail { host?: boolean; to?: ProfileAction }
 
 const PROFILE_KEY = "socialhub-local-profile";
 const CONSENT_KEY = "socialhub-consent";
@@ -76,7 +78,7 @@ export const localProfile = observable({
   username: stored.username,
   consent: typeof localStorage === "undefined" ? null : read<Consent>(CONSENT_KEY),
   /** Set while the name and consent sheet is open. */
-  prompt: null as null | { reason: ProfileReason; renewal: boolean; /** What the button finishes ("Send to Lena"). */ to?: ProfileAction },
+  prompt: null as null | { reason: ProfileReason; renewal: boolean; host?: boolean; /** What the button finishes ("Send to Lena"). */ to?: ProfileAction },
   /** The face picture just given, until the private profile has it; never stored here. */
   picture: null as Blob | null,
 });
@@ -110,9 +112,9 @@ let waiting: { resolve: () => void; reject: (error: Error) => void }[] = [];
  * Resolves once a name exists and the current documents are accepted. Opens the sheet when
  * needed; rejects with `profile_required` if it is dismissed.
  */
-export function requireLocalProfile(reason: ProfileReason, to?: ProfileAction): Promise<void> {
+export function requireLocalProfile(reason: ProfileReason, { host, to }: ProfileDetail = {}): Promise<void> {
   if (hasLocalProfile()) return Promise.resolve();
-  localProfile.prompt ??= { reason, renewal: !!localProfile.name && !!localProfile.consent, to };
+  localProfile.prompt ??= { reason, host, to, renewal: !!localProfile.name && !!localProfile.consent };
   return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
 }
 

@@ -14,6 +14,7 @@ import "./CompactNav.css";
 import { usePage } from "#lib/router";
 import type { Section } from "#lib/types";
 import { sectionHref } from "#lib/navigation";
+import { TABS } from "#lib/home/switch";
 import { openPanel, switchTab } from "#lib/panels";
 import Icon from "./Icon";
 import NavBadge from "./NavBadge";
@@ -26,13 +27,13 @@ interface Props {
   onMenu: () => void;
   onShare: () => void;
 }
-const SECTION_KEYS = { people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats" } as const;
+const SECTION_KEYS = { home: "common.home", people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats" } as const;
 export default function CompactNav(props: Props) {
   useStore();
   const page = usePage();
   const { active, palette = "terracotta", onMenu, onShare } = props;
   let openRef = useLocalValue(false);
-  const items = ["people", "posts", "events", "spaces", "chats"] as const;
+  const items = TABS;
   const time = formatTime(Date.now(), { hour: "numeric", minute: "2-digit" });
   return (
     <>

@@ -12,6 +12,7 @@ extension AppModel {
             switch self {
             case .section(let section):
                 switch section {
+                case .home: L10n.Home.search
                 case .people: L10n.Shell.searchPeople
                 case .posts: L10n.Shell.searchPosts
                 case .events: L10n.Shell.searchEvents
@@ -31,7 +32,7 @@ extension AppModel {
         if case .person(let personId)? = topRoute { id = personId }
         else if topRoute?.isOwnProfile == true || (topRoute == nil && section == .profile) { id = "me" }
         else {
-            guard topRoute == nil, AppSection.tabs.contains(section) else { return nil }
+            guard topRoute == nil, section.isOverview else { return nil }
             return .section(section)
         }
 

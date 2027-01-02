@@ -224,6 +224,39 @@ Owner decision (7 Dec 2026, misuse fix 6, `docs/reports/misuse-threat-assessment
 - Maps: OpenStreetMap (web, a dashed Leaflet circle) and MapKit (Apple, `MapCircle`) draw the same
   circle; a hidden place has no "open in Maps" link.
 
+### Who can join, and the rush guard
+
+Owner decisions, 1 Jan 2027. Code: `crates/socialhub-server/src/event_guard.rs`, tests
+`tests/event_rush.rs`.
+
+- **Who can join** (`event_joining.who`): `everyone`, guests too (default, also for events from
+  before), or `plus`: people with Plus, and guests the host has met (403 `event_plus_only` for
+  others). The host sets it with a new event (`event_who` beside the signed post; the core takes
+  it from `who_can_join` in the item) and changes it at any time (`PUT /events/{id}/joining {who}`;
+  `GET` returns `{who, waiting, rush_until}`). Nobody who is in, or already waits, is removed.
+  Every event view carries `who_can_join`.
+- **Rush guard**: a *new guest* is a guest whose profile is younger than 24 hours and whom the
+  host has not met. Once more than 20 new guests join one event within an hour, further new guests
+  wait for the host (the same `approval: pending` as above: not going, no hidden address) until an
+  hour has passed since the last join above the number. People with Plus, other accounts, people
+  the host has met and older guests never wait because of the guard. Numbers:
+  `limits.event_guard` (`new_guest_hours`, `new_guests`, `window_minutes`, `max_new_guests`,
+  `notice_minutes`).
+- **Parallel requests**: each join takes the lock on the event's `event_joining` row, so joins
+  count one after the other. `event_guest_joins` keeps each new guest's join by account when they
+  leave; leaving frees no place, coming back counts once, and someone who was let in does not wait
+  on coming back. Rows go after about a day.
+- **Host**: one in-app notice (`rush`, with the number of people waiting, no names) and one push at
+  once, then at most one an hour per event while more people ask (the worker sends it). No
+  `signup` notice per person during a rush.
+- **Deciding together** (`POST /events/{id}/attendees/decide {accounts, decision, who?}`, at most
+  5,000 ids): decides exactly the requests the host saw that still wait; later ones stay. `who`
+  changes who can join in the same transaction. After accepting, joins count from zero and the
+  event's number doubles (at most `max_new_guests`).
+- **Asking again**: people declined together (`declined_in_bulk`) may ask again once the event is
+  open again: the host set it back to `everyone`, or, when it stayed open, the rush is over and an
+  hour has passed (`rsvp.may_ask_again`). Someone declined alone stays declined.
+
 ### Sign-ups: approval and questions
 
 - `signup: {approval?: bool, questions?: [{id, text, required}]}` in the event payload (at most 10

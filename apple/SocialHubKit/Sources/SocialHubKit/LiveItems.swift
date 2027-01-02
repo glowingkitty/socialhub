@@ -149,8 +149,9 @@ extension LiveSession {
     }
 
     /// Going, interested, not going; nil leaves. The event's counts update in place.
+    /// Without an account: going or not, for public events (the star is kept in an account).
     public func rsvp(_ id: String, status: RsvpStatus?) async throws {
-        guard phase == .signedIn else { throw CoreError.accountRequired }
+        guard phase == .signedIn || (phase == .guest && status != .interested) else { throw CoreError.accountRequired }
         // Interested is private (never sent to the server); not going and leaving clear it.
         if status == .interested {
             try await setInterested(id, true, listing: isListing(id))
@@ -173,7 +174,7 @@ extension LiveSession {
     /// Sign up ("going") with the event's form; the core seals the answers to the host (web
     /// real.ts `events.signup`).
     public func signup(_ id: String, answers: [String: String]) async throws {
-        guard phase == .signedIn else { throw CoreError.accountRequired }
+        guard phase == .signedIn || phase == .guest else { throw CoreError.accountRequired }
         let result = try await call("event_signup", ["id": .string(id), "answers": .object(answers.mapValues { .string($0) })])
         try await applyRsvp(id, result)
     }
@@ -203,6 +204,28 @@ extension LiveSession {
         let account = person.hasPrefix(LiveMirror.personPrefix) ? String(person.dropFirst(LiveMirror.personPrefix.count)) : person
         _ = try await call("event_decide", ["id": .string(id), "account": .string(account), "decision": .string(accepted ? "accepted" : "declined")])
         try? await refreshEvents()
+    }
+
+    /// Accepts or declines exactly these people together; with `who`, the host's setting changes in the same step.
+    @discardableResult
+    public func decideSignups(_ id: String, people: [String], accepted: Bool, who: WhoCanJoin? = nil) async throws -> EventJoining {
+        let accounts = people.map { $0.hasPrefix(LiveMirror.personPrefix) ? String($0.dropFirst(LiveMirror.personPrefix.count)) : $0 }
+        var args: [String: JSONValue] = ["id": .string(id), "accounts": .array(accounts.map { .string($0) }),
+                                         "decision": .string(accepted ? "accepted" : "declined")]
+        if let who { args["who"] = .string(who.rawValue) }
+        let result = try await call("event_decide_all", .object(args))
+        try? await refreshEvents()
+        return EventJoining(result)
+    }
+
+    /// Who can join; with `who`, changed first (only the host's own events).
+    public func eventJoining(_ id: String, who: WhoCanJoin? = nil) async throws -> EventJoining {
+        let setting = EventJoining(try await call("event_joining", who.map { ["id": .string(id), "who": .string($0.rawValue)] } ?? ["id": .string(id)]))
+        if who != nil, let index = events?.firstIndex(where: { $0.id == id }) {
+            events?[index].whoCanJoin = setting.who
+            onChange?()
+        }
+        return setting
     }
 
     /// The event's calendar file, written by the core: `(ics, filename)`.

@@ -5973,6 +5973,7 @@ dependencies = [
  "serde_json",
  "socialhub-client-core",
  "socialhub-face",
+ "socialhub-home",
  "socialhub-signal-import-bridge",
  "socialhub-vad",
  "socialhub-web-core",
@@ -6075,6 +6076,16 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tract-onnx",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "socialhub-home"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
  "wasm-bindgen",
 ]
 

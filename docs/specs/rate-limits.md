@@ -27,7 +27,9 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | Events created (`POST /posts` with `kind: event`, any audience) | not allowed | 3/min, 10/h, 20/day | — | `event_rate_limited` |
 | Projects created (`POST /posts` with `kind: project`, any audience) | not allowed | 3/min, 10/h, 20/day | — | `project_rate_limited` |
 | Event and project edits (`PUT /items/{id}`; each public edit is checked again) | not allowed | 10/min, 60/h, 200/day | — | `item_edit_rate_limited` |
-| RSVP changes (`PUT /events/{id}/rsvp`) | 10/min, 60/h, 200/day | 30/min, 300/h, 1,000/day | — | `rsvp_rate_limited` |
+| RSVP changes (`PUT /events/{id}/rsvp`) | 10/min, 60/h, 200/day | 30/min, 300/h, 1,000/day | 30/min, 300/h, 1,000/day | `rsvp_rate_limited` |
+| New public events a guest joins (`PUT /events/{id}/rsvp`) | 3 in 7 days | — | — | `guest_event_limit` |
+| New guests joining one event ([rush guard](events-projects.md#who-can-join-and-the-rush-guard)) | 20/h per event, then they wait for the host | — | — | — |
 | Group chats created (`POST /chats` with `kind: group`) | not allowed | 3/min, 10/h, 20/day | — | `group_rate_limited` |
 | Group names checked (`POST /chats/group-name/check`) | not allowed | 10/min, 60/h, 200/day | — | `group_check_rate_limited` |
 | Group invite links: writes (make, reset, settings, turn off) | not allowed | 10/min, 30/h, 100/day | — | `group_link_rate_limited` |

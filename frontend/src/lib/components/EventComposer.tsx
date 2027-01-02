@@ -15,7 +15,7 @@ import { REFINED } from "#lib/refined";
 import EventSheet from "./EventSheet";
 import EventSpacePicker from "./EventSpacePicker";
 import { useStore } from "#lib/store";
-import type { AddressVisibility, EventBody, EventItem, EventSignup, ItemAudience, SignupQuestion, SpaceItem } from "#lib/types";
+import type { AddressVisibility, EventBody, EventItem, EventSignup, ItemAudience, SignupQuestion, SpaceItem, WhoCanJoin } from "#lib/types";
 import {
   ADDRESS_CHOICES, EVENT_AUDIENCES, MAX_QUESTION, MAX_QUESTIONS, fromRfc3339, itemError, localTimeZone, questionId, toRfc3339, validHttps,
 } from "#lib/gatherings";
@@ -149,6 +149,7 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
   // New events keep the address for people who sign up; existing ones keep their choice.
   const [addressFor, setAddressFor] = useState<AddressVisibility>(preview?.addressFor ?? (event ? body?.place?.visibility ?? "everyone" : "attendees"));
   const signup = preview?.signup ?? body?.signup;
+  const [who, setWho] = useState<WhoCanJoin>(event?.whoCanJoin ?? "everyone");
   const [approval, setApproval] = useState(!!signup?.approval);
   const [questions, setQuestions] = useState<SignupQuestion[]>(signup?.questions ?? []);
   const [invitees, setInvitees] = useState<string[]>(event?.invitees ?? []);
@@ -230,6 +231,8 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
       ...(parent ? { parent_event_id: parent } : {}),
       ...(ticket ? { ticket_required: true } : {}),
       ...(online ? { online: { url: onlineUrl.trim() } } : { place: { ...placeAt(space!), ...(audience === "public" ? { visibility: addressFor } : {}) } }),
+      // Private events are open to their audience; the choice is for public ones, and only sent when it changes.
+      ...(audience === "public" && who !== (event?.whoCanJoin ?? "everyone") ? { who_can_join: who } : {}),
       ...(approval || form.length ? { signup: { approval, questions: form } } : {}),
       ...(external ? { external: { url: externalUrl.trim() } } : {}),
       ...(tags.tags.length ? { interests: tags.tags } : {}),
@@ -272,7 +275,7 @@ function useEventForm({ event, onClose, onSaved, onOpenExisting, preview, prefil
   return {
     page, setPage, event, editing, compact, note: prefill?.note, step, setStep, title, setTitle, text, setText, startDate, setStartDate, startTime, setStartTime, endDate, setEndDate, endTime, setEndTime,
     zone, parent, setParent, parentEvents, ticket, setTicket, online, setOnline, onlineUrl, setOnlineUrl, space, setSpace, tags, external, setExternal, externalUrl, setExternalUrl,
-    audience, setAudience, invitees, setInvitees, connections, addressFor, setAddressFor, approval, setApproval, questions, setQuestions, media, setMedia, busy, setBusy, saving,
+    audience, setAudience, invitees, setInvitees, connections, addressFor, setAddressFor, who, setWho, approval, setApproval, questions, setQuestions, media, setMedia, busy, setBusy, saving,
     status: progressText(progress), error, setError, similar, openExisting, submit,
   };
 }

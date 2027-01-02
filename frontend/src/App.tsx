@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import AppShell from "#lib/components/AppShell";
+import HomePage from "#lib/pages/HomePage";
 import PeoplePage from "#lib/pages/PeoplePage";
 import GuestBrowse from "#lib/pages/GuestBrowse";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -20,6 +21,7 @@ import EventsPage from "#lib/pages/EventsPage";
 import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
 import ContactRecovery from "#lib/components/ContactRecovery";
+import { HostRequestsHost } from "#lib/components/HostRequests";
 import IncomingShareHost from "#lib/components/IncomingShareHost";
 import SignalImportPage from "#lib/pages/SignalImportPage";
 import AddContactPage from "#lib/pages/AddContactPage";
@@ -57,6 +59,7 @@ function Screen({ section }: { section: Section }) {
   const guestAccount = useGuestAccount();
   // A scanned code opens over an empty page: no start page, and none of its pictures and requests, behind it.
   if (guestAccount && section === "people" && connectionScan.link && connectionScan.code) return null;
+  if (section === "home") return <HomePage />;
   if (guestAccount && section !== "add_contact" && section !== "chats") return <GuestBrowse section={section} onSignup={() => guestAccount("signup")} />;
   switch (section) {
     case "people":
@@ -281,6 +284,7 @@ export default function App() {
         </BottomSheet>}
         {/* Shared from another app to the installed web app (docs/specs/share-extension.md). */}
         <IncomingShareHost />
+        <HostRequestsHost />
       </>
     );
   }

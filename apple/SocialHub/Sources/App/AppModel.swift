@@ -131,7 +131,7 @@ final class AppModel: DemoStateHolder {
     var pendingVideoMessage: String?
 
     /// The visible bottom-bar section or full-screen route (add contact, own profile).
-    private(set) var section: AppSection = .people
+    private(set) var section: AppSection = .start
     /// +1 when the last switch moved right in the bottom bar, -1 when left (slide direction).
     private(set) var sectionDirection: Int = 1
     /// Per-section stacks of detail pages.
@@ -157,6 +157,8 @@ final class AppModel: DemoStateHolder {
     /// Where you are shown to people you've met, on this device (AppModel+Location.swift).
     var ownLocation = ProcessInfo.processInfo.arguments.contains("-SHResetOwnLocation")
         ? OwnLocation.Stored() : OwnLocation.Stored.load(PrivatePrefs.shared.data(forKey: OwnLocation.storageKey))
+    /// What Home shows and what was picked there (Features/Home).
+    let home = HomeStore()
     /// Check-ins: settings, own check-ins, "At 40C3 now" (Features/Checkins).
     var checkins = CheckinState()
     var postsGrid = false
@@ -679,6 +681,7 @@ final class AppModel: DemoStateHolder {
     var currentRoutes: [Route] { routes[paneOwner] ?? [] }
     func hasSectionItems(_ section: AppSection) -> Bool {
         switch section {
+        case .home: true
         case .people: !allPeople.isEmpty || !PrivateMessengers.ownContacts(state.contacts, people: allPeople).isEmpty
         case .posts: !visiblePosts(filter: .all, audience: .all, searchOverride: "").isEmpty || (showsPublicPreview && publicPreview?.posts.isEmpty == false)
         case .events: !state.events.isEmpty
@@ -724,7 +727,7 @@ final class AppModel: DemoStateHolder {
     func select(_ next: AppSection, retainPane: Bool = false) {
         guard next != section else { return }
         tabPane.switchTab(from: section, to: next, keepVisible: retainPane) { routes[$0]?.isEmpty == false }
-        returningToTab = AppSection.tabs.contains(next)
+        returningToTab = next.isOverview
         let direction = section.direction(to: next)
         if direction != 0 { sectionDirection = direction }
         overlay = .none
@@ -734,7 +737,7 @@ final class AppModel: DemoStateHolder {
     var sectionTopRequests: [AppSection: Int] = [:]
 
     func reselectTab() {
-        guard AppSection.tabs.contains(section) else { return }
+        guard section.isOverview else { return }
         if topRoute != nil {
             // The wide pane may belong to another tab. Reset only this tab's stack.
             routes[section] = []
@@ -855,9 +858,9 @@ final class AppModel: DemoStateHolder {
             return
         }
         guard let destination = OwnPostDestination(url: url) else { return }
-        if let fragment = url.fragment, let origin = AppSection(rawValue: fragment), AppSection.tabs.contains(origin) {
+        if let fragment = url.fragment, let origin = AppSection(rawValue: fragment), origin.isOverview {
             select(origin)
-        } else if !AppSection.tabs.contains(section) || (section == .people && topRoute == nil) {
+        } else if !section.isOverview || (section == .start && topRoute == nil) {
             select(.posts)
         }
         openOwnPost(destination)

@@ -137,12 +137,14 @@ struct EventPlacePage: View {
 }
 
 struct EventSignupPage: View {
+    @Environment(\.theme) private var theme
     @Bindable var form: EventForm
 
     private var publicPlace: Bool { !form.online && form.audience == .everyone }
 
     var body: some View {
         VStack(spacing: 18) {
+            if form.audience == .everyone { whoCanJoin }
             RefinedFormGroup {
                 RefinedFormSwitch(icon: .userCheck, title: L10n.Events.confirmEveryone, identifier: "event-approval", isOn: form.approval) { form.approval = $0 }
                 if publicPlace {
@@ -165,6 +167,20 @@ struct EventSignupPage: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("signup-settings")
+    }
+
+    private var whoCanJoin: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.Events.whoCanJoin).font(.lexend(15, .semibold)).foregroundStyle(theme.ink)
+                .padding(.leading, 6)
+                .accessibilityAddTraits(.isHeader)
+            RefinedFormRow(icon: .users, title: L10n.Events.joinEveryone, note: L10n.Events.joinEveryoneNote, end: nil,
+                           selected: form.who == .everyone, identifier: "event-who-everyone") { form.who = .everyone }
+            RefinedFormRow(icon: .sparkles, title: L10n.Events.joinPlus, note: L10n.Events.joinPlusNote, end: nil,
+                           selected: form.who == .plus, identifier: "event-who-plus") { form.who = .plus }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L10n.Events.whoCanJoin)
     }
 }
 

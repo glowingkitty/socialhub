@@ -131,7 +131,7 @@ public enum ItemCopy {
         rsvp.map { L10n.Events.rsvpSummary(going: "\($0.going)") }
     }
 
-    public static func notice(_ kind: ItemNoticeKind, title: String) -> String {
+    public static func notice(_ kind: ItemNoticeKind, title: String, count: Int? = nil) -> String {
         switch kind {
         case .invited: L10n.Events.noticeInvited(title: title)
         case .changed: L10n.Events.noticeChanged(title: title)
@@ -139,6 +139,7 @@ public enum ItemCopy {
         case .signup: L10n.Events.noticeSignup(title: title)
         case .accepted: L10n.Events.noticeAccepted(title: title)
         case .declined: L10n.Events.noticeDeclined(title: title)
+        case .rush: L10n.Events.noticeRush(count: count ?? 1, title: title)
         }
     }
 
@@ -204,6 +205,7 @@ public enum ItemCopy {
         ("host_only", L10n.Events.errorHostOnly),
         ("answers_required", L10n.Events.errorAnswersRequired),
         ("answer_too_long", L10n.Events.errorAnswerTooLong),
+        ("event_plus_only", L10n.Events.errorPlusOnly),
         ("signup_declined", L10n.Events.errorSignupDeclined),
         ("address_choice_public_only", L10n.Events.errorAddressChoicePublic),
         ("question_required", L10n.Events.errorQuestionRequired),
@@ -344,7 +346,7 @@ public enum ItemValidation {
 
 // MARK: Notices
 
-public enum ItemNoticeKind: String, Codable, Sendable { case invited, changed, cancelled, signup, accepted, declined }
+public enum ItemNoticeKind: String, Codable, Sendable { case invited, changed, cancelled, signup, accepted, declined, rush }
 
 public struct ItemNotice: Equatable, Identifiable, Sendable {
     public var id: String
@@ -352,8 +354,10 @@ public struct ItemNotice: Equatable, Identifiable, Sendable {
     public var kind: ItemNoticeKind
     public var title: String?
     public var seen: Bool
-    public init(id: String, postId: String, kind: ItemNoticeKind, title: String? = nil, seen: Bool = false) {
-        self.id = id; self.postId = postId; self.kind = kind; self.title = title; self.seen = seen
+    /// `rush`: how many people wait for the host.
+    public var count: Int?
+    public init(id: String, postId: String, kind: ItemNoticeKind, title: String? = nil, seen: Bool = false, count: Int? = nil) {
+        self.id = id; self.postId = postId; self.kind = kind; self.title = title; self.seen = seen; self.count = count
     }
 }
 
@@ -366,10 +370,39 @@ public struct ItemAttendee: Equatable, Identifiable, Sendable {
     /// The sign-up form's answers by question id, opened on the host's device.
     public var answers: [String: String]
     public var answersUnreadable: Bool
+    /// Joined without an account.
+    public var guest: Bool
+    /// When they answered.
+    public var at: Date?
     public init(id: String, name: String, status: RsvpStatus, approval: SignupApproval? = nil,
-                answers: [String: String] = [:], answersUnreadable: Bool = false) {
+                answers: [String: String] = [:], answersUnreadable: Bool = false, guest: Bool = false, at: Date? = nil) {
+        self.guest = guest; self.at = at
         self.id = id; self.name = name; self.status = status
         self.approval = approval; self.answers = answers; self.answersUnreadable = answersUnreadable
+    }
+}
+
+/// The host's setting and the state of the rush guard (`event_joining`).
+public struct EventJoining: Equatable, Sendable {
+    public var who: WhoCanJoin
+    public var waiting: Int
+    public init(who: WhoCanJoin, waiting: Int = 0) { self.who = who; self.waiting = waiting }
+    init(_ view: JSONValue) {
+        self.init(who: view["who"].string.flatMap(WhoCanJoin.init(rawValue:)) ?? .everyone, waiting: view["waiting"].int ?? 0)
+    }
+}
+
+/// What the host's list of people who want to join shows (web HostRequests.tsx).
+public enum HostRequestsList {
+    /// Shown before "Show all".
+    public static let first = 3
+    /// Those still waiting, latest first.
+    public static func waiting(_ people: [ItemAttendee]) -> [ItemAttendee] {
+        people.filter { $0.approval == .pending }.sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
+    }
+    public static func title(_ people: [ItemAttendee]) -> String {
+        if people.isEmpty { return L10n.Events.requestsNone }
+        return people.allSatisfy(\.guest) ? L10n.Events.requestsGuests(count: people.count) : L10n.Events.requestsPeople(count: people.count)
     }
 }
 
@@ -418,7 +451,8 @@ public enum ItemViews {
         for (key, value) in a["answers"].object ?? [:] { if let text = value.string { answers[key] = text } }
         return ItemAttendee(id: p.id, name: p.name, status: status,
                             approval: a["approval"].string.flatMap(SignupApproval.init(rawValue:)),
-                            answers: answers, answersUnreadable: a["answers_unreadable"].bool == true)
+                            answers: answers, answersUnreadable: a["answers_unreadable"].bool == true,
+                            guest: a["guest"].bool == true, at: ItemDates.date(a["updated_at"].string))
     }
 
     /// One event view (`events`, `event_get`, `author_items`) → the card/detail item (web `toEventItem`).
@@ -470,6 +504,7 @@ public enum ItemViews {
         item.cover = cover
         item.ai = ai(view)
         item.status = status(view)
+        item.whoCanJoin = view["who_can_join"].string.flatMap(WhoCanJoin.init(rawValue:))
         item.moderationReason = item.status == nil ? nil : view["moderation"]["reason"].text
         item.interests = body.interests ?? []
         item.live = true
@@ -503,7 +538,7 @@ public enum ItemViews {
         (result["notices"].array ?? []).compactMap { n in
             guard let id = n["id"].text, let post = n["post_id"].text,
                   let kind = n["kind"].string.flatMap(ItemNoticeKind.init(rawValue:)) else { return nil }
-            return ItemNotice(id: id, postId: post, kind: kind, title: n["title"].text, seen: n["seen"].bool ?? false)
+            return ItemNotice(id: id, postId: post, kind: kind, title: n["title"].text, seen: n["seen"].bool ?? false, count: n["count"].int)
         }
     }
 

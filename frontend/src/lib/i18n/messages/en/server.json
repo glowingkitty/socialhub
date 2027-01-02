@@ -91,5 +91,6 @@
   "monthLong12": "December",
   "securityPasskeyRemoved": "A passkey was removed from your account: {device}, {time}. Not you? Open Settings > Security.",
   "securityBackupCodesChanged": "Your backup codes were replaced: {device}, {time}. Not you? Open Settings > Security.",
-  "securityBackupCodeUsed": "A backup code was used to reset your password: {device}, {time}. Not you? Open Settings > Security."
+  "securityBackupCodeUsed": "A backup code was used to reset your password: {device}, {time}. Not you? Open Settings > Security.",
+  "pushEventRush": "New guests are waiting to join your event: {count}"
 }

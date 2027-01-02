@@ -256,6 +256,7 @@
   "localReasonConnect": "Add your name before you connect with someone.",
   "localReasonChat": "Add your name before you start chatting.",
   "localReasonContact": "Add your name before you save contacts.",
+  "localReasonEvent": "So we know what to call you at the event.",
   "localConsentError": "Accept the Terms of Use and the Privacy Policy to continue.",
   "localMoreLegal": "See also the <guidelines>Community Guidelines</guidelines> and the <imprint>Imprint</imprint>.",
   "usernameTooShort": "Use at least 3 characters.",

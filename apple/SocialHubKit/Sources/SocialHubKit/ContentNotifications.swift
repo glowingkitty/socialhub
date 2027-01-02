@@ -58,6 +58,8 @@ public enum NotificationKind: String, Sendable, CaseIterable {
     case connectionRequest = "connection_request"
     case messageRequest = "message_request"
     case groupJoinRequest = "group_join_request"
+    /// Many guests want to join the host's event (the number, no names).
+    case eventRush = "event_rush"
     case test
 }
 

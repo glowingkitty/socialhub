@@ -7,8 +7,9 @@ catches forgotten replies and contacts that went quiet, without nagging.
 
 - **At most two a week, one person each**, on a local evening: slot 1 on Tuesday 18:30, slot 2 on
   Saturday 17:30. A slot without a candidate stays empty that week. Never at night.
-- **Slot 1, a SocialHub contact**, by level (a small deterministic spread by week and person
-  inside each level, so it doesn't feel like a list; every device gets the same pick):
+- **Slot 1, a SocialHub contact**: a forgotten reply (a) first, then Home's order (Marco, 1 Jan 2027,
+  docs/specs/home.md): close friends, people met in person, other contacts, the longest quiet first.
+  Every device gets the same pick.
   a) a 1:1 chat where they wrote last and you never replied, after 3 days;
   b) someone you met in person whose chat has been quiet for 2+ weeks;
   c) any other contact quiet for 2+ weeks.

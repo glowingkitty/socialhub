@@ -16,6 +16,7 @@ import CatalogRemoval from "./CatalogRemoval";
 import ConferenceChanges from "./ConferenceChanges";
 import DummyLabel, { DummyHint } from "./DummyLabel";
 import EventComposer from "./EventComposer";
+import { showRequests } from "#lib/host-requests";
 import { AudienceBadge, EventActions, EventLinks, EventRsvp, addEventToCalendar, hiddenAddressText, rsvpSummary } from "./EventDetailParts";
 import EventSchedule from "./EventSchedule";
 import GatheringCard from "./GatheringCard";
@@ -157,6 +158,8 @@ export default function EventOpen({ event, sessions, hasConference, interested, 
         start: own && !sample && event.body ? <RoundButton icon="pencil" label={t("events.editEvent")} tone="soft" size={60} iconSize={26} onClick={() => setEditing(true)} /> : undefined,
         end: event.dummy ? null : <GatheringShare kind="event" id={event.id} audience={event.audience} authorId={event.hostId} own={event.own || event.hostId === demo.me.id} round />,
       }} />
+      {own && event.rsvp?.pending ? <button type="button" className="friends-pill host-requests-open" onClick={() => showRequests(event.id)}>
+        <Lucide name="user-plus" size={20} />{t("events.requestsPeople", { count: event.rsvp.pending })}</button> : null}
       {event.dummy ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
       {!event.listingSource ? <AudienceBadge event={event} /> : null}
       {event.status && event.moderationReason ? <p className="opened-note">{event.moderationReason}</p> : null}

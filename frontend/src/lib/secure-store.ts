@@ -389,6 +389,12 @@ export const PRIVATE_PREF_KEYS = [
   "socialhub-lockdown-v1",
   // Settings → Appearance → Default maps app (lib/maps-app.ts).
   "socialhub-maps-app",
+  // Home (lib/home): what it last showed, which posts were seen there, and the interests picked there.
+  "socialhub-home-v1",
+  "socialhub-home-seen-v1",
+  "socialhub-home-picks-v1",
+  // Events joined without an account (lib/guest-joins.ts).
+  "socialhub-guest-joins-v1",
   // The public demo build (fixtures, but people type their own contacts, notes and places into it).
   "socialhub-ui-demo-v1",
   "socialhub.demoOwnProfile",

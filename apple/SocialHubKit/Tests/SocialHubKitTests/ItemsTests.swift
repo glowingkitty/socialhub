@@ -361,6 +361,47 @@ final class ItemsLiveTests: XCTestCase {
         XCTAssertEqual(bridge.args(of: "event_decide")?["decision"], "accepted")
     }
 
+    func testAGuestJoinsAfterTheDeviceIsRegistered() async throws {
+        let bridge = FakeBridge()
+        bridge.items = [Self.coreEvent()]
+        let store = LocalProfileStore(defaults: UserDefaults(suiteName: "ItemsTests-\(UUID().uuidString)")!)
+        store.accept(name: "robin")
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
+        let live = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+        try await live.connectDevice(.event)
+        XCTAssertEqual(live.phase, .guest)
+        try await live.rsvp("ev1", status: .going)
+        XCTAssertEqual(bridge.args(of: "event_rsvp")?["status"], "going")
+        XCTAssertLessThan(try XCTUnwrap(bridge.ops().firstIndex(of: "guest_connect")), try XCTUnwrap(bridge.ops().firstIndex(of: "event_rsvp")))
+        do {
+            try await live.rsvp("ev1", status: .interested)
+            XCTFail("the star is kept in an account")
+        } catch { XCTAssertEqual(CoreErrors.code(error), CoreError.accountRequired.code) }
+    }
+
+    func testTheHostDecidesAboutEveryoneOnTheList() async throws {
+        let bridge = FakeBridge()
+        bridge.items = [Self.coreEvent()]
+        bridge.attendeeList = [
+            ["id": "g1", "username": "robin", "status": "going", "approval": "pending", "guest": true, "updated_at": "2027-01-01T10:00:00Z"],
+            ["id": "g2", "username": "elif", "status": "going", "approval": "pending", "guest": true, "updated_at": "2027-01-01T10:05:00Z"],
+            ["id": "p4", "username": "lea", "status": "going", "approval": "accepted"],
+        ]
+        let live = try await signedIn(bridge)
+        try await live.refreshEvents()
+        let waiting = HostRequestsList.waiting(try await live.attendees("ev1"))
+        XCTAssertEqual(waiting.map(\.name), ["elif", "robin"], "only those who wait, latest first")
+        XCTAssertEqual(HostRequestsList.title(waiting), "2 guests want to join")
+        try await live.decideSignups("ev1", people: waiting.map(\.id), accepted: false, who: .plus)
+        let args = try XCTUnwrap(bridge.args(of: "event_decide_all"))
+        XCTAssertEqual(args["accounts"], ["g2", "g1"], "exactly the people on the list")
+        XCTAssertEqual(args["decision"], "declined")
+        XCTAssertEqual(args["who"], "plus")
+        _ = try await live.eventJoining("ev1", who: .plus)
+        XCTAssertEqual(bridge.args(of: "event_joining")?["who"], "plus")
+        XCTAssertEqual(ItemViews.json(EventBody(title: "A", text: "", startsAt: "", endsAt: "", timezone: "", whoCanJoin: .plus))["who_can_join"], "plus")
+    }
+
     func testSavingAnInvitedEventSendsTheCoreArgs() async throws {
         let bridge = FakeBridge()
         let live = try await signedIn(bridge)

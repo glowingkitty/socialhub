@@ -412,6 +412,8 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var ai: Bool? = nil
     /// An own item's server state other than published (PostStatus raw value).
     public var status: String? = nil
+    /// The host's choice for a public event (nil: everyone).
+    public var whoCanJoin: WhoCanJoin? = nil
     public var moderationReason: String? = nil
     /// From the live core: never written to the demo JSON.
     public var live: Bool? = nil
@@ -876,6 +878,9 @@ public struct EventPlace: Codable, Hashable, Sendable {
 }
 
 /// The body of an event as the core stores it (encrypted for private audiences).
+/// Who can join a public event: everyone, guests too, or people with Plus and the guests the host has met.
+public enum WhoCanJoin: String, Codable, Hashable, Sendable { case everyone, plus }
+
 public struct EventBody: Codable, Hashable, Sendable {
     public var title: String
     public var text: String
@@ -889,14 +894,19 @@ public struct EventBody: Codable, Hashable, Sendable {
     public var signup: EventSignup?
     public var parentEventId: String?
     public var ticketRequired: Bool?
+    /// Only sent when the host changes it; the server keeps it beside the event, never in the stored body.
+    public var whoCanJoin: WhoCanJoin?
     enum CodingKeys: String, CodingKey {
         case title, text, timezone, place, online, external, interests, signup
         case startsAt = "starts_at", endsAt = "ends_at", parentEventId = "parent_event_id", ticketRequired = "ticket_required"
+        case whoCanJoin = "who_can_join"
     }
     public init(title: String, text: String, startsAt: String, endsAt: String, timezone: String,
                 place: EventPlace? = nil, online: ItemLink? = nil, external: ItemLink? = nil, interests: [String]? = nil,
-                signup: EventSignup? = nil, parentEventId: String? = nil, ticketRequired: Bool? = nil) {
+                signup: EventSignup? = nil, parentEventId: String? = nil, ticketRequired: Bool? = nil,
+                whoCanJoin: WhoCanJoin? = nil) {
         self.ticketRequired = ticketRequired
+        self.whoCanJoin = whoCanJoin
         self.title = title; self.text = text; self.startsAt = startsAt; self.endsAt = endsAt; self.timezone = timezone
         self.place = place; self.online = online; self.external = external; self.interests = interests; self.signup = signup; self.parentEventId = parentEventId
     }
@@ -1003,14 +1013,22 @@ public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
 
 /// Top-level sections, in the bottom bar order, plus the two full-screen routes.
 public enum AppSection: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
-    case people, posts, events, spaces, chats
+    case home, people, posts, events, spaces, chats
     case addContact = "add_contact"
     case profile
     public var id: String { rawValue }
-    /// The five bottom-bar sections, in order (web `sectionOrder`).
-    public static let tabs: [AppSection] = [.people, .posts, .events, .spaces, .chats]
+    /// The five bottom-bar sections, first one first (web `TABS`). With Home, all posts are one tap away from it.
+    public static let tabs: [AppSection] = HomeSwitch.isOn ? [.home, .people, .events, .spaces, .chats] : [.people, .posts, .events, .spaces, .chats]
+    /// Where the app starts.
+    public static var start: AppSection { tabs[0] }
+    /// A section of its own with the bar below it: every tab, and Posts also when it has none.
+    public var isOverview: Bool { Self.tabs.contains(self) || self == .posts }
+    /// The tab that is lit while this section shows.
+    public var tab: AppSection { self == .posts && HomeSwitch.isOn ? .home : self }
+    private static let order: [AppSection] = [.home, .people, .posts, .events, .spaces, .chats]
     public var title: String {
         switch self {
+        case .home: L10n.Common.home
         case .people: L10n.Common.people
         case .posts: L10n.Common.posts
         case .events: L10n.Common.events
@@ -1022,7 +1040,7 @@ public enum AppSection: String, Codable, Hashable, Sendable, CaseIterable, Ident
     }
     /// +1 when `to` is to the right of `self` in the bottom bar, -1 when left, 0 otherwise (web `sectionDirection`).
     public func direction(to other: AppSection) -> Int {
-        guard let a = Self.tabs.firstIndex(of: self), let b = Self.tabs.firstIndex(of: other), a != b else { return 0 }
+        guard let a = Self.order.firstIndex(of: self), let b = Self.order.firstIndex(of: other), a != b else { return 0 }
         return b > a ? 1 : -1
     }
 }

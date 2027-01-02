@@ -96,3 +96,6 @@ dialog.form-sheet .bottom-sheet-picture > :is(img, svg, video) { height: 100%; }
 .sheet-row-picture .map-pin { scale: .6; transform-origin: 50% 100%; }
 .form-sheet .tag-editor :is(input, .button) { border: 0; background: var(--sheet-field); }
 .form-sheet .map-card .map-preview { height: 170px; border: 0; border-radius: 0; }
+.sheet-label { padding-inline: 6px; font-size: .9375rem; font-weight: var(--weight-semibold); }
+.sheet-who .sheet-row.on { background: var(--sheet-field); }
+.sheet-who .sheet-row.on > svg:last-child { box-sizing: border-box; width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: var(--accent); color: var(--inverse); }

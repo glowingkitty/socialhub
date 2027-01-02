@@ -10,6 +10,16 @@ Web and Apple have the same states: Moderation status while frozen (`AccountFree
 upgrade sheet for message requests
 and "Threat of violence" in the report sheet. Legal versions `2027-01-01-draft`: everyone accepts
 again once. No differences besides the local notification instead of the web push.
+## Home (behind `-SHHome on`, off until web and Apple go live together)
+
+Spec: `docs/specs/home.md`. Kit: `SocialHubKit/Home` (input, picks, words, switch); app: `Features/Home`; the
+choosing is the shared `socialhub-home` crate through `sh_home`. Tests: `HomeTests`, `HomeUITests` (screenshots
+`home`, `home-more`, `home-start`, `home-start-filtered`).
+
+Differences from the web: the first visit opens with today's Apple introduction (`GuestIntro`) in place of the
+web's new header, and "What stays private" opens the privacy policy, until Apple has the "Learn more" page
+(defect, follow-up with that page). Allowed: a card's menu is the system's long-press menu, and the event
+pictures show Apple's own map image credit in the same place.
 
 ## Learn more page: Apple pending (24 Dec 2026)
 

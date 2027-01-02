@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { API_URL } from "#lib/backend/mode";
 import GuestIntro from "#lib/components/GuestIntro";
 import LandingHeader from "#lib/components/LandingHeader";
+import { HOME } from "#lib/home/switch";
 import { REFINED } from "#lib/refined";
 import { useStore } from "#lib/store";
 import type { Section } from "#lib/types";
@@ -40,7 +41,7 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
   }, [showPosts]);
 
   if (showPeople) return <>
-    {REFINED ? <LandingHeader onSignup={onSignup} hasGuestData={hasGuestData()} /> : <GuestIntro onSignup={onSignup} hasGuestData={hasGuestData()} />}
+    {HOME ? null : REFINED ? <LandingHeader onSignup={onSignup} hasGuestData={hasGuestData()} /> : <GuestIntro onSignup={onSignup} hasGuestData={hasGuestData()} />}
     <PeoplePage inShell guestPreview={{ people: [], unavailable: false }} />
   </>;
   if (showPosts) return <PostsPage guestPreview={{ posts: preview?.posts ?? [], unavailable: error }} />;

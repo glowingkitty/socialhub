@@ -17,7 +17,7 @@ export function reducedMotion() {
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
-export const sectionOrder = ["people", "posts", "events", "spaces", "chats"];
+export const sectionOrder = ["home", "people", "posts", "events", "spaces", "chats"];
 export function sectionDirection(from: string, to: string) {
   const a = sectionOrder.indexOf(from),
     b = sectionOrder.indexOf(to);

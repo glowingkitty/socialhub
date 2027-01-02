@@ -745,6 +745,20 @@ pub unsafe extern "C" fn sh_bytes_free(bytes: *mut u8, len: usize) {
     }
 }
 
+/// Home's picks (docs/specs/home.md): `op` is "plan", "visitor", "catch_up" or "hide", `input` its
+/// JSON. Returns the usual envelope; free with `sh_string_free`. Pure: no core handle, no network,
+/// nothing kept.
+///
+/// # Safety
+/// `op` and `input` must be NUL-terminated strings.
+#[no_mangle]
+pub unsafe extern "C" fn sh_home(op: *const c_char, input: *const c_char) -> *mut c_char {
+    guarded(|| {
+        let result = socialhub_home::call(text(op, "op")?, text(input, "input")?)?;
+        Ok(serde_json::from_str(&result)?)
+    })
+}
+
 /// Voice pauses (docs/specs/chat-files.md "Pauses"): the detector, loaded once from the model
 /// compiled into this library.
 #[cfg(not(target_os = "watchos"))]
