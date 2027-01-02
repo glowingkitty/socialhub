@@ -274,6 +274,11 @@ export default function ChatsPage({
         initialSelectedId ??
         (inShell ? "" : demo.selectedChat)),
   );
+  // What the plan allows, before somebody starts or fills a group or sends a file. Asked once this
+  // device is known to the server, and again with each chat (the plan may have changed).
+  const known = backend().hasServerIdentity();
+  const isGuest = !!guestAccount;
+  useEffect(() => { if (known) void loadPlanLimits(); }, [known, isGuest, selected?.id]);
   useEffect(() => { focusSummaries(selected?.id); }, [selected?.id]);
   const draft = useMemo(() => {
     if (!selected || !panel) return undefined;

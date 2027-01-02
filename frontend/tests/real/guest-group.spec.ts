@@ -13,6 +13,8 @@ test('a guest starts a small group and sends a small file; past each limit the f
   page.on('pageerror', (error) => say(`error: ${error.message}`));
   page.on('load', () => say('loaded'));
   page.on('requestfinished', (request) => { if (/\/media|\/messages|\/me\/limits/.test(request.url())) say(`${request.method()} ${new URL(request.url()).pathname.replace(/[0-9a-f-]{20,}/g, '…')}`); });
+  let asked = 0;
+  page.on('request', (request) => { if (request.url().endsWith('/me/limits')) asked++; });
   page.on('response', (response) => { if (response.status() >= 400) say(`${response.status()} ${new URL(response.url()).pathname.replace(/[0-9a-f-]{20,}/g, '…')}`); });
   await offer.getByRole('button', { name: 'Not now' }).click();
 
@@ -72,4 +74,6 @@ test('a guest starts a small group and sends a small file; past each limit the f
   await expect(log.getByText('more.zip')).toBeVisible();
   await page.reload();
   await expect(log.getByText('recipes.zip')).toBeVisible({ timeout: 90_000 });
+  // The limits are asked for now and then, never in a loop.
+  expect(asked).toBeLessThan(40);
 });
