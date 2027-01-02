@@ -16,8 +16,8 @@ start_web_stack() {
   # more guests than that, and later specs got "Too many new devices from this network". The other
   # per-address guest limits keep their defaults.
   export SOCIALHUB_LIMITS='{"account":{"messages":{"minute":60,"hour":1500,"day":5000},"connection_requests":{"day":100},"qr_codes":{"minute":20,"hour":400},"profile_updates":{"minute":30,"hour":300},"posts":{},"reports":{}},"quotas":{"enabled":false},"promo":{"slots":1000000},"calls":{"ring_seconds":12},"signups_per_ip":{},"directory":{},"per_ip":{"guest_messages":{"minute":120,"hour":1200,"day":5000},"guest_connection_requests":{"day":60},"guest_registrations":{},"username_checks":{"minute":30}},"guest_pow":{"per_minute":100000},"lookups":{"code_inspects":{},"contact_invite_inspects":{},"pairing_creates":{},"pairing_lookups":{}}}'
-  # Guest and Plus: without the free first month, a new account goes on to payment.
-  [[ "${VITE_SOCIALHUB_GUEST_PLUS:-}" == 1 ]] && SOCIALHUB_LIMITS="${SOCIALHUB_LIMITS/\"slots\":1000000/\"slots\":0}"
+  # Guest and Plus: one free first month; every later account goes on to payment (billing.spec.ts).
+  [[ "${VITE_SOCIALHUB_GUEST_PLUS:-}" == 1 ]] && SOCIALHUB_LIMITS="${SOCIALHUB_LIMITS/\"slots\":1000000/\"slots\":1}"
   export SOCIALHUB_RP_ID=localhost SOCIALHUB_ORIGIN=http://localhost:5188
   export SOCIALHUB_WEB_URL="$SOCIALHUB_ORIGIN" SOCIALHUB_CORS_ORIGINS='["http://localhost:5188"]'
   export SOCIALHUB_API_URL="$SOCIALHUB_ORIGIN/api" SOCIALHUB_CLI="$root/target/debug/socialhub"
