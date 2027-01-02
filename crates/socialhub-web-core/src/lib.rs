@@ -947,6 +947,7 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.sign_out_device(&id))?
             }
             "security_sign_out_others" => self.authed(|c| c.sign_out_other_devices())?,
+            "security_use_only_this" => self.authed(|c| c.use_only_this_device())?,
             "security_reauth_options" => self.authed(|c| c.reauth_options())?,
             "security_reauth_email_code" => self.authed(|c| c.reauth_email_code())?,
             "security_reauth" => self.authed(|c| c.reauthenticate(args))?,

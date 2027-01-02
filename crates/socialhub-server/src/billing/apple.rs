@@ -16,7 +16,7 @@ use super::{machine, recompute};
 use crate::{
     error::{ApiError, Result},
     limits::Plan,
-    security::current,
+    security::current_or_paused,
     state::AppState,
 };
 use axum::{extract::State, http::HeaderMap, Json};
@@ -513,7 +513,7 @@ pub(super) async fn transaction(
     h: HeaderMap,
     crate::api::ApiJson(d): crate::api::ApiJson<TransactionRequest>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_or_paused(&s, &h).await?;
     if a.anonymous() {
         return Err(ApiError::new(403, "account_required"));
     }

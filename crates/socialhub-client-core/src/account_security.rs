@@ -119,6 +119,10 @@ impl<T: Transport> Client<T> {
     pub fn sign_out_other_devices(&mut self) -> Result<Value> {
         self.post_json("/me/devices/sign-out-others", json!({}))
     }
+    /// Without a paid plan: go on with this device and pause the others. They keep everything.
+    pub fn use_only_this_device(&mut self) -> Result<Value> {
+        self.post_json("/me/devices/use-only-this", json!({}))
+    }
     /// How to confirm a security change: `{methods, passkey?, email?}`.
     pub fn reauth_options(&mut self) -> Result<Value> {
         self.post_json("/me/security/reauth/options", json!({}))

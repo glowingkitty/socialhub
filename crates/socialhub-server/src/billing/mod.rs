@@ -15,7 +15,7 @@ pub mod stripe;
 use crate::{
     error::{ApiError, Result},
     limits::{Allowance, Metric, Plan},
-    security::current,
+    security::current_or_paused,
     state::{Account, AppState},
 };
 use axum::{
@@ -135,7 +135,7 @@ async fn development_customer(
     h: HeaderMap,
     crate::api::ApiJson(d): crate::api::ApiJson<DevelopmentCustomer>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_or_paused(&s, &h).await?;
     if !(s.settings.development && s.settings.allow_development_fixtures) {
         return Err(ApiError::unavailable());
     }
@@ -331,14 +331,14 @@ pub async fn status(c: &mut PgConnection, s: &AppState, a: &Account) -> Result<V
     }))
 }
 async fn mine(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let mut a = current(&s, &h).await?;
+    let mut a = current_or_paused(&s, &h).await?;
     if portal_opened_lately(&a.id) {
         // A failed read-back only means waiting for the webhook, as before.
         if let Err(e) = read_back(&s, &a.id).await {
             eprintln!("billing: read-back failed: {}", e.status);
         }
         // The account again: its plan may just have changed.
-        a = current(&s, &h).await?;
+        a = current_or_paused(&s, &h).await?;
     }
     let mut c = s.pool.acquire().await?;
     Ok(Json(status(&mut c, &s, &a).await?))
@@ -347,7 +347,7 @@ async fn mine(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
 /// `POST /me/billing/welcome-seen`: the launch promo's welcome note was shown (once, on any
 /// device).
 async fn welcome_seen(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_or_paused(&s, &h).await?;
     sqlx::query(
         "UPDATE promo_grants SET welcomed_at=now() WHERE account_id=$1 AND welcomed_at IS NULL",
     )
@@ -446,7 +446,7 @@ async fn checkout(
     h: HeaderMap,
     crate::api::ApiJson(d): crate::api::ApiJson<CheckoutRequest>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_or_paused(&s, &h).await?;
     let plan = match d.plan.as_str() {
         "plus" => Plan::Plus,
         "pro" => Plan::Pro,
@@ -671,7 +671,7 @@ async fn checkout_return(
     h: HeaderMap,
     Path(session): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_or_paused(&s, &h).await?;
     if !session.starts_with("cs_")
         || session.len() > 255
         || !session
@@ -709,7 +709,7 @@ async fn checkout_return(
     if state == "complete" {
         apply_checkout(&s, &a.id, &found).await?;
     }
-    let a = crate::security::current(&s, &h).await?;
+    let a = current_or_paused(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     let mut out = status(&mut c, &s, &a).await?;
     out["checkout"] = json!(state);
@@ -782,7 +782,7 @@ async fn read_back(s: &AppState, account: &str) -> Result<()> {
 /// Manage the subscription in Stripe's Customer Portal: payment method, invoices, plan change
 /// and cancellation (at the period's end).
 async fn portal(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_or_paused(&s, &h).await?;
     let stripe = client(&s)
         .filter(|_| available(&s))
         .ok_or_else(unavailable)?;
@@ -832,8 +832,11 @@ pub(crate) async fn recompute(c: &mut PgConnection, account: &str) -> Result<Pla
     sqlx::query("UPDATE accounts SET plan=$2 WHERE id=$1")
         .bind(account)
         .bind(plan.name())
-        .execute(c)
+        .execute(&mut *c)
         .await?;
+    if plan != Plan::Free {
+        crate::account_security::resume_all(c, account).await?;
+    }
     Ok(plan)
 }
 

@@ -425,3 +425,52 @@ fn the_recovery_key_prompt_is_claimed_once_after_three_sent_messages() {
     assert_eq!(alice.claim_recovery_prompt().unwrap()["show"], false);
     assert_eq!(bob.claim_recovery_prompt().unwrap()["show"], false);
 }
+
+/// Guest and Plus: without a paid plan one device goes on. The others are paused, not signed out,
+/// so nothing on them is cleared, and any of them can take over or bring Plus back.
+#[test]
+fn without_a_plan_one_device_goes_on_and_the_others_keep_everything() {
+    let s = System::configured(|s| {
+        s.free_one_device = true;
+        s.limits.promo.slots = 0;
+    });
+    let mut phone = signup(&s, "one_device", "iphone");
+    let account = account_id(&s, "one_device");
+    let mut laptop = login(&s, "one_device", "mac");
+    let plan = |plan: &str| {
+        s.sql(&format!(
+            "UPDATE accounts SET plan='{plan}' WHERE id='{account}'"
+        ))
+    };
+    plan("plus");
+    assert!(err(&mut phone, "security_use_only_this", json!({})).contains("all_devices_included"));
+    ok(&mut laptop, "me", json!({}));
+    plan("free");
+    assert_eq!(
+        ok(&mut phone, "security_use_only_this", json!({}))["paused"],
+        1
+    );
+    ok(&mut phone, "me", json!({}));
+    let refused = err(&mut laptop, "me", json!({}));
+    assert!(refused.contains("device_paused"), "{refused}");
+    assert!(
+        !refused.contains("signed_out"),
+        "the app would clear itself"
+    );
+    // Its session, keys and record are all still there, and it still sees plan and devices.
+    assert_eq!(devices(&mut laptop).len(), 2);
+    assert!(ok(&mut laptop, "billing_status", json!({}))["plan"] == "free");
+    // Choosing the laptop instead swaps them.
+    ok(&mut laptop, "security_use_only_this", json!({}));
+    ok(&mut laptop, "me", json!({}));
+    assert!(err(&mut phone, "me", json!({})).contains("device_paused"));
+}
+
+#[test]
+fn one_device_is_off_by_default() {
+    let s = System::new();
+    let mut phone = signup(&s, "one_device_off", "iphone");
+    let mut laptop = login(&s, "one_device_off", "mac");
+    assert!(err(&mut phone, "security_use_only_this", json!({})).contains("unavailable"));
+    ok(&mut laptop, "me", json!({}));
+}

@@ -376,7 +376,7 @@ async fn packages(
         paid(&s.settings, &viewer)?;
         paid(&s.settings, &a).map_err(|_| ApiError::unavailable())?;
     }
-    let rows:Vec<(String,Value)>=sqlx::query_as("SELECT device_id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL").bind(id).bind(q.adapter).fetch_all(&mut *conn).await?;
+    let rows:Vec<(String,Value)>=sqlx::query_as("SELECT device_id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL AND device_id NOT IN (SELECT mls_device_id FROM account_devices WHERE account_id=$1 AND paused_at IS NOT NULL AND mls_device_id IS NOT NULL)").bind(id).bind(q.adapter).fetch_all(&mut *conn).await?;
     Ok(Json(
         json!({"account":public(&a),"packages":rows.into_iter().map(|(device_id,packet)|json!({"device_id":device_id,"packet":packet})).collect::<Vec<_>>()}),
     ))
@@ -420,7 +420,7 @@ async fn package_claim(
     if let Some(v) = &device {
         opaque_id(v)?;
     }
-    let row:Option<(String,Value)>=sqlx::query_as("SELECT id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL AND ($3::text IS NULL OR device_id=$3) LIMIT 1 FOR UPDATE SKIP LOCKED").bind(id).bind(c.adapter).bind(device).fetch_optional(&mut *tx).await?;
+    let row:Option<(String,Value)>=sqlx::query_as("SELECT id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL AND device_id NOT IN (SELECT mls_device_id FROM account_devices WHERE account_id=$1 AND paused_at IS NOT NULL AND mls_device_id IS NOT NULL) AND ($3::text IS NULL OR device_id=$3) LIMIT 1 FOR UPDATE SKIP LOCKED").bind(id).bind(c.adapter).bind(device).fetch_optional(&mut *tx).await?;
     let (package_id, package) =
         row.ok_or_else(|| ApiError::new(409, "peer_key_package_pending"))?;
     sqlx::query("UPDATE device_packages SET claimed_by=$1 WHERE id=$2")
