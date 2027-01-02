@@ -149,8 +149,9 @@ becomes its creator. One-to-one chats close as before.
 - `group_members`: 20 per chat, you and guests included (Marco, 5 Dec 2026; one config value).
   At the cap: 409 `group_full`, shown as "Group is full (20/20)" ([group invite links](group-invite-links.md)).
   A group can start with only its creator.
-- `groups` (accounts): 3 per minute, 10 per hour, 20 per day. Guests: 0.
-- `group_checks` (name checks): 10 per minute, 60 per hour, 200 per day.
+- `groups` (accounts): 3 per minute, 10 per hour, 20 per day. Guests, only with
+  `group_members_by_plan`: 2, 5 and 10; without it they can't start any. Their groups have no photo.
+- `group_checks` (name checks): 10 per minute, 60 per hour, 200 per day. Guests: 5, 20 and 40.
 - Messages count like other chat messages (system lines too); MLS commits and welcomes don't.
 
 ## Not in v1
