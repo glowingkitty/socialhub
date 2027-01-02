@@ -174,5 +174,7 @@
   "pausedNote": "Alles auf diesem Gerät ist noch da. Mit Plus kannst du alle deine Geräte nutzen.",
   "pausedPlus": "Für Plus anmelden",
   "pausedHere": "Stattdessen dieses Gerät nutzen",
-  "pausedHistory": "Erst meine neueren Chats hierher holen"
+  "pausedHistory": "Erst meine neueren Chats hierher holen",
+  "oneDeviceTitle": "Als Gast nutzt du ein Gerät",
+  "oneDeviceNote": "Mit Plus kannst du alle nutzen. Alles, was du hast, ist noch da."
 }

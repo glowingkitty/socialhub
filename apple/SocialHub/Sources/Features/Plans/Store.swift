@@ -16,7 +16,7 @@
 //   -SHPlanSource stripe|apple   the plan was bought on the web or in the App Store (a Plus subscription)
 //   -SHUpgradeSheet post|event|project|community|horizon[,yearly][,plus|pro|max]   open the upgrade sheet at launch (with a plan picked)
 //   -SHBillingWelcome            the launch promo's welcome note at launch
-//   -SHPlusEnded choose|paused   when Plus ends: the sheet, or the page of a paused device (Guest and Plus)
+//   -SHPlusEnded choose|never|paused   when Plus ends: the sheet, or the page of a paused device (Guest and Plus)
 //   -SHPlusSignup stopped|unconfirmed|error|done   a page of the sign-up for Plus at launch (Guest and Plus)
 //   -SHBillingStoreUnavailable   keep StoreKit unavailable for billing UI coverage
 //
@@ -85,7 +85,7 @@ final class PlanStore {
             default: .done
             }
         }
-        if Self.testing, GuestPlus.isOn(), Self.argument("-SHPlusEnded") == "choose" {
+        if Self.testing, GuestPlus.isOn(), ["choose", "never"].contains(Self.argument("-SHPlusEnded")) {
             endedDevices = SecurityCopy.demoDevices()
         }
         if Self.testing, let value = Self.argument("-SHUpgradeSheet") {
@@ -154,6 +154,9 @@ final class PlanStore {
     }
 
     // MARK: When Plus ends
+
+    /// Whether "Plus has ended" is true for them (UI tests: `never` for somebody who never had it).
+    var hadPlus: Bool { Self.testing ? Self.argument("-SHPlusEnded") != "never" : status?.hadPlus == true }
 
     /// This device is paused: the account goes on on another one.
     var showsPaused: Bool {

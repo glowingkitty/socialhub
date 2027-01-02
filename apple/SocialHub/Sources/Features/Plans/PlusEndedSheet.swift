@@ -9,6 +9,7 @@ import SocialHubKit
 struct PlusEndedSheet: View {
     @Environment(\.theme) private var theme
     let devices: [SecurityDevice]
+    let hadPlus: Bool
     let price: String?
     let busy: Bool
     let error: String?
@@ -20,12 +21,17 @@ struct PlusEndedSheet: View {
     @State private var chosen: SecurityDevice?
 
     private var title: String {
-        guard let chosen else { return L10n.Billing.endedTitle }
+        guard let chosen else { return hadPlus ? L10n.Billing.endedTitle : L10n.Billing.oneDeviceTitle }
         return chosen.current ? L10n.Billing.endedConfirmThis : L10n.Billing.endedConfirm(device: chosen.label)
     }
 
+    private var note: String {
+        if chosen != nil { return L10n.Billing.endedConfirmNote }
+        return hadPlus ? L10n.Billing.endedNote : L10n.Billing.oneDeviceNote
+    }
+
     var body: some View {
-        RefinedSheet(title: title, note: chosen == nil ? L10n.Billing.endedNote : L10n.Billing.endedConfirmNote, tint: .hex(0x6b3a28),
+        RefinedSheet(title: title, note: note, tint: .hex(0x6b3a28),
                      closeDisabled: busy, closeIdentifier: "plus-ended-close", identifier: "plus-ended", close: close) {
             VStack(spacing: 10) {
                 if let error { Text(error).font(.lexend(14)).foregroundStyle(theme.ink).multilineTextAlignment(.center) }
@@ -36,7 +42,7 @@ struct PlusEndedSheet: View {
     }
 
     @ViewBuilder private var options: some View {
-        RefinedMainButton(title: L10n.Billing.endedKeep, icon: .sparkles, maxWidth: .infinity, height: 56, identifier: "plus-ended-keep", action: keep)
+        RefinedMainButton(title: hadPlus ? L10n.Billing.endedKeep : L10n.Billing.plusSignUp, icon: .sparkles, maxWidth: .infinity, height: 56, identifier: "plus-ended-keep", action: keep)
         if let price { Text(price).font(.lexend(14)).foregroundStyle(theme.ink.opacity(0.82)) }
         Text(L10n.Billing.endedGuest).font(.lexend(16, .semibold)).foregroundStyle(theme.ink).multilineTextAlignment(.center)
             .padding(.top, 4).accessibilityAddTraits(.isHeader)
@@ -161,7 +167,7 @@ struct PlusEndedHost: ViewModifier {
         content
             .onChange(of: store.endedDevices, initial: true) { _, devices in if let devices { last = devices } }
             .refinedSheet(isPresented: Binding(get: { store.endedDevices != nil }, set: { if !$0 { store.closeEnded() } })) {
-                PlusEndedSheet(devices: store.endedDevices ?? last, price: price, busy: store.choosingDevice, error: store.deviceError,
+                PlusEndedSheet(devices: store.endedDevices ?? last, hadPlus: store.hadPlus, price: price, busy: store.choosingDevice, error: store.deviceError,
                                keep: { store.closeEnded(); store.startSignup() },
                                choose: { store.useOnly($0) },
                                history: { store.closeEnded(); model.overlay = .menu; model.settingsGroup = .backups },

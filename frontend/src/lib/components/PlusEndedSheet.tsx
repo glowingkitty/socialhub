@@ -30,6 +30,8 @@ const plusPrice = (status: BillingStatus | null) => {
 
 export interface PlusEndedSheetProps {
   devices: Device[];
+  /** They had Plus (paid or the free first month); otherwise nothing "ended". */
+  hadPlus: boolean;
   price: string | null;
   busy?: boolean;
   error?: string | null;
@@ -40,7 +42,7 @@ export interface PlusEndedSheetProps {
   onClose: () => void;
 }
 
-export default function PlusEndedSheet({ devices, price, busy, error, onPlus, onDevice, onHistory, onClose }: PlusEndedSheetProps) {
+export default function PlusEndedSheet({ devices, hadPlus, price, busy, error, onPlus, onDevice, onHistory, onClose }: PlusEndedSheetProps) {
   useLanguage();
   const [chosen, setChosen] = useState<Device | null>(null);
   if (chosen) return <BottomSheet className="keep-safe plus-ended" tint="#6b3a28" closeDisabled={busy} onClose={onClose} data-component="PlusEndedSheet"
@@ -51,11 +53,11 @@ export default function PlusEndedSheet({ devices, price, busy, error, onPlus, on
       {chosen.current ? <button type="button" className="keep-safe-copy" disabled={busy} onClick={onHistory}><Lucide name="message-circle" size={20} />{t("billing.endedHistory")}</button> : null}
       <button type="button" className="keep-safe-later" disabled={busy} onClick={() => setChosen(null)}>{t("common.back")}</button>
     </div>} />;
-  return <BottomSheet className="keep-safe plus-ended" tint="#6b3a28" heading={t("billing.endedTitle")} note={t("billing.endedNote")} closeDisabled={busy}
+  return <BottomSheet className="keep-safe plus-ended" tint="#6b3a28" heading={hadPlus ? t("billing.endedTitle") : t("billing.oneDeviceTitle")} note={hadPlus ? t("billing.endedNote") : t("billing.oneDeviceNote")} closeDisabled={busy}
     onClose={onClose} data-component="PlusEndedSheet"
     footer={<div className="keep-safe-actions">
       {error ? <p role="alert">{error}</p> : null}
-      <MainButton icon="sparkles" label={t("billing.endedKeep")} disabled={busy} onClick={onPlus} />
+      <MainButton icon="sparkles" label={hadPlus ? t("billing.endedKeep") : t("billing.plusSignUp")} disabled={busy} onClick={onPlus} />
       {price ? <p>{price}</p> : null}
       <h3>{t("billing.endedGuest")}</h3>
       <ul className="plus-ended-devices">{devices.map((device) => <li key={device.id}>
@@ -99,7 +101,7 @@ export function PlusEndedHost({ onHistory }: { onHistory: () => void }) {
     try { await task(); } catch (failure) { setError(friendlyError(failure, t("settings.plansError"))); } finally { setBusy(false); }
   }
   if (!devices) return null;
-  return <PlusEndedSheet devices={devices} price={plusPrice(status)} busy={busy} error={error} onPlus={() => void run(payForPlus)}
+  return <PlusEndedSheet devices={devices} hadPlus={!!(status?.subscription || status?.offer)} price={plusPrice(status)} busy={busy} error={error} onPlus={() => void run(payForPlus)}
     onDevice={(device) => void run(async () => {
       await backend().security!.useOnly(device.id);
       setDevices(null);

@@ -25,6 +25,16 @@ final class PlusEndedUITests: SocialHubUITestCase {
         }
     }
 
+    func testWhoeverNeverHadPlusReadsNothingAboutAnEnd() {
+        for appearance in ["dark", "light"] {
+            let app = launch(appearance: appearance, extra: on + ["-SHPlusEnded", "never"])
+            waitFor(app.buttons["plus-ended-keep"])
+            XCTAssertEqual(app.buttons["plus-ended-keep"].label, "Sign up for Plus")
+            snapshot(app, "\(device)-\(appearance)-plus-ended-never")
+            app.terminate()
+        }
+    }
+
     func testAPausedDeviceSaysEverythingIsStillThere() {
         for appearance in ["dark", "light"] {
             let app = launch(appearance: appearance, extra: on + ["-SHPlusEnded", "paused"])

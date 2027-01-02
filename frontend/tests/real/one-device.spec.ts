@@ -23,7 +23,7 @@ test('without Plus one device goes on, and the paused one keeps everything', { t
   const two = await device();
   await logIn(two, a);
   const choose = two.locator('dialog.plus-ended');
-  await expect(choose).toHaveAccessibleName('Plus has ended', { timeout: 30_000 });
+  await expect(choose).toHaveAccessibleName('Guests use one device', { timeout: 30_000 });
   await expect(choose.getByRole('listitem')).toHaveCount(2);
   await two.screenshot({ path: info.outputPath('1-choose.png') });
 

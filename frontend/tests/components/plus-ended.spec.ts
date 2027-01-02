@@ -23,6 +23,15 @@ for (const theme of ['dark', 'light']) {
     expect(await sheet.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   });
 
+  test(`whoever never had Plus reads nothing about an end in ${theme}`, async ({ page }, info) => {
+    await page.goto(open('OneDevice', theme));
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toHaveAccessibleName('Guests use one device');
+    await expect(sheet.getByRole('button', { name: 'Sign up for Plus' })).toBeVisible();
+    await expect(sheet.getByText(/ended|Keep Plus/)).toHaveCount(0);
+    await page.screenshot({ path: `test-results/plus-ended/${info.project.name}-${theme}-never.png` });
+  });
+
   test(`a paused device says everything is still there in ${theme}`, async ({ page }, info) => {
     await page.goto(open('DevicePaused', theme));
     await expect(page.getByRole('heading', { name: 'You’re using SocialHub on another device' })).toBeVisible();
