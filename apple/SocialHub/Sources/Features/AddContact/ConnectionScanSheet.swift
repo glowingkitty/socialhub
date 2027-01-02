@@ -104,6 +104,16 @@ struct ConnectionScanSheet: View {
                 model.recordLiveContactForSpotlight(saved, account: account)
                 contact = saved
             }
+            if model.guest.active, !model.guest.hasProfile, let contact {
+                // Nobody is asked anything yet (owner, 1 Jan 2027): the profile opens, and the first
+                // message introduces them and connects (AppModel+ScanChats.swift).
+                model.rememberScan(scan)
+                if model.section != .people { model.select(.people) }
+                model.show(.contact(contact.id))
+                close()
+                Task { await rememberPlace(on: contact) }
+                return
+            }
             if !connected {
                 try await live.redeemConnection(scan)
                 connected = true
@@ -128,6 +138,18 @@ struct ConnectionScanSheet: View {
             }
             else { self.error = CoreErrors.message(error, fallback: L10n.AddContact.connectionOpenFailedApple) }
         }
+    }
+
+    /// Where they met, kept with the contact on this device only.
+    private func rememberPlace(on contact: SavedContact) async {
+        guard contact.meetingPlace == nil, let live = model.guest.live,
+              var met = await model.defaultMetPlace(hint: MetDefault.parseHint(code.met), picked: code.picked) else { return }
+        met = model.linkedMeetingPlace(met)
+        met.date = SharedFormatters.isoSeconds(Date())
+        var draft = ContactDraft(contact: contact)
+        draft.meetingPlace = met
+        _ = try? await live.saveContact(draft, id: contact.id, existing: contact, photo: nil, removePhoto: false)
+        await model.loadLiveContacts()
     }
 
     private func savePlace() async {

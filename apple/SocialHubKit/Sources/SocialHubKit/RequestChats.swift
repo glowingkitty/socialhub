@@ -18,7 +18,9 @@ public struct ChatRequest: Codable, Hashable, Sendable {
     public enum State: String, Codable, Hashable, Sendable { case draft, pending }
     public var personId: String
     public var state: State
-    public init(personId: String, state: State) { self.personId = personId; self.state = state }
+    /// Just scanned and not connected yet (ScanChats.swift): an ordinary chat, no request.
+    public var scan: Bool?
+    public init(personId: String, state: State, scan: Bool? = nil) { self.personId = personId; self.state = state; self.scan = scan }
 }
 
 public enum RequestChats {

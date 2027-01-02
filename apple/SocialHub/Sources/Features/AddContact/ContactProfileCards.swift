@@ -93,14 +93,16 @@ struct ContactProfileCards: View {
 
     private var actions: some View {
         ChipFlow(spacing: 14, lineSpacing: 10, centered: true) {
-            Button { model.editContact(contact.id, reduced: reduced) } label: {
-                ActionGlyph(path: ActionGlyph.pencil, color: theme.accent)
-                    .frame(width: 48, height: 48)
-                    .background(Circle().fill(theme.accentSoft))
+            if model.waitingScan(of: contact) == nil {
+                Button { model.editContact(contact.id, reduced: reduced) } label: {
+                    ActionGlyph(path: ActionGlyph.pencil, color: theme.accent)
+                        .frame(width: 48, height: 48)
+                        .background(Circle().fill(theme.accentSoft))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(L10n.People.editContact)
+                .accessibilityIdentifier("contact-edit")
             }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(L10n.People.editContact)
-            .accessibilityIdentifier("contact-edit")
             if confirmDelete {
                 Button(action: delete) {
                     Text(L10n.People.deleteName(name: name))

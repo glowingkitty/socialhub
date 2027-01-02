@@ -36,6 +36,7 @@ final class GuestSession {
     private(set) var identityCreatedAt: Date?
     private var fixturePrompt: ProfilePrompt?
     @ObservationIgnored private var waiting: [@MainActor () -> Void] = []
+    @ObservationIgnored private var introducing: CheckedContinuation<Void, Error>?
 
     private var fixtureRequests: [PendingRequest] = []
     /// Fixture stand-ins rejected on the request cards (Settings lists them to undo).
@@ -101,7 +102,7 @@ final class GuestSession {
     var simulatesIncoming: Bool { live != nil || fixtureIncoming }
     var banners: BannerQueue { live?.banners ?? fixtureBanners }
 
-    var hasProfile: Bool { !name.isEmpty && consent?.isCurrent == true }
+    var hasProfile: Bool { live?.hasProfile ?? (!name.isEmpty && consent?.isCurrent == true) }
 
     /// The defaults the local profile lives in (a cleared suite in UI tests).
     static func profileStore(arguments: [String] = ProcessInfo.processInfo.arguments) -> LocalProfileStore {
@@ -197,8 +198,8 @@ final class GuestSession {
         legalDoc = nil
     }
 
-    func accept(name: String) {
-        if let live { live.acceptProfile(name: name); return }
+    func accept(name: String, picture: Data? = nil) {
+        if let live { live.acceptProfile(name: name, picture: picture); return }
         fixtureConsent = store.accept(name: name)
         fixtureName = store.name
         fixturePrompt = nil
@@ -207,12 +208,26 @@ final class GuestSession {
         let done = waiting
         waiting = []
         for action in done { action() }
+        let introduced = introducing
+        introducing = nil
+        introduced?.resume()
     }
 
     func dismissPrompt() {
         if let live { live.dismissPrompt(); return }
         fixturePrompt = nil
         waiting = []
+        let closed = introducing
+        introducing = nil
+        closed?.resume(throwing: CoreError.profileRequired)
+    }
+
+    /// Fixture mode: "Introduce yourself" before the first message or call to someone just scanned
+    /// (live: `LiveSession.connectScanned`).
+    func introduce(_ action: ProfileAction) async throws {
+        guard active, !hasProfile, introducing == nil else { return }
+        fixturePrompt = ProfilePrompt(reason: .connect, renewal: false, to: action)
+        try await withCheckedThrowingContinuation { introducing = $0 }
     }
 
     func rename(_ name: String) {

@@ -1001,6 +1001,11 @@ private struct ShellDialogLayers: View {
         }, set: { if $0 == nil { model.itemSheet = nil } })
     }
 
+    /// "Introduce yourself", before the first message or call to someone just scanned.
+    private var introduction: Binding<ProfileAction?> {
+        Binding(get: { model.guest.prompt?.to }, set: { if $0 == nil, model.guest.prompt?.to != nil { model.guest.dismissPrompt() } })
+    }
+
     var body: some View {
         Group {
             if let scan = model.connectionScan {
@@ -1015,7 +1020,9 @@ private struct ShellDialogLayers: View {
                     .transition(.opacity)
                     .zIndex(19)
             }
-            if let prompt = model.guest.prompt {
+            Color.clear.frame(width: 0, height: 0)
+                .refinedSheet(item: introduction) { IntroduceYourselfSheet(action: $0) }
+            if let prompt = model.guest.prompt, prompt.to == nil {
                 LocalProfileSheet(prompt: prompt, keyboardTop: keyboardTop)
                     .id(prompt)
                     .zIndex(33)

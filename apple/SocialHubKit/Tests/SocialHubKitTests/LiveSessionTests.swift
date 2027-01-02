@@ -29,6 +29,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     private var journal: JSONValue?
     private var masterKey: String?
     var failing: [String: String] = [:]
+    /// Whether the server has the encrypted private profile (`profile` → `shared_published`).
+    var sharedPublished = true
     /// `chat_messages` with `local: true`: the history in this device's journal (offline.md).
     var localMessages: [String: [JSONValue]] = [:]
     var restoreAsGuest = true
@@ -218,7 +220,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "guest_connect": guestOnline = true; return status
             case "profile":
                 return ["username": profileName.map(JSONValue.string) ?? .null,
-                        "shared": sharedLoaded ? ownShared : [:], "shared_loaded": .bool(sharedLoaded)]
+                        "shared": sharedLoaded ? ownShared : [:], "shared_loaded": .bool(sharedLoaded),
+                        "shared_published": .bool(sharedPublished)]
             case "profile_private_interests_set":
                 var shared = ownShared.object ?? [:]
                 shared["interests"] = args["interests"].isNull ? nil : args["interests"]

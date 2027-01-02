@@ -176,6 +176,8 @@ struct SocialHubApp: App {
         if testing, let id = value("-SHOpenEvent") { model.show(.event(id)) }
         if testing, let id = value("-SHOpenSpace") { model.show(.space(id)) }
         if testing, let id = value("-SHOpenScannedPerson") { model.openScannedProfile(id) }
+        // Someone just scanned without a guest profile, not connected yet (AppModel+ScanChats.swift).
+        if testing, let name = value("-SHJustScanned") { model.seedScan(name: name) }
         // UI tests: the latest own post as a public post the check blocked (web PostCard preview
         // `ownBlocked`), so the moderation note shows without the live core.
         if testing, arguments.contains("-SHTestBlockedPost"),

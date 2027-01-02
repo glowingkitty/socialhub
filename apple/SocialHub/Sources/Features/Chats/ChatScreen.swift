@@ -317,7 +317,10 @@ struct ChatScreen: View {
                             $0.authorId == model.state.me.id && $0.system == nil && $0.call == nil && !$0.isUnsent
                         }.count)
                     }
-                    if let request = chat.request {
+                    if let request = chat.request, request.scan == true {
+                        ScanComposer(chat: chat, personId: request.personId)
+                            .id(chat.id)
+                    } else if let request = chat.request {
                         RequestComposer(chat: chat, state: request.state)
                             .id(chat.id)
                     } else if model.chatBlocked(chat) {

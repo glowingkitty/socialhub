@@ -180,7 +180,7 @@ struct PeopleScreen: View {
     private func cards(_ group: ListGroup<PeopleEntry>) -> some View {
         ForEach(group.items) { entry in
             ProfileCardButton(person: entry.person, portraitReveal: model.settings.profileCards == .portrait, firstNameOnly: true,
-                              compact: compactCards) { open(entry.person.id) }
+                              compact: compactCards, note: model.scanNote(cardId: entry.person.id)) { open(entry.person.id) }
         }
     }
 

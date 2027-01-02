@@ -317,6 +317,8 @@ final class AppModel: DemoStateHolder {
     var spaceCatalogRevision = 0
     var publicPreviewFailed = false
     var connectionScan: ConnectionQR.Code?
+    /// Scanned without a guest profile and not connected yet, by person id (AppModel+ScanChats.swift).
+    var waitingScans: [String: WaitingScan] = [:]
     var contactMedia: ContactMediaSelection?
     var visibleProfileMedia: VisibleProfileMedia?
     var profilePictureOrigin: CGRect?
@@ -567,6 +569,7 @@ final class AppModel: DemoStateHolder {
     /// Starts (or reopens) the live session once the UI shows.
     func startLive() async {
         guard let live = guest.live else { return }
+        loadWaitingScans()
         await restoreChatListCache()
         await live.start()
         // Lockdown is in the encrypted preferences (docs/specs/lockdown.md): this device follows it.
