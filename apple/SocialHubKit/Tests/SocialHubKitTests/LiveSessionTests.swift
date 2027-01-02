@@ -1531,6 +1531,21 @@ extension LiveSessionTests {
         XCTAssertTrue(ChatList.accessibilityLabel(mirrored).hasPrefix("Open conversation with Supper club, group"))
     }
 
+    func testAGuestStartsASmallGroupWhereThePlanAllowsIt() async throws {
+        let session = try await onlineGuest()
+        XCTAssertFalse(session.canStartGroups)
+        session.planLimits = PlanLimits(["free": true, "group_members": 5, "plus": ["group_members": 50]])
+        XCTAssertEqual(session.planLimits, PlanLimits(free: true, groupMembers: 5, plusGroupMembers: 50))
+        XCTAssertTrue(session.canStartGroups)
+        XCTAssertFalse(session.canCreateGroups, "communities stay closed to guests")
+        _ = try await session.createGroup(name: "Supper club", personIds: ["acct:p2"])
+        XCTAssertEqual(bridge.args(of: "group_create")?["members"], ["p2"])
+        let group = GroupMeta(name: "Supper club", admins: ["me"], creatorId: "me", capacity: 5)
+        XCTAssertEqual(GroupChats.max(group), 5)
+        XCTAssertEqual(GroupChats.fullText(5, max: 5), "Group is full (5/5)")
+        XCTAssertEqual(GroupChats.max(nil), GroupChats.memberMax)
+    }
+
     func testGuestsCannotCreateGroupsButJoinThem() async throws {
         let session = try await onlineGuest()
         XCTAssertFalse(session.canCreateGroups)

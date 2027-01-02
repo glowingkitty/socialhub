@@ -121,11 +121,13 @@ interface Props {
   max?: number;
   /** Without Plus: what to do instead shows when somebody more is chosen. */
   limited?: boolean;
+  /** A group photo can be added (guests can't send files yet). */
+  photos?: boolean;
   /** Initial state, for previews. */
   initial?: { step?: "details" | "people"; selected?: string[]; name?: string; error?: string };
 }
 
-export default function NewGroupDialog({ people, recent, onCreate, onCreated, onClose, initial, max = GROUP_MEMBER_MAX, limited }: Props) {
+export default function NewGroupDialog({ people, recent, onCreate, onCreated, onClose, initial, max = GROUP_MEMBER_MAX, limited, photos = true }: Props) {
   const [tooMany, setTooMany] = useState(false);
   const [step, setStep] = useState(initial?.step ?? "details");
   const [selected, setSelected] = useState<string[]>(initial?.selected ?? []);
@@ -213,7 +215,7 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
               onChange={(event) => { setName(event.currentTarget.value); setNameMissing(false); }} data-component="NewGroupDialog" />
           </label>
           {nameMissing && !name.trim() ? <p id="ng-name-missing" className="error" role="alert" data-component="NewGroupDialog">{t("groups.nameMissing")}</p> : null}
-          <div className="ng-photo" data-component="NewGroupDialog">
+          {photos ? <div className="ng-photo" data-component="NewGroupDialog">
             {photo ? <img src={photo.preview} alt={t("groups.a11yPhoto")} data-component="NewGroupDialog" /> : (
               <span className="ng-photo-empty" aria-hidden="true" data-component="NewGroupDialog">
                 <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><circle cx="17" cy="9.5" r="2.4" /><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.1 0 3.8 1.4 4.3 4" /></svg>
@@ -225,7 +227,7 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
             {photo ? (
               <button type="button" className="text-button" onClick={() => { URL.revokeObjectURL(photo.preview); setPhoto(null); }} disabled={!!busy} data-component="NewGroupDialog">{t("common.remove")}</button>
             ) : null}
-          </div>
+          </div> : null}
           <p className="ng-note" data-component="NewGroupDialog">
             {t("groups.nameNote")}
           </p>

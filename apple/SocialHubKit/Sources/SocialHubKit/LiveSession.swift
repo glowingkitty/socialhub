@@ -664,6 +664,8 @@ public final class LiveSession {
     /// This device was signed out from another device (Settings → Security): the app wipes it
     /// like after a deletion, with its own notice. Unset: `onAccountDeleted` handles it.
     @ObservationIgnored public var onDeviceSignedOut: (@MainActor () -> Void)?
+    /// What the plan allows (PlanLimits.swift).
+    public internal(set) var planLimits = PlanLimits()
     /// This device is paused: the account goes on on another one (Guest and Plus). Everything stays here.
     /// Remembered, so a restart never shows an app that seems to have lost things.
     public internal(set) var devicePaused = UserDefaults.standard.bool(forKey: "socialhub.device-paused") {
@@ -1660,7 +1662,7 @@ public final class LiveSession {
             group = GroupMeta(name: info["name"].text ?? "", photo: photo,
                               photoAi: info["photo_ai"].bool == true ? true : nil,
                               admins: (info["admins"].array ?? []).compactMap { $0.text.map(personId) },
-                              creatorId: info["owner_id"].text.map(personId) ?? "",
+                              creatorId: info["owner_id"].text.map(personId) ?? "", capacity: info["capacity"].int,
                               pending: info["live_state"].string == "device_enrollment_pending" ? true : nil)
         }
         let community: ChatCommunity?
@@ -2217,7 +2219,7 @@ public final class LiveSession {
 
     /// Creates a group (the name and the optional photo are checked first) and returns its id.
     public func createGroup(name: String, personIds: [String], photo: PreparedProfilePhoto? = nil) async throws -> String {
-        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        guard canStartGroups else { throw CoreError("403: account_required") }
         var args: [String: JSONValue] = ["name": .string(name), "members": coreIds(personIds)]
         if let photo { try await addGroupPhoto(photo, to: &args) }
         let created = try await call("group_create", .object(args), bytes: photo?.large)

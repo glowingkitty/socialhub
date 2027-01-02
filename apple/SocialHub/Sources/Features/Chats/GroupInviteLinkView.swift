@@ -123,8 +123,8 @@ struct GroupInviteLinkView: View {
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("group-link-copy")
             }
-            if let members, members >= GroupChats.memberMax {
-                Text(GroupInvites.linkFull(members)).font(.lexend(14.4, .semibold)).foregroundStyle(theme.accent)
+            if let members, members >= GroupChats.max(model.conversation(conversationId)?.group) {
+                Text(GroupInvites.linkFull(members, max: GroupChats.max(model.conversation(conversationId)?.group))).font(.lexend(14.4, .semibold)).foregroundStyle(theme.accent)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("group-link-full")
             }

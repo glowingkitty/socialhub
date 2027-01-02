@@ -1857,7 +1857,8 @@ async fn group_name_check(
     ApiJson(d): ApiJson<NameCheck>,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
-    if a.anonymous() {
+    // Guests name the small groups they start (Guest and Plus).
+    if a.anonymous() && s.settings.limits.group_members_by_plan.is_none() {
         return Err(ApiError::new(403, "account_required"));
     }
     crate::strikes::check_not_suspended(&s, &a).await?;
