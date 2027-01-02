@@ -107,6 +107,8 @@ struct DevicePausedView: View {
     let error: String?
     let plus: () -> Void
     let useHere: () -> Void
+    /// Get what was written meanwhile from the device in use, before this one takes over.
+    let history: () -> Void
 
     var body: some View {
         ScrollView {
@@ -124,6 +126,11 @@ struct DevicePausedView: View {
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityIdentifier("device-paused-here")
+                Button(action: history) {
+                    Text(L10n.Billing.pausedHistory).font(.lexend(16)).underline().frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityIdentifier("device-paused-history")
             }
             .foregroundStyle(theme.ink)
             .multilineTextAlignment(.center)
@@ -145,6 +152,8 @@ struct PlusEndedHost: ViewModifier {
     private var store: PlanStore { PlanStore.shared }
     /// The devices stay while the sheet slides away.
     @State private var last: [SecurityDevice] = []
+    @State private var bringing = false
+    @Environment(\.theme) private var theme
 
     private var price: String? { store.plusPrices.map { L10n.Billing.keepSafePrice(price: $0.month) } }
 
@@ -161,7 +170,15 @@ struct PlusEndedHost: ViewModifier {
             .overlay {
                 if store.showsPaused {
                     DevicePausedView(price: price, busy: store.choosingDevice, error: store.deviceError,
-                                     plus: store.startSignup, useHere: { store.useOnly(nil) })
+                                     plus: store.startSignup, useHere: { store.useOnly(nil) }, history: { bringing = true })
+                        .coverPresentation(isPresented: Binding(get: { bringing && model.history != nil }, set: { bringing = $0 })) {
+                            if let history = model.history {
+                                HistorySetupView(history: history, close: { bringing = false })
+                                    .environment(model)
+                                    .environment(\.theme, theme)
+                                    .presentationBackground(.clear)
+                            }
+                        }
                         .transition(.opacity)
                         // Looks again by itself: Plus may be back, or this device chosen elsewhere.
                         .task(id: "\(phase == .active)\(store.signup == nil)") {

@@ -26,7 +26,7 @@ for (const theme of ['dark', 'light']) {
   test(`a paused device says everything is still there in ${theme}`, async ({ page }, info) => {
     await page.goto(open('DevicePaused', theme));
     await expect(page.getByRole('heading', { name: 'You’re using SocialHub on another device' })).toBeVisible();
-    for (const name of ['Sign up for Plus', 'Use this device instead']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    for (const name of ['Sign up for Plus', 'Use this device instead', 'Get my newer chats here first']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `test-results/plus-ended/${info.project.name}-${theme}-paused.png` });
   });
 }

@@ -30,6 +30,7 @@ final class PlusEndedUITests: SocialHubUITestCase {
             let app = launch(appearance: appearance, extra: on + ["-SHPlusEnded", "paused"])
             waitFor(app.buttons["device-paused-here"])
             XCTAssertTrue(app.buttons["device-paused-plus"].exists)
+            XCTAssertTrue(app.buttons["device-paused-history"].exists)
             snapshot(app, "\(device)-\(appearance)-plus-ended-paused")
             app.terminate()
         }

@@ -53,6 +53,13 @@ test('without Plus one device goes on, and the paused one keeps everything', { t
   await expect(one.locator('main')).toHaveCount(1);
   await one.screenshot({ path: info.outputPath('2-paused.png') });
 
+  // The paused one may still ask for the chats it missed; the device in use approves.
+  await one.getByRole('button', { name: 'Get my newer chats here first' }).click();
+  await one.getByRole('button', { name: /From another device/ }).click();
+  await expect(one.getByRole('heading', { name: 'Approve on your other device' })).toBeVisible();
+  await one.screenshot({ path: info.outputPath('3-ask-for-chats.png') });
+  await one.getByRole('button', { name: 'Cancel' }).click();
+
   // Chosen instead: it goes on without logging in, with everything; now the other one is paused.
   await one.getByRole('button', { name: 'Use this device instead' }).click();
   await expect(one.locator('html')).toHaveAttribute('data-signed-in', a.username, { timeout: 60_000 });

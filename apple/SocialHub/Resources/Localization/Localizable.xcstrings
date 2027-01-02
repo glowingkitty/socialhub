@@ -9099,6 +9099,23 @@
         }
       }
     },
+    "billing.pausedHistory": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get my newer chats here first"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst meine neueren Chats hierher holen"
+          }
+        }
+      }
+    },
     "billing.pausedNote": {
       "extractionState": "manual",
       "localizations": {

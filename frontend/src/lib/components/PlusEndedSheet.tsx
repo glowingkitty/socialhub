@@ -16,6 +16,7 @@ import { leaveForPayment } from "#lib/plus-signup";
 import { useStore } from "#lib/store";
 import { MainButton } from "./ActionRow";
 import BottomSheet from "./BottomSheet";
+import HistorySetup, { SETUP_COPY } from "./HistorySetup";
 import Lucide from "./Lucide";
 import { securityDay } from "./SecuritySettings";
 import "./KeepSafeSheet.css";
@@ -107,8 +108,10 @@ export function PlusEndedHost({ onHistory }: { onHistory: () => void }) {
     onHistory={() => { setDevices(null); onHistory(); }} onClose={() => setDevices(null)} />;
 }
 
-export interface DevicePausedProps { price: string | null; busy?: boolean; error?: string | null; onPlus: () => void; onUseHere: () => void }
-export function DevicePausedPage({ price, busy, error, onPlus, onUseHere }: DevicePausedProps) {
+export interface DevicePausedProps { price: string | null; busy?: boolean; error?: string | null; onPlus: () => void; onUseHere: () => void;
+  /** Get what was written meanwhile from the device in use, before this one takes over. */
+  onHistory: () => void; done?: string | null }
+export function DevicePausedPage({ price, busy, error, onPlus, onUseHere, onHistory, done }: DevicePausedProps) {
   useLanguage();
   return <main className="device-paused" data-component="DevicePausedPage"><section aria-labelledby="device-paused-title">
     <Lucide name="monitor-smartphone" size={44} />
@@ -118,6 +121,8 @@ export function DevicePausedPage({ price, busy, error, onPlus, onUseHere }: Devi
     <MainButton icon="sparkles" label={t("billing.pausedPlus")} disabled={busy} onClick={onPlus} />
     {price ? <p><small>{price}</small></p> : null}
     <button type="button" className="device-paused-here" disabled={busy} onClick={onUseHere}>{t("billing.pausedHere")}</button>
+    <button type="button" className="device-paused-history" disabled={busy} onClick={onHistory}>{t("billing.pausedHistory")}</button>
+    {done ? <p role="status">{done}</p> : null}
   </section></main>;
 }
 
@@ -152,6 +157,9 @@ export function DevicePausedHost() {
     setError(null);
     task().catch((failure) => setError(friendlyError(failure, t("settings.plansError")))).finally(() => setBusy(false));
   };
-  return <DevicePausedPage price={plusPrice(status)} busy={busy} error={error} onPlus={() => run(payForPlus)}
-    onUseHere={() => run(async () => { await backend().security!.useOnly(); goOn(); })} />;
+  const [asking, setAsking] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  return <><DevicePausedPage done={done} onHistory={() => setAsking(true)} price={plusPrice(status)} busy={busy} error={error} onPlus={() => run(payForPlus)}
+    onUseHere={() => run(async () => { await backend().security!.useOnly(); goOn(); })} />
+    {asking && backend().history ? <HistorySetup history={backend().history!} onDone={(count) => setDone(SETUP_COPY.done(count))} onClose={() => setAsking(false)} /> : null}</>;
 }

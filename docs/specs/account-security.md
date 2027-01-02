@@ -47,7 +47,8 @@ notifications), and marks it signed out. Its next request fails; the core then a
 is used on one device. `POST /me/devices/use-only {id?}` keeps the asking device (or the named one) and **pauses** the
 others (`account_devices.paused_at`) → `{paused: n}`; 409 `all_devices_included` with a paid plan. A
 paused device is not signed out: its session, keys and everything on it stay, its requests answer 403
-`device_paused` and the app must clear nothing. It can still see plan and devices, subscribe, choose
+`device_paused` and the app must clear nothing. It can still see plan and devices, subscribe, fetch its
+history from the device in use (which approves), choose
 itself the same way, and export or delete the account. It gets no notifications, and new chats don't
 pick it; maintenance never forgets it. `GET /me/billing` says `device_choice`: `choose`, `paused` or null. A paid plan lets every device go on.
 

@@ -34,19 +34,21 @@ export const SETUP_COPY = {
 export interface HistorySetupProps {
   history: HistoryBackend;
   onClose: () => void;
+  /** The chats arrived (where no note can show). */
+  onDone?: (messages: number) => void;
   /** How often to look for the approval (ms); previews and tests shorten it. */
   pollEvery?: number;
 }
 
-export default function HistorySetup({ history, onClose, pollEvery = 3000 }: HistorySetupProps) {
+export default function HistorySetup({ history, onClose, onDone, pollEvery = 3000 }: HistorySetupProps) {
   const [step, setStep] = useState<"choose" | "transfer" | "file" | "cloud">("choose");
   const [transfer, setTransfer] = useState<OwnHistoryTransfer>({ status: "none" });
   const [error, setError] = useState("");
   const id = useId();
   // The parent re-renders often (the real build refreshes every second) and passes fresh
   // closures: keep them in refs so the poll below isn't restarted before it ever fires.
-  const latest = useRef({ history, onClose });
-  latest.current = { history, onClose };
+  const latest = useRef({ history, onClose, onDone });
+  latest.current = { history, onClose, onDone };
   useEffect(() => {
     if (step !== "transfer" || transfer.status !== "requested") return;
     let alive = true;
@@ -57,6 +59,7 @@ export default function HistorySetup({ history, onClose, pollEvery = 3000 }: His
         setTransfer(next);
         if (next.status === "complete") {
           notify(SETUP_COPY.done(next.messages));
+          latest.current.onDone?.(next.messages);
           latest.current.onClose();
         }
       }, (failure) => { if (!alive) return; console.warn("history transfer:", String((failure as Error)?.message ?? failure)); setError(historyError(failure)); });
