@@ -24,7 +24,7 @@ final class GroupLimitUITests: SocialHubUITestCase {
 
     func testTheSheetComesWithOnePersonTooMany() {
         for appearance in ["dark", "light"] {
-            let app = launch(section: "chats", appearance: appearance, extra: ["-SHLook", "refined", "-SHGuestPlus", "-SHGuestPlusPrices", "-SHGroupLimit", "3"])
+            let app = launch(appearance: appearance, section: "chats", extra: ["-SHLook", "refined", "-SHGuestPlus", "-SHGuestPlusPrices", "-SHGroupLimit", "3"])
             openPeople(app)
             people(app).element(boundBy: 0).tap()
             people(app).element(boundBy: 1).tap()
@@ -42,7 +42,7 @@ final class GroupLimitUITests: SocialHubUITestCase {
 
     func testABigVideoCanGoSmallerAndOtherFilesOnlyWithPlus() {
         for (kind, appearance) in [("video", "dark"), ("video", "light"), ("file", "light")] {
-            let app = launch(section: "chats", appearance: appearance, extra: ["-SHLook", "refined", "-SHGuestPlus", "-SHGuestPlusPrices", "-SHFileLimit", kind])
+            let app = launch(appearance: appearance, section: "chats", extra: ["-SHLook", "refined", "-SHGuestPlus", "-SHGuestPlusPrices", "-SHFileLimit", kind])
             waitFor(app.buttons["limit-plus"])
             XCTAssertEqual(app.buttons["limit-free"].exists, kind == "video")
             snapshot(app, "\(device)-\(appearance)-limit-\(kind)")
