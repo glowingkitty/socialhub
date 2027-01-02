@@ -2,14 +2,14 @@
 // with their phone's camera, gives a name, connects, writes, and gets an answer. On a slow phone and
 // network, with time limits, and without the person ever reloading the page.
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, logIn, opened, skipProfilePhotos, startSignUp } from './backend';
+import { scannedMessage, writeFirst, account, logIn, opened, skipProfilePhotos, startSignUp } from './backend';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader';
 import { slowProxy } from './slow-proxy';
 
 /** Milliseconds. About twice what the path takes on this network, so only a real step back fails. */
-const LIMITS = { nameSheet: 40_000, connected: 15_000, chatUsable: 12_000, arrives: 20_000, answer: 15_000, blocked: 4_000, longest: 1_000 };
+const LIMITS = { profile: 40_000, connected: 15_000, chatUsable: 12_000, arrives: 20_000, answer: 15_000, blocked: 4_000, longest: 1_000 };
 // 4 Mbit/s for the compressed files of the live site; the test server sends them uncompressed.
 const PHONE = { rttMs: 150, downKbps: 16_000, upKbps: 1_500 };
 
@@ -58,35 +58,41 @@ test('a new person scans, connects, writes and gets an answer, without reloading
 
     const b = await phone(browser, proxy.url);
     let loads = 0;
-    const startPage: string[] = [];
-    let connected = false;
     // Documents asked for from the server: Firefox reports its start page's load too.
     b.on('request', (request) => { if (request.isNavigationRequest() && request.frame() === b.mainFrame()) loads++; });
-    b.on('request', (request) => { if (!connected && /\/public\/people\b/.test(request.url())) startPage.push(new URL(request.url()).pathname); });
+    // The list behind the profile loads with it, not before it. A moment's slack: both start in one step.
+    await b.addInitScript(() => {
+      const seen = window as unknown as { __profileAt?: number };
+      new MutationObserver((_, observer) => {
+        if (!document.querySelector('#context-pane[aria-label$="details"]')) return;
+        seen.__profileAt = performance.now();
+        observer.disconnect();
+      }).observe(document, { childList: true, subtree: true });
+    });
     const took: Record<string, number> = {};
-    const within = async (step: 'nameSheet' | 'connected' | 'chatUsable' | 'arrives' | 'answer', run: () => Promise<unknown>) => {
+    const within = async <T,>(step: 'profile' | 'connected' | 'chatUsable' | 'arrives' | 'answer', run: () => Promise<T>) => {
       const started = Date.now();
-      await run();
+      const result = await run();
       took[step] = Date.now() - started;
+      return result;
     };
     const failed = b.getByRole('alert');
     const link = await qrText((await qr.getAttribute('src'))!);
-    await within('nameSheet', async () => {
+    await within('profile', async () => {
       await b.goto(link, { waitUntil: 'commit' });
-      await expect(b.getByRole('dialog', { name: /Your profile|Updated terms/ }).or(failed).first()).toBeVisible({ timeout: 120_000 });
+      await expect(scannedMessage(b).or(failed).first()).toBeVisible({ timeout: 120_000 });
     });
     expect(await failed.allInnerTexts()).toEqual([]);
-    expect(startPage, 'the start page loads nothing before the scanned person').toEqual([]);
-    await acceptProfileSheet(b, 'Path Newbie');
-    const where = b.getByRole('dialog', { name: 'Where did you meet?' });
-    await within('connected', () => expect(where).toBeVisible({ timeout: 90_000 }));
-    connected = true;
-    await where.getByRole('button', { name: 'Skip', exact: true }).click();
-    await within('chatUsable', async () => {
-      await b.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Message', exact: true }).click();
-      await expect(b.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible({ timeout: 60_000 });
+    const early = await b.evaluate(() => {
+      const shown = (window as unknown as { __profileAt: number }).__profileAt;
+      return performance.getEntriesByType('resource').filter((entry) => /\/public\/people$/.test(entry.name.split('?')[0]) && entry.startTime < shown - 250).length;
     });
-    await send(b, 'Hello from the scan');
+    expect(early, 'the start page loads nothing before the scanned person').toBe(0);
+    const sendFirst = await within('chatUsable', () => writeFirst(b, 'Path Newbie'));
+    await within('connected', async () => {
+      await sendFirst.click();
+      await expect(bubble(b, 'Hello from the scan')).toBeVisible({ timeout: 90_000 });
+    });
     await within('arrives', async () => {
       const close = a.getByRole('button', { name: 'Close share profile' });
       if (await close.isVisible()) await close.click();

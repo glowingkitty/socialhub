@@ -152,6 +152,12 @@ public enum ProfileChat {
         conversations.insert(chat, at: 0)
         return chat.id
     }
+
+    /// The demo's new chat with someone just scanned, at the top.
+    public static func add(id: String, personId: String, name: String, to conversations: inout [Conversation]) {
+        guard !conversations.contains(where: { $0.id == id }) else { return }
+        conversations.insert(Conversation(id: id, personIds: [personId], title: name, unread: 0, messages: []), at: 0)
+    }
 }
 
 public struct ShareContactMethod: Hashable, Sendable, Identifiable {

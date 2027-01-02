@@ -175,6 +175,8 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
     await expect(card.locator('img.portrait')).toHaveAttribute('src', /^blob:/, { timeout: 60_000 });
     // People cards show the medium size (docs/specs/profile-images.md "Sizes"): ≈1024 px short
     // edge, here the whole 800 px square crop (never upscaled).
+    // Pictures far below the window only load once scrolled to.
+    await card.scrollIntoViewIfNeeded();
     await expect.poll(() => naturalWidth(card.locator('img.portrait')), { timeout: 60_000 }).toBe(800);
     await other.screenshot({ path: info.outputPath('connection-sees-photo.png') });
   } finally {

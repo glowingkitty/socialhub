@@ -22,6 +22,16 @@ extension AppModel {
 
     /// The first other person of a conversation (chat header and profile link).
     func chatPartner(_ conversation: Conversation) -> Person? {
+        // Just scanned: the name and picture their code shared.
+        if conversation.request?.scan == true, let id = conversation.personIds.first,
+           let contact = PrivateMessengers.record(for: id, in: state.contacts) { return ContactBook.person(contact) }
+        if let person = conversationPartner(conversation) { return person }
+        // Connected a moment ago, not in People yet: what their code shared, so the picture doesn't disappear.
+        return conversation.personIds.count == 1
+            ? PrivateMessengers.record(for: conversation.personIds[0], in: state.contacts).map(ContactBook.person) : nil
+    }
+
+    private func conversationPartner(_ conversation: Conversation) -> Person? {
         conversation.personIds.first.flatMap { person($0) }
     }
 
@@ -36,6 +46,7 @@ extension AppModel {
 
     /// The chat header's line: one-to-one chats with someone met in person only.
     func chatLastSeen(_ conversation: Conversation) -> String? {
+        if conversation.request?.scan == true { return L10n.Chats.justMet }
         let partner = chatPartner(conversation)
         if let partner, isFiller(person: partner) { return nil }
         return LastSeenLogic.chatLabel(conversation, partner: partner, enabled: lastSeenEnabled)

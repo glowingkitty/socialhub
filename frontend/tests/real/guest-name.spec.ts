@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dismissPlanWelcomeWhenShown, fillPrivateName, skipPublicPhoto, skipRemainingSignupSteps, PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
+import { dismissPlanWelcomeWhenShown, fillPrivateName, skipPublicPhoto, skipRemainingSignupSteps, PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera, nameGuest } from './backend';
 
 // Guest onboarding against the real server (owner, 30 Nov 2026): a guest enters only their
 // private name (no username), connects with another guest by QR, and the other sees that name;
@@ -51,12 +51,11 @@ test('guests connect by their private name, then one signs up and keeps it @phon
 
     // Lena (desktop) scans it: the contact form is prefilled with Marco's name from the
     // encrypted private profile; her own sheet asks for her name.
+    await nameGuest(other, lena);
     await other.goto('/#people');
     await opened(other);
     await showToCamera(other, qr);
     await other.getByRole('button', { name: 'Add contact', exact: true }).click();
-
-    await acceptProfileSheet(other, lena);
     await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
     await showToCamera(other, null);
     await page.goto('/#people');

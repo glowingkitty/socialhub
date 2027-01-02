@@ -10,6 +10,8 @@ import { closeLatestOwnPost, openLatestOwnPost } from '../latest-own-post';
 // Reports with an immediate answer, human review, a statement of reasons with an appeal, and the
 // paid partnership question, against the real server (mock moderation provider: "buy now" is ad
 // spam, "sponsored by" looks like paid promotion; crates/socialhub-server/src/moderation.rs).
+/** The list of posts (first page) from the server. */
+const FEED = (url: URL) => url.href.startsWith(API_URL) && url.pathname.endsWith('/feed');
 const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
 
 async function connections(page: Page) {
@@ -126,9 +128,26 @@ test('reports answer at once both ways, human review, the statement of reasons w
     await expect(sheet.getByRole('button', { name: 'Post hidden' })).toBeDisabled();
     await sheet.getByRole('button', { name: 'Done' }).click();
     await expect(article(b, calm)).toHaveCount(0);
+    // Hidden stays hidden: not even for a moment after a reload, from the posts saved on this device. The
+    // saved ones are written half a second later; the answer after the reload is held back to see them.
+    await b.waitForTimeout(3_000);
+    await b.addInitScript((text) => {
+      const look = () => { if (document.body?.innerText.includes(text)) (window as unknown as { seenHidden?: boolean }).seenHidden = true; };
+      new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
+    }, calm);
+    let held = 0;
+    await context.route(FEED, async (route) => {
+      held += 1;
+      await new Promise((done) => setTimeout(done, 5_000));
+      await route.continue();
+    });
     await b.reload();
-    await expect(b.locator('[data-post-id]').first()).toBeAttached();
+    await expect(b.getByText('No posts yet.')).toBeVisible();
+    await expect.poll(() => held).toBeGreaterThan(0);
+    await b.waitForTimeout(6_000);
+    await context.unroute(FEED);
     await expect(article(b, calm)).toHaveCount(0);
+    expect(await b.evaluate(() => (window as unknown as { seenHidden?: boolean }).seenHidden ?? false), 'the hidden post was shown after the reload').toBe(false);
     captions.endStep('A calm post is not removed; Bob hides it for himself.');
 
     // Alice sees why her post was removed, and appeals.

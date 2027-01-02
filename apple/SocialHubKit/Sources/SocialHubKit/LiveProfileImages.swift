@@ -326,15 +326,22 @@ extension LiveSession: ProfileImageBackend {
             guard generation == imageGeneration else { return }
             let status = ProfileImageStatus(json)
             let privateVersion = json["private_revision"].text ?? peerPrivateImageVersions[person.coreId]
-            let key = status.shownKind == .private
+            // Without an account there is no picture on the server: it is in their encrypted private profile.
+            let guestPicture = status.shownKind == nil && !status.pending && person.anonymous && person.connected
+            let shownKind: ProfileImageKind? = guestPicture ? .private : status.shownKind
+            let key = shownKind == .private
                 ? "private:" + (privateVersion ?? "")
                 : status.shownKey
             var entry = known
-            let stale = status.shownKind == .private && privateVersion == nil
+            let stale = shownKind == .private && privateVersion == nil
                 && (known.map { clock().timeIntervalSince($0.at) > Self.peerImageRefetch } ?? false)
             if known == nil || known?.key != key || known?.loading == true || stale {
                 var path: String?
-                if let kind = status.shownKind,
+                if guestPicture {
+                    // Not reachable, or its key comes later with their card: tried again with the next round.
+                    guard let bytes = try? await self.openGuestPicture(of: person.coreId) else { continue }
+                    path = profileImageStore.add(bytes, name: "peer-\(person.coreId)-private") // i18n-ignore: image cache key
+                } else if let kind = status.shownKind,
                    let thumb = try? await client.profileImage(person: person.coreId, kind: kind.rawValue, size: "small") {
                     path = profileImageStore.add(thumb, name: "peer-\(person.coreId)-\(kind.rawValue)")
                 }
@@ -350,7 +357,7 @@ extension LiveSession: ProfileImageBackend {
                     profileImageStore.remove(old)
                     dropSizedProfileImages(shown: old)
                 }
-                entry = PeerProfileImage(key: key, path: path, ai: status.shownAi, at: clock(), kind: status.shownKind, loading: loading)
+                entry = PeerProfileImage(key: key, path: path, ai: status.shownAi, at: clock(), kind: shownKind, loading: loading)
                 peerImages[person.coreId] = status.shownKind == .public && path == nil ? nil : entry
             }
             guard let entry, let index = people.firstIndex(where: { $0.coreId == person.coreId }) else { continue }

@@ -109,6 +109,7 @@ struct ContactDetailScreen: View {
 
     private func header(_ contact: SavedContact, wide: Bool, topOffset: CGFloat, ground: Color) -> some View {
         _ = model.contactPhotoRevision
+        let waiting = model.waitingScan(of: contact)
         let name = ContactBook.displayName(contact)
         let photo = ContactPhotoStore.shared.data(contact.photoId)
         let lives = (contact.homeCities ?? []).joined(separator: " · ")
@@ -116,13 +117,13 @@ struct ContactDetailScreen: View {
         return ProfileHeaderView(name: name, photo: nil, personId: ContactBook.person(contact).id, photoData: photo,
                                  portraitLabel: photo == nil ? name : L10n.People.photoOf(name: name),
                                  lives: lives, metAt: metAt, metPlace: contact.meetingPlace.flatMap { $0.name.isEmpty ? nil : $0 }, topOffset: topOffset, wide: wide,
-                                 onMetAt: { if RefinedDesign.isOn { changingMet = true } else { openMet(contact.meetingPlace) } },
+                                 onMetAt: { if RefinedDesign.isOn, waiting == nil { changingMet = true } else { openMet(contact.meetingPlace) } },
                                  backgroundContactPhotoId: contact.backgroundId,
-                                 onEditPicture: { origin in
+                                 onEditPicture: waiting != nil ? nil : { origin in
                                      if contact.photoId == nil { choosingPhoto = true }
                                      else { model.contactMedia = .init(contactId: contact.id, kind: .picture, origin: origin) }
                                  },
-                                 onEditBackground: { model.contactMedia = .init(contactId: contact.id, kind: .background) }, badges: true, ground: ground) {
+                                 onEditBackground: waiting != nil ? nil : { model.contactMedia = .init(contactId: contact.id, kind: .background) }, badges: true, ground: ground) {
             if RefinedDesign.isOn { refinedActions(contact, name: name) } else { actions(contact, name: name) }
         }
     }
@@ -132,27 +133,29 @@ struct ContactDetailScreen: View {
         let first = ProfileInfo.firstName(name)
         let messenger = ContactInvite.messageTarget(contact)
         let dial = contact.phone.filter { $0.isNumber || $0 == "+" }
+        // Just scanned and not connected yet: call and write right here, nothing to add or invite.
+        let waiting = model.waitingScan(of: contact)
         return VStack(spacing: 8) {
             ProfileActionRow {
                 RefinedRoundButton(icon: .phone, label: L10n.Profile.callPerson, tone: .soft, size: RefinedTokens.actionButton, iconSize: 28,
                                    filled: true, identifier: "profile-call") {
                     Haptics.tap()
-                    if let url = URL(string: "tel:" + dial) { openURL(url) }
+                    if let waiting { model.callScanned(waiting) } else if let url = URL(string: "tel:" + dial) { openURL(url) }
                 }
-                .disabled(dial.isEmpty)
+                .disabled(dial.isEmpty && waiting == nil)
             } main: {
                 RefinedMainButton(title: L10n.Profile.message, icon: .messageCircle, iconFilled: true, name: L10n.Profile.a11yMessage(name: first),
                                   minWidth: 120, identifier: "profile-message") {
                     Haptics.tap()
                     model.contactMessage(contact.id, reduced: reduced)
                 }
-                .accessibilityHint(messenger.map { L10n.People.messageOn(name: first, platform: $0.label) } ?? L10n.People.noMessenger)
+                .accessibilityHint(waiting != nil ? "" : messenger.map { L10n.People.messageOn(name: first, platform: $0.label) } ?? L10n.People.noMessenger)
             } trailing: {
                 if !ContactBook.importedWithoutMeeting(contact) {
                     ProfileRelationButton(relation: relation(contact)) { menuOpen = true }
                 }
             }
-            if model.canInviteContact(contact) {
+            if waiting == nil, model.canInviteContact(contact) {
                 Button {
                     Haptics.tap()
                     Task { await model.inviteContact(contact) }
@@ -169,7 +172,7 @@ struct ContactDetailScreen: View {
                 .buttonStyle(.pressableFlat)
                 .accessibilityIdentifier("contact-invite")
             }
-            if dial.isEmpty { addPhone(contact) }
+            if dial.isEmpty, waiting == nil { addPhone(contact) }
         }
     }
 
@@ -256,7 +259,12 @@ struct ContactDetailScreen: View {
 
     @ViewBuilder
     private func content(_ contact: SavedContact, tab: ProfileTab, width: CGFloat) -> some View {
-        if tab == .aboutMe {
+        if tab != .aboutMe, let scan = model.waitingScan(of: contact) {
+            // What everyone may see of them.
+            ProfileTabContent(person: model.scannedPerson(contact, scan: scan), own: false, tab: tab, wide: false, views: ProfileViews(),
+                              gridColumns: 2, largeEvents: false, eventColumns: 1, mapHeight: 320, openMapPosts: { _ in },
+                              setEventsMap: { _ in }, destination: nil, openProject: { model.push(.project($0)) })
+        } else if tab == .aboutMe {
             ContactProfileCards(contact: contact)
                 .frame(width: max(0, min(width - 30, 400)))
                 .frame(maxWidth: .infinity)

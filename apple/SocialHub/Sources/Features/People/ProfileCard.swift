@@ -24,6 +24,8 @@ struct ProfileCardButton: View {
     let portraitReveal: Bool
     var firstNameOnly = false
     var compact = false
+    /// Under the name: what is still to do with someone just scanned.
+    var note: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -31,14 +33,14 @@ struct ProfileCardButton: View {
         let dummy = GuestPreviewLabel.enabled &&
             (DemoFiller.isDemoFiller(person) || model.fixtures.people.contains { $0.id == person.id })
         Button(action: action) { Color.clear }
-            .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered, firstNameOnly: firstNameOnly, compact: compact))
+            .buttonStyle(ProfileCardStyle(person: person, portraitReveal: portraitReveal, hovered: hovered, firstNameOnly: firstNameOnly, compact: compact, note: note))
             .overlay(alignment: .topLeading) {
                 if dummy { GuestPreviewLabel(overlay: true).padding(8).allowsHitTesting(false) }
             }
             .onPinchOpen(enabled: !compact, action)
             .onHover { hovered = $0 }
             .accessibilityLabel(L10n.People.a11yViewProfile(name: person.name) + (dummy ? L10n.People.a11yDummySuffix : ""))
-            .accessibilityValue(person.guest == true ? L10n.Profile.guestTag : PersonPhotoState.value(id: person.id, avatar: person.avatar))
+            .accessibilityValue(note ?? (person.guest == true ? L10n.Profile.guestTag : PersonPhotoState.value(id: person.id, avatar: person.avatar)))
             .accessibilityIdentifier("person-\(person.id)")
     }
 }
@@ -52,9 +54,10 @@ struct ProfileCardStyle: ButtonStyle {
     let hovered: Bool
     var firstNameOnly = false
     var compact = false
+    var note: String? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        ProfileCardFace(person: person, portraitReveal: portraitReveal, revealed: configuration.isPressed || hovered, firstNameOnly: firstNameOnly, compact: compact)
+        ProfileCardFace(person: person, portraitReveal: portraitReveal, revealed: configuration.isPressed || hovered, firstNameOnly: firstNameOnly, compact: compact, note: note)
             .scaleEffect(configuration.isPressed && !reduced ? 0.97 : 1)
             .animation(reduced ? nil : Motion.press, value: configuration.isPressed)
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -74,6 +77,7 @@ struct ProfileCardFace: View {
     let revealed: Bool
     var firstNameOnly = false
     var compact = false
+    var note: String? = nil
 
     private static let shadeColor = Color.hex(0x171717, alpha: 0xaa)
     private var radius: CGFloat { RefinedDesign.isOn ? (compact ? 16 : RefinedTokens.radius) : 14 }
@@ -124,8 +128,8 @@ struct ProfileCardFace: View {
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .shadow(color: .black, radius: 1.5, x: 0, y: 1)
-            if person.guest == true {
-                Text(L10n.Profile.guestTag).font(.lexend(12)).foregroundStyle(.white)
+            if let line = note ?? (person.guest == true ? L10n.Profile.guestTag : nil) {
+                Text(line).font(.lexend(12)).foregroundStyle(.white)
                     .shadow(color: .black, radius: 1.5, x: 0, y: 1)
             }
         }
@@ -145,8 +149,8 @@ struct ProfileCardFace: View {
                 .font(.lexend(name, .semibold))
                 .lineLimit(compact ? 1 : 2)
                 .multilineTextAlignment(.leading)
-            if person.guest == true {
-                Text(L10n.Profile.guestTag).font(.lexend([13, 14, 16][step])).lineLimit(1)
+            if let line = note ?? (person.guest == true ? L10n.Profile.guestTag : nil) {
+                Text(line).font(.lexend([13, 14, 16][step])).lineLimit(1)
             }
         }
         .minimumScaleFactor(0.7)

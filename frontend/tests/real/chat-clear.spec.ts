@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { account, acceptProfileSheet, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account } from './backend';
+import { account, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account, nameGuest } from './backend';
 
 // Marco, 6 Dec 2026 (docs/specs/chat-clear.md): "Clear chat" clears for everyone in the chat,
 // on all their devices, as an end-to-end encrypted clear line. A device that was offline drops
@@ -16,12 +16,11 @@ async function connectByQr(account: Page, friend: Page, friendName: string) {
   const qr = account.getByRole('img', { name: 'Your SocialHub connection QR code' });
   await expect(qr).toBeVisible({ timeout: 30_000 });
   const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  await nameGuest(friend, friendName);
   await friend.goto('/#people');
   await opened(friend);
   await showToCamera(friend, png);
   await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
-
-  await acceptProfileSheet(friend, friendName);
   await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
   await showToCamera(friend, null);
   await account.goto('/#people');

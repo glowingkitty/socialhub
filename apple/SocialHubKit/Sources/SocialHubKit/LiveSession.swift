@@ -44,7 +44,9 @@ public struct CoreStatus: Equatable, Sendable {
 public struct ProfilePrompt: Hashable, Sendable {
     public var reason: ProfileReason
     public var renewal: Bool
-    public init(reason: ProfileReason, renewal: Bool) { self.reason = reason; self.renewal = renewal }
+    /// The first message or call to someone just scanned: "Introduce yourself" with their name.
+    public var to: ProfileAction?
+    public init(reason: ProfileReason, renewal: Bool, to: ProfileAction? = nil) { self.reason = reason; self.renewal = renewal; self.to = to }
 }
 
 /// Someone known from the core (connection, request, chat member). `id` is "acct:<core id>".
@@ -516,7 +518,8 @@ public final class LiveSession {
 
     // MARK: Derived
 
-    public var hasProfile: Bool { !name.isEmpty && consent?.isCurrent == true }
+    /// In Lockdown the name may stay empty (docs/specs/lockdown.md LD-2; web `hasLocalProfile`).
+    public var hasProfile: Bool { (!name.isEmpty || lockdownOn) && consent?.isCurrent == true }
     public var isSignedIn: Bool { phase == .signedIn }
     /// Files are for accounts only (the server refuses guest uploads as well).
     public var canAttachFiles: Bool { phase == .signedIn }
@@ -740,6 +743,7 @@ public final class LiveSession {
         messageIncoming = []
         messageOutgoing = []
         names = [:]
+        guestPicture = nil
         displayedConnectionRevision = nil
         mutuals = nil
         forgetInterests()
@@ -757,16 +761,17 @@ public final class LiveSession {
 
     /// Resolves once a name exists and the current documents are accepted. Opens the sheet
     /// when needed; throws `profile_required` if it is dismissed.
-    public func requireLocalProfile(_ reason: ProfileReason) async throws {
+    public func requireLocalProfile(_ reason: ProfileReason, to action: ProfileAction? = nil) async throws {
         if hasProfile { return }
-        if prompt == nil { prompt = ProfilePrompt(reason: reason, renewal: !name.isEmpty && consent != nil) }
+        if prompt == nil { prompt = ProfilePrompt(reason: reason, renewal: !name.isEmpty && consent != nil, to: action) }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             waiting.append(continuation)
         }
     }
 
     /// "Continue" in the sheet: stores the name and the acceptance (date + versions).
-    public func acceptProfile(name: String, now: Date? = nil) {
+    public func acceptProfile(name: String, picture: Data? = nil, now: Date? = nil) {
+        guestPicture = picture
         consent = profileStore.accept(name: name, now: now ?? clock())
         self.name = profileStore.name
         prompt = nil
@@ -800,11 +805,12 @@ public final class LiveSession {
         if phase == .signedIn { return }
         try await requireLocalProfile(reason)
         if phase == .signedOut {
-            adopt(CoreStatus(try await call("guest_start", ["name": .string(name)])))
-            ownPrivateName = name
+            adopt(CoreStatus(try await call("guest_start", name.isEmpty ? [:] : ["name": .string(name)])))
+            ownPrivateName = name.isEmpty ? nil : name
         } else {
             try await syncProfileName()
         }
+        try await storeGuestPicture()
     }
 
     /// Keep the guest's private name (sent end-to-end to connections) and the local copy in step
@@ -840,6 +846,7 @@ public final class LiveSession {
             notice = Self.guestExpiryNotice
             onChange?()
         }
+        try await publishGuestPicture()
     }
     /// Web real.ts `GUEST_EXPIRY_NOTICE`.
     public static var guestExpiryNotice: String { L10n.Onboarding.guestExpiryNotice }
@@ -849,6 +856,8 @@ public final class LiveSession {
         try await setPrivateName(name)
     }
 
+    /// The face picture just given in "Introduce yourself", until the private profile has it.
+    var guestPicture: Data?
     private var lastPeerImagePoll = Date.distantPast
     var peerPrivateImageVersions: [String: String] = [:]
     private var displayedConnectionRevision: Int?

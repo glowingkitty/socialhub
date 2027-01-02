@@ -154,6 +154,8 @@ extension AppModel {
             for key in authorPosts.keys { authorPosts[key]?.removeAll { $0.id == id } }
             referencedPosts[id] = nil
             guest.live?.forgetPost(id)
+            // Out of the posts saved on this device too, else the next start shows it again.
+            scheduleFeedCacheSave()
         }
     }
 

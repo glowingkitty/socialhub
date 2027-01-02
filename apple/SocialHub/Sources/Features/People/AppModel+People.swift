@@ -84,11 +84,14 @@ extension AppModel {
         let discoveryOn = !guestPreview && discoveryAccount != nil
         if let discoveryAccount, discoveryOn { peopleDiscovery.open(account: discoveryAccount) }
         let visit = discoveryOn ? peopleDiscovery.enter() : nil
-        let result = PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
+        var result = PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
                                      seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
                                      connections: connections, publicProfiles: publicProfiles, events: state.events, spaces: state.spaces, conversations: state.conversations,
                                      discovery: visit)
         if visit != nil { peopleDiscovery.remember(mix: result.discoveryMix) }
+        if filter == .all, interests.isEmpty, query.search.isEmpty, query.filters == PeopleFilters() {
+            result.groups = withWaitingScans(result.groups)
+        }
         return result
     }
 

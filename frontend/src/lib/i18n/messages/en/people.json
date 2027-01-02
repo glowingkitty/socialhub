@@ -192,6 +192,8 @@
   "reachAddLabel": "Add {platform}",
   "inviteName": "Invite {name}",
   "notes": "Notes",
+  "recentlyMet": "You recently met",
+  "messageNotSent": "Message not sent yet",
   "metHere": "You met here",
   "metHereIn": "You met here in {when}",
   "metHereWhen": "You met here {when}",

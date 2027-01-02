@@ -17,6 +17,10 @@ extension AppModel {
     /// "Message": opens the contact's preferred messenger directly (web `messageTarget`).
     func contactMessage(_ id: String, reduced: Bool) {
         guard let contact = savedContact(id) else { return }
+        if let scan = waitingScan(of: contact) {
+            animate(reduced, Motion.page(reduced:)) { openScanChat(scan) }
+            return
+        }
         if let peer = contact.accounts?.first(where: { $0.kind == "socialhub-profile" || $0.kind == "socialhub-peer" })?.raw {
             if let person = state.people.first(where: { $0.id == peer && $0.connected }) {
                 messagePerson(person, reduced: reduced)

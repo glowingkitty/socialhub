@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { proofCaptions } from './proof';
-import { acceptProfileSheet, account, guestName, logIn, opened, openAccount, showToCamera, signUp, signedIn, type Account } from './backend';
+import { account, guestName, logIn, opened, openAccount, showToCamera, signUp, signedIn, type Account, nameGuest } from './backend';
 
 // Marco, 6 Dec 2026: Chats must never flash "no chats" and must show the list at once. The list
 // comes from this browser's encrypted cache (IndexedDB, non-extractable AES-GCM key) while the
@@ -61,12 +61,11 @@ async function connectByQr(owner: Page, friend: Page, friendName: string) {
   const qr = owner.getByRole('img', { name: 'Your SocialHub connection QR code' });
   await expect(qr).toBeVisible({ timeout: 30_000 });
   const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  await nameGuest(friend, friendName);
   await friend.goto('/#people');
   await opened(friend);
   await showToCamera(friend, png);
   await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
-
-  await acceptProfileSheet(friend, friendName);
   await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
   await showToCamera(friend, null);
 }
