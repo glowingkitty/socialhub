@@ -2122,8 +2122,8 @@ async fn attachment_create(
     ApiJson(d): ApiJson<AttachmentCreate>,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
-    // Guests receive files but cannot send any (docs/specs/chat-attachments.md).
-    if a.anonymous() {
+    // Guests send files in chats only where the plans allow it (docs/specs/chat-files.md).
+    if a.anonymous() && !(d.purpose == "chat" && s.settings.limits.chat_files_by_plan.is_some()) {
         return Err(ApiError::new(403, "account_required"));
     }
     opaque_id(&d.id)?;
@@ -2146,6 +2146,15 @@ async fn attachment_create(
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut tx = s.pool.begin().await?;
+    let files = if d.purpose == "chat" {
+        crate::quota::chat_files(&mut tx, &s, &a).await?
+    } else {
+        None
+    };
+    if let Some(files) = files.filter(|f| d.size as u64 > f.file_bytes + 4096) {
+        return Err(ApiError::new(413, "file_too_large")
+            .with(json!({"limit": files.file_bytes, "size": d.size})));
+    }
     let stickers = &s.settings.limits.stickers;
     if d.purpose == "sticker" && d.size as u64 > stickers.object_bytes {
         return Err(ApiError::new(413, "sticker_too_large"));
@@ -2163,7 +2172,7 @@ async fn attachment_create(
             .ok_or_else(|| ApiError::invalid("conversation_required"))?;
         member(&mut tx, id, &a.id, false).await?;
         Some(if d.purpose == "chat" {
-            crate::media::chat_expiry(Utc::now(), d.expires_in)?
+            crate::media::chat_expiry(Utc::now(), d.expires_in, files.map(|f| f.days))?
         } else {
             Utc::now() + Duration::hours(1)
         })
@@ -2199,6 +2208,10 @@ async fn attachment_create(
         if used + d.size > crate::media::daily_upload_allowance(&a) {
             return Err(ApiError::new(429, "daily_upload_limit"));
         }
+        if files.is_some_and(|f| f.day_bytes.is_some()) {
+            let sent = crate::quota::uploaded_today(&mut tx, &a.id).await?;
+            crate::quota::check_chat_files_day(files, sent, d.size)?;
+        }
         if d.purpose == "chat" {
             crate::quota::check_storage(&mut tx, &s, &a, d.size as u64).await?;
             crate::quota::charge(
@@ -2223,9 +2236,6 @@ async fn attachment_upload(
     body: Body,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
-    if a.anonymous() {
-        return Err(ApiError::new(403, "account_required"));
-    }
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
     let o: Attachment = sqlx::query_as("SELECT * FROM attachments WHERE id=$1 AND owner_id=$2")

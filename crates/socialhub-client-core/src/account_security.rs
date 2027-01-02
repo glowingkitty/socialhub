@@ -123,6 +123,14 @@ impl<T: Transport> Client<T> {
     pub fn my_limits(&mut self) -> Result<Value> {
         self.get("/me/limits")
     }
+    /// Guests send files only where the server allows it (Guest and Plus); it also checks every upload.
+    pub(crate) fn ensure_sends_files(&mut self) -> Result<()> {
+        ensure!(
+            !self.is_anonymous() || self.my_limits()?["file_bytes"].is_u64(),
+            "account_required"
+        );
+        Ok(())
+    }
     /// Without a paid plan: go on with one device (`None`: this one) and pause the others. They
     /// keep everything.
     pub fn use_only_device(&mut self, id: Option<&str>) -> Result<Value> {

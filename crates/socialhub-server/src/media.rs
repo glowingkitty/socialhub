@@ -44,8 +44,14 @@ pub const DISAPPEARING_UPLOAD_GRACE_SECS: i64 = 3600;
 /// Expiry of a chat attachment created now: the 30-day chat retention, or sooner with a
 /// disappearing-messages hint (`expires_in` seconds plus the upload grace). `invalid_expiry`
 /// for a hint outside 1..=30 days.
-pub fn chat_expiry(now: DateTime<Utc>, expires_in: Option<i64>) -> Result<DateTime<Utc>> {
-    let retention = Duration::days(CHAT_RETENTION_DAYS);
+/// `days`: the sender's plan may keep it for a shorter time (`quota::chat_files`).
+pub fn chat_expiry(
+    now: DateTime<Utc>,
+    expires_in: Option<i64>,
+    days: Option<i64>,
+) -> Result<DateTime<Utc>> {
+    let days = days.map_or(CHAT_RETENTION_DAYS, |d| d.clamp(1, CHAT_RETENTION_DAYS));
+    let retention = Duration::days(days);
     Ok(match expires_in {
         None => now + retention,
         Some(v) if (1..=crate::chat::MAX_EXPIRES_IN).contains(&v) => {
@@ -220,8 +226,9 @@ async fn create(
     ApiJson(d): ApiJson<MediaCreate>,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
-    // Guests receive chat media but cannot send any (docs/specs/chat-attachments.md).
-    if a.anonymous() {
+    let chat_file = matches!(d.purpose.as_str(), "chat" | "chat_file");
+    // Guests send files in chats only where the plans allow it (docs/specs/chat-files.md).
+    if a.anonymous() && !(chat_file && s.settings.limits.chat_files_by_plan.is_some()) {
         return Err(ApiError::new(403, "account_required"));
     }
     opaque_id(&d.id)?;
@@ -252,6 +259,18 @@ async fn create(
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut tx = s.pool.begin().await?;
+    let files = if chat_file {
+        crate::quota::chat_files(&mut tx, &s, &a).await?
+    } else {
+        None
+    };
+    if let Some(files) = files {
+        let plain = (d.size - d.chunk_count as i64 * TAG as i64).max(0) as u64;
+        if plain > files.file_bytes {
+            return Err(ApiError::new(413, "file_too_large")
+                .with(json!({"limit": files.file_bytes, "size": plain})));
+        }
+    }
     let expiry = match d.purpose.as_str() {
         "chat" | "chat_file" => {
             let chat = d
@@ -259,7 +278,11 @@ async fn create(
                 .as_deref()
                 .ok_or_else(|| ApiError::invalid("conversation_required"))?;
             crate::chat::member(&mut tx, chat, &a.id, false).await?;
-            Some(chat_expiry(Utc::now(), d.expires_in)?)
+            Some(chat_expiry(
+                Utc::now(),
+                d.expires_in,
+                files.map(|f| f.days),
+            )?)
         }
         // A group photo stays while the group's sealed record references it.
         "group" => {
@@ -318,6 +341,7 @@ async fn create(
     if used + d.size > daily_upload_allowance(&a) {
         return Err(ApiError::new(429, "daily_upload_limit"));
     }
+    crate::quota::check_chat_files_day(files, used, d.size)?;
     // The plan's storage cap and monthly upload quota (docs/specs/subscriptions.md), on top of
     // the daily cap.
     crate::quota::check_storage(&mut tx, &s, &a, d.size as u64).await?;
@@ -426,9 +450,6 @@ async fn upload(
     body: Body,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
-    if a.anonymous() {
-        return Err(ApiError::new(403, "account_required"));
-    }
     let mut conn = s.pool.acquire().await?;
     let m = media(&mut conn, &id, false).await?;
     if m.owner_id != a.id {
@@ -483,9 +504,6 @@ async fn complete(
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
-    if a.anonymous() {
-        return Err(ApiError::new(403, "account_required"));
-    }
     let mut tx = s.pool.begin().await?;
     let m = media(&mut tx, &id, true).await?;
     if m.owner_id != a.id {
