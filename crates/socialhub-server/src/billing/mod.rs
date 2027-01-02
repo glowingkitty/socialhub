@@ -341,7 +341,9 @@ async fn mine(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
         a = current_or_paused(&s, &h).await?;
     }
     let mut c = s.pool.acquire().await?;
-    Ok(Json(status(&mut c, &s, &a).await?))
+    let mut out = status(&mut c, &s, &a).await?;
+    out["device_choice"] = json!(crate::account_security::device_choice(&mut c, &s, &h, &a).await?);
+    Ok(Json(out))
 }
 
 /// `POST /me/billing/welcome-seen`: the launch promo's welcome note was shown (once, on any

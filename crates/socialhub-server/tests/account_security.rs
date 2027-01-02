@@ -443,13 +443,10 @@ fn without_a_plan_one_device_goes_on_and_the_others_keep_everything() {
         ))
     };
     plan("plus");
-    assert!(err(&mut phone, "security_use_only_this", json!({})).contains("all_devices_included"));
+    assert!(err(&mut phone, "security_use_only", json!({})).contains("all_devices_included"));
     ok(&mut laptop, "me", json!({}));
     plan("free");
-    assert_eq!(
-        ok(&mut phone, "security_use_only_this", json!({}))["paused"],
-        1
-    );
+    assert_eq!(ok(&mut phone, "security_use_only", json!({}))["paused"], 1);
     ok(&mut phone, "me", json!({}));
     let refused = err(&mut laptop, "me", json!({}));
     assert!(refused.contains("device_paused"), "{refused}");
@@ -460,10 +457,31 @@ fn without_a_plan_one_device_goes_on_and_the_others_keep_everything() {
     // Its session, keys and record are all still there, and it still sees plan and devices.
     assert_eq!(devices(&mut laptop).len(), 2);
     assert!(ok(&mut laptop, "billing_status", json!({}))["plan"] == "free");
+    let choice =
+        |core: &mut AppleCore| ok(core, "billing_status", json!({}))["device_choice"].clone();
+    assert_eq!(choice(&mut laptop), "paused");
+    assert_eq!(choice(&mut phone), Value::Null);
+    // Long unused, it is still known: a forgotten device would clear itself.
+    s.sql(&format!(
+        "UPDATE account_devices SET last_seen_at=now()-interval '200 days' WHERE account_id='{account}' AND paused_at IS NOT NULL"
+    ));
+    s.maintain();
+    assert_eq!(devices(&mut laptop).len(), 2);
+    assert!(err(
+        &mut phone,
+        "security_use_only",
+        json!({"id": uuid::Uuid::new_v4().to_string()})
+    )
+    .contains("unavailable"));
     // Choosing the laptop instead swaps them.
-    ok(&mut laptop, "security_use_only_this", json!({}));
+    ok(&mut laptop, "security_use_only", json!({}));
     ok(&mut laptop, "me", json!({}));
     assert!(err(&mut phone, "me", json!({})).contains("device_paused"));
+    // And back, chosen from the other device's list.
+    let phone_id = current(&devices(&mut phone));
+    ok(&mut laptop, "security_use_only", json!({"id": phone_id}));
+    ok(&mut phone, "me", json!({}));
+    assert!(err(&mut laptop, "me", json!({})).contains("device_paused"));
 }
 
 #[test]
@@ -471,6 +489,6 @@ fn one_device_is_off_by_default() {
     let s = System::new();
     let mut phone = signup(&s, "one_device_off", "iphone");
     let mut laptop = login(&s, "one_device_off", "mac");
-    assert!(err(&mut phone, "security_use_only_this", json!({})).contains("unavailable"));
+    assert!(err(&mut phone, "security_use_only", json!({})).contains("unavailable"));
     ok(&mut laptop, "me", json!({}));
 }

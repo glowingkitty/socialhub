@@ -160,5 +160,18 @@
   "plusDevices": "Deine anderen Geräte: melde dich dort einfach mit deiner E-Mail an",
   "plusKeptPeople": "{count, plural, one {# Person} other {# Personen}}",
   "plusKeptChats": "{count, plural, one {# Chat} other {# Chats}}",
-  "plusKeptNotes": "{count, plural, one {# Notiz} other {# Notizen}}"
+  "plusKeptNotes": "{count, plural, one {# Notiz} other {# Notizen}}",
+  "endedTitle": "Plus ist beendet",
+  "endedNote": "Alles, was du hattest, ist noch da.",
+  "endedKeep": "Plus behalten",
+  "endedGuest": "Oder als Gast weitermachen, auf einem Gerät",
+  "endedConfirmThis": "Mit diesem Gerät weitermachen?",
+  "endedConfirm": "Mit {device} weitermachen?",
+  "endedConfirmNote": "Deine anderen Geräte werden pausiert. Dort wird nichts gelöscht, und du kannst das jederzeit ändern.",
+  "endedGoOn": "Als Gast weitermachen",
+  "endedHistory": "Erst meine älteren Chats hierher holen",
+  "pausedTitle": "Du nutzt SocialHub auf einem anderen Gerät",
+  "pausedNote": "Alles auf diesem Gerät ist noch da. Mit Plus kannst du alle deine Geräte nutzen.",
+  "pausedPlus": "Für Plus anmelden",
+  "pausedHere": "Stattdessen dieses Gerät nutzen"
 }

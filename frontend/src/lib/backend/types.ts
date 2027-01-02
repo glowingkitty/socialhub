@@ -1126,6 +1126,8 @@ export interface SecurityBackend {
   mode(): "account" | "demo" | "guest";
   devices(): Promise<SecurityDevice[]>;
   signOut(id: string): Promise<void>;
+  /** Without a paid plan: go on with one device (this one without an id), the others are paused. */
+  useOnly(id?: string): Promise<void>;
   signOutOthers(): Promise<number>;
   reauthOptions(): Promise<ReauthOptions>;
   sendReauthCode(): Promise<{ verification_id: string }>;

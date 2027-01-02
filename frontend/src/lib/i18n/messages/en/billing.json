@@ -160,5 +160,18 @@
   "plusDevices": "Your other devices: just log in there with your email",
   "plusKeptPeople": "{count, plural, one {# person} other {# people}}",
   "plusKeptChats": "{count, plural, one {# chat} other {# chats}}",
-  "plusKeptNotes": "{count, plural, one {# note} other {# notes}}"
+  "plusKeptNotes": "{count, plural, one {# note} other {# notes}}",
+  "endedTitle": "Plus has ended",
+  "endedNote": "Everything you had is still here.",
+  "endedKeep": "Keep Plus",
+  "endedGuest": "Or go on as a guest, on one device",
+  "endedConfirmThis": "Go on with this device?",
+  "endedConfirm": "Go on with {device}?",
+  "endedConfirmNote": "Your other devices are paused. Nothing on them is deleted, and you can change this any time.",
+  "endedGoOn": "Go on as a guest",
+  "endedHistory": "Bring my older chats here first",
+  "pausedTitle": "You’re using SocialHub on another device",
+  "pausedNote": "Everything on this device is still here. With Plus, you can use all your devices.",
+  "pausedPlus": "Sign up for Plus",
+  "pausedHere": "Use this device instead"
 }
