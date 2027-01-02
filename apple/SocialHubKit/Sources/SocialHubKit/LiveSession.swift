@@ -664,6 +664,8 @@ public final class LiveSession {
     /// This device was signed out from another device (Settings → Security): the app wipes it
     /// like after a deletion, with its own notice. Unset: `onAccountDeleted` handles it.
     @ObservationIgnored public var onDeviceSignedOut: (@MainActor () -> Void)?
+    /// This device is paused: the account goes on on another one (Guest and Plus). Everything stays here.
+    public internal(set) var devicePaused = false
     /// How this device appears in the account's device list; sent to the core once per start.
     @ObservationIgnored public var devicePlatform: DevicePlatform?
 
@@ -690,6 +692,7 @@ public final class LiveSession {
                 if stage != 0 { onDiagnosticEvent?(.sync, [stage]) }
                 else { onDiagnosticEvent?(.console, [2]) }
             }
+            if CoreError.devicePaused(error), !devicePaused { devicePaused = true }
             if op != "delete_account", CoreError.wipesDevice(error) {
                 forgetIdentity()
                 if CoreError.deviceSignedOut(error), let onDeviceSignedOut {
@@ -927,7 +930,7 @@ public final class LiveSession {
 
     /// One poll (web `pollSocial`): names, requests (+ banners), chat activity (+ banners).
     public func poll() async {
-        guard online, networkAvailable(), !polling else { return }
+        guard online, !devicePaused, networkAvailable(), !polling else { return }
         polling = true
         defer { polling = false }
         do {
