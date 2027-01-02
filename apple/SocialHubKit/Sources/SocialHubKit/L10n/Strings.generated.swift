@@ -871,6 +871,24 @@ extension L10n {
         public static var compareAll: String { L10n.string("billing.compareAll", "Compare everything") }
         /// Show less
         public static var compareLess: String { L10n.string("billing.compareLess", "Show less") }
+        /// Go on with {device}?
+        public static func endedConfirm(device: String) -> String { L10n.format("billing.endedConfirm", "Go on with %1$@?", [L10n.Arg.string(device)]) }
+        /// Your other devices are paused. Nothing on them is deleted, and you can change this any time.
+        public static var endedConfirmNote: String { L10n.string("billing.endedConfirmNote", "Your other devices are paused. Nothing on them is deleted, and you can change this any time.") }
+        /// Go on with this device?
+        public static var endedConfirmThis: String { L10n.string("billing.endedConfirmThis", "Go on with this device?") }
+        /// Go on as a guest
+        public static var endedGoOn: String { L10n.string("billing.endedGoOn", "Go on as a guest") }
+        /// Or go on as a guest, on one device
+        public static var endedGuest: String { L10n.string("billing.endedGuest", "Or go on as a guest, on one device") }
+        /// Bring my older chats here first
+        public static var endedHistory: String { L10n.string("billing.endedHistory", "Bring my older chats here first") }
+        /// Keep Plus
+        public static var endedKeep: String { L10n.string("billing.endedKeep", "Keep Plus") }
+        /// Everything you had is still here.
+        public static var endedNote: String { L10n.string("billing.endedNote", "Everything you had is still here.") }
+        /// Plus has ended
+        public static var endedTitle: String { L10n.string("billing.endedTitle", "Plus has ended") }
         /// {monthly}/month or {yearly}/year, only if you choose a plan.
         public static func giftAfter(monthly: String, yearly: String) -> String { L10n.format("billing.giftAfter", "%1$@/month or %2$@/year, only if you choose a plan.", [L10n.Arg.string(monthly), L10n.Arg.string(yearly)]) }
         /// Host a community
@@ -1019,6 +1037,14 @@ extension L10n {
         public static func overviewPrice(month: String, year: String) -> String { L10n.format("billing.overviewPrice", "%1$@ a month, or %2$@ a year, stop any time", [L10n.Arg.string(month), L10n.Arg.string(year)]) }
         /// Never lose your people
         public static var overviewTitle: String { L10n.string("billing.overviewTitle", "Never lose your people") }
+        /// Use this device instead
+        public static var pausedHere: String { L10n.string("billing.pausedHere", "Use this device instead") }
+        /// Everything on this device is still here. With Plus, you can use all your devices.
+        public static var pausedNote: String { L10n.string("billing.pausedNote", "Everything on this device is still here. With Plus, you can use all your devices.") }
+        /// Sign up for Plus
+        public static var pausedPlus: String { L10n.string("billing.pausedPlus", "Sign up for Plus") }
+        /// You’re using SocialHub on another device
+        public static var pausedTitle: String { L10n.string("billing.pausedTitle", "You’re using SocialHub on another device") }
         /// For creators and organisers
         public static var planForMax: String { L10n.string("billing.planForMax", "For creators and organisers") }
         /// For regular posting

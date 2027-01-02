@@ -31,7 +31,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/me/devices", get(devices))
         .route("/me/devices/sign-out-others", post(sign_out_others))
-        .route("/me/devices/use-only-this", post(use_only_this))
+        .route("/me/devices/use-only", post(use_only))
         .route("/me/devices/{id}/sign-out", post(sign_out_one))
         .route("/me/security/reauth/options", post(reauth_options))
         .route("/me/security/reauth/email-code", post(reauth_email_code))
@@ -380,6 +380,32 @@ pub async fn paused(s: &AppState, h: &HeaderMap) -> Result<bool> {
     .unwrap_or(false))
 }
 
+/// What "One device" means for this device now: `paused`, `choose` (no paid plan, and other devices
+/// are still in use) or nothing.
+pub async fn device_choice(
+    c: &mut PgConnection,
+    s: &AppState,
+    h: &HeaderMap,
+    a: &Account,
+) -> Result<Option<&'static str>> {
+    if !s.settings.free_one_device || a.anonymous() {
+        return Ok(None);
+    }
+    if paused(s, h).await? {
+        return Ok(Some("paused"));
+    }
+    if crate::quota::effective_plan(&mut *c, s, a).await?.0 != crate::limits::Plan::Free {
+        return Ok(None);
+    }
+    let in_use: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM account_devices WHERE account_id=$1 AND signed_out_at IS NULL AND paused_at IS NULL",
+    )
+    .bind(&a.id)
+    .fetch_one(c)
+    .await?;
+    Ok((in_use > 1).then_some("choose"))
+}
+
 /// A paid plan is in force (again): every device goes on.
 pub async fn resume_all(conn: &mut PgConnection, account_id: &str) -> Result<()> {
     sqlx::query(
@@ -391,16 +417,31 @@ pub async fn resume_all(conn: &mut PgConnection, account_id: &str) -> Result<()>
     Ok(())
 }
 
-/// `POST /me/devices/use-only-this`: without a paid plan, go on with this device and pause the
+#[derive(Deserialize)]
+struct UseOnly {
+    /// Another signed-in device of the account; missing: the asking one.
+    id: Option<String>,
+}
+/// `POST /me/devices/use-only`: without a paid plan, go on with one device and pause the
 /// others. Nothing is deleted or signed out; any of them can be chosen later the same way.
-async fn use_only_this(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+async fn use_only(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<UseOnly>,
+) -> Result<Json<Value>> {
     let a = security::current_or_paused(&s, &h).await?;
     if !s.settings.free_one_device {
         return Err(ApiError::unavailable());
     }
-    let device = session_device(&s, &h)
-        .await?
-        .ok_or_else(|| ApiError::new(409, "device_unknown"))?;
+    let device = match d.id {
+        Some(id) => {
+            opaque_id(&id)?;
+            id
+        }
+        None => session_device(&s, &h)
+            .await?
+            .ok_or_else(|| ApiError::new(409, "device_unknown"))?,
+    };
     let mut tx = s.pool.begin().await?;
     // One choice at a time, and never beside a plan that is just being stored.
     sqlx::query("SELECT 1 FROM accounts WHERE id=$1 FOR UPDATE")
@@ -414,6 +455,17 @@ async fn use_only_this(State(s): State<AppState>, h: HeaderMap) -> Result<Json<V
         .await?;
     if crate::quota::effective_plan(&mut tx, &s, &fresh).await?.0 != crate::limits::Plan::Free {
         return Err(ApiError::new(409, "all_devices_included"));
+    }
+    // Never pause them all for one that is gone.
+    let known: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM account_devices WHERE id=$1 AND account_id=$2 AND signed_out_at IS NULL)",
+    )
+    .bind(&device)
+    .bind(&a.id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if !known {
+        return Err(ApiError::unavailable());
     }
     sqlx::query(
         "UPDATE account_devices SET paused_at=CASE WHEN id=$2 THEN NULL ELSE coalesce(paused_at, now()) END
@@ -996,9 +1048,10 @@ pub fn only_adds_pq(old: &Value, new: &Value) -> bool {
     old["pq"].is_null() && new["pq"].is_object() && strip(old) == strip(new)
 }
 
-/// Maintenance: forget signed-out devices after 30 days, idle ones after 90, events after 90.
+/// Maintenance: forget signed-out devices after 30 days, idle ones after 90, events after 90. A
+/// paused device is kept: a forgotten one could be asked to sign in again and would clear itself.
 pub async fn maintain(conn: &mut PgConnection) -> Result<()> {
-    sqlx::query("DELETE FROM account_devices WHERE signed_out_at < now() - interval '30 days' OR last_seen_at < now() - interval '90 days'")
+    sqlx::query("DELETE FROM account_devices WHERE signed_out_at < now() - interval '30 days' OR (last_seen_at < now() - interval '90 days' AND paused_at IS NULL)")
         .execute(&mut *conn)
         .await?;
     sqlx::query("DELETE FROM security_events WHERE created_at < now() - interval '90 days'")

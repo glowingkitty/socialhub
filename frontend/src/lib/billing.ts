@@ -66,6 +66,8 @@ export interface BillingStatus {
   /** The launch gift ended: Plus at the normal price, never charged without Checkout. */
   offer: { plan: PaidPlan; reason: "launch_promo_ended"; promo_ended_at: string } | null;
   catalog: BillingCatalog;
+  /** Without a paid plan one device goes on: this one is paused, or one has to be chosen. */
+  device_choice?: "choose" | "paused" | null;
   /** Only on the return from Checkout: complete, open or expired. */
   checkout?: string;
 }

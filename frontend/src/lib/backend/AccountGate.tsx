@@ -28,6 +28,8 @@ import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasske
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { dismissLocalProfile, localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
 import { plusSignup, startPlusSignup } from "../plus-signup";
+import { devicePause } from "../device-pause";
+import { DevicePausedHost } from "../components/PlusEndedSheet";
 import { nextSignupStep, signupPhotos, signupProgress } from "../signup-steps";
 import { accountSheet } from "./account-sheet";
 import { ReauthDialog } from "../components/SecuritySettings";
@@ -845,6 +847,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     if (url.href !== location.href) history.replaceState(null, "", url);
   }
   if (session.phase === "passive") return <OpenElsewhere />;
+  // Back from paying here, the app itself finishes it (PlusSignupHost).
+  if (devicePause.on && !plusSignup.pending) return <DevicePausedHost />;
   if (session.phase !== "signed_in")
     return (
       <GuestAccount.Provider value={openGuestAccount}>

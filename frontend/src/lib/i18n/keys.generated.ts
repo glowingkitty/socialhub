@@ -431,6 +431,15 @@ export interface MessageParams {
   "billing.cardTogetherTitle": undefined;
   "billing.compareAll": undefined;
   "billing.compareLess": undefined;
+  "billing.endedConfirm": { "device": string | number };
+  "billing.endedConfirmNote": undefined;
+  "billing.endedConfirmThis": undefined;
+  "billing.endedGoOn": undefined;
+  "billing.endedGuest": undefined;
+  "billing.endedHistory": undefined;
+  "billing.endedKeep": undefined;
+  "billing.endedNote": undefined;
+  "billing.endedTitle": undefined;
   "billing.giftAfter": { "monthly": string | number; "yearly": string | number };
   "billing.giftCommunity": undefined;
   "billing.giftEuroReference": undefined;
@@ -505,6 +514,10 @@ export interface MessageParams {
   "billing.overviewPlusLead": undefined;
   "billing.overviewPrice": { "month": string | number; "year": string | number };
   "billing.overviewTitle": undefined;
+  "billing.pausedHere": undefined;
+  "billing.pausedNote": undefined;
+  "billing.pausedPlus": undefined;
+  "billing.pausedTitle": undefined;
   "billing.planForMax": undefined;
   "billing.planForPlus": undefined;
   "billing.planForPro": undefined;

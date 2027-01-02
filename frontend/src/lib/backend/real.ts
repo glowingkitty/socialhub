@@ -1,5 +1,6 @@
 import { lookDue } from "../chat-enrolment";
 import { windowOf, type CheckinAudience, type CheckinSettings, type PeerSpaceCheckin, type SpaceCheckin } from "../checkins";
+import { devicePause, isDevicePaused } from "../device-pause";
 import { events, record } from "#lib/diagnostics/log";
 import { applyJoined, interestedIds } from "../join-state";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
@@ -3895,6 +3896,9 @@ const security: NonNullable<Backend["security"]> = {
   async signOutOthers() {
     return (await core<{ signed_out: number }>("security_sign_out_others")).signed_out;
   },
+  async useOnly(id) {
+    await core("security_use_only", { id });
+  },
   async reauthOptions() {
     const options = await core<{ methods: ("passkey" | "authenticator" | "email")[]; passkey?: Options | null; email?: string | null }>("security_reauth_options");
     securityPasskey = options.passkey ?? null;
@@ -4040,6 +4044,8 @@ async function initializeRealBackend() {
       if (event.data.error?.includes("account_deleted")) void deletedElsewhere();
       // Signed out from another device: the core already forgot it; clear this one too.
       else if (/device_signed_out|device_verification_required/.test(event.data.error ?? "")) void signedOutElsewhere();
+      // Paused, not signed out: everything here stays (docs/specs/account-security.md "One device").
+      else if (isDevicePaused(event.data.error)) devicePause.on = true;
       w.reject(new Error(event.data.error));
     }
   };

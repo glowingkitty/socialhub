@@ -124,6 +124,7 @@ import { PlansPage } from "./PlansSettings";
 import { UpgradeHost } from "./UpgradeSheet";
 import KeepSafeHost from "./KeepSafeHost";
 import { PlusSignupHost } from "./PlusSignupSheet";
+import { PlusEndedHost } from "./PlusEndedSheet";
 import { metPeople } from "#lib/keep-safe";
 import { plusSignup } from "#lib/plus-signup";
 import { startModerationNotices } from "#lib/moderation-notices";
@@ -1520,6 +1521,7 @@ export default function AppShell({
       }} />
       {guestAccount ? <KeepSafeHost people={demo.people} onSignUp={() => guestAccount("signup", { plus: true })} /> : null}
       {signedIn ? <PlusSignupHost kept={{ people: metPeople(demo.people).length, chats: demo.conversations.filter(({ request }) => !request).length, notes: demo.contacts.filter(({ notes }) => notes?.trim()).length }} /> : null}
+      {signedIn && !plusSignup.pending ? <PlusEndedHost onHistory={() => { state.settingsGroup = "backups"; state.menuOpen = true; }} /> : null}
       {state.composingEvent ? (
         <EventComposer onClose={() => (state.composingEvent = false)}
           onSaved={(id) => openPanel({ kind: "event", id })} />

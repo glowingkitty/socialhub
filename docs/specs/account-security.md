@@ -44,12 +44,12 @@ notifications), and marks it signed out. Its next request fails; the core then a
 `device_signed_out`, and the web and Apple apps clear the device like after an account deletion.
 
 **One device** (Guest and Plus, off: `SOCIALHUB_FREE_ONE_DEVICE`). Without a paid plan an account
-is used on one device. `POST /me/devices/use-only-this` keeps the asking device and **pauses** the
+is used on one device. `POST /me/devices/use-only {id?}` keeps the asking device (or the named one) and **pauses** the
 others (`account_devices.paused_at`) → `{paused: n}`; 409 `all_devices_included` with a paid plan. A
 paused device is not signed out: its session, keys and everything on it stay, its requests answer 403
 `device_paused` and the app must clear nothing. It can still see plan and devices, subscribe, choose
 itself the same way, and export or delete the account. It gets no notifications, and new chats don't
-pick it. A paid plan lets every device go on.
+pick it; maintenance never forgets it. `GET /me/billing` says `device_choice`: `choose`, `paused` or null. A paid plan lets every device go on.
 
 **Device gate.** After the first remote sign-out on an account (one device or all others), a
 device can renew its daily session with only its stored keys (`/auth/challenge` +

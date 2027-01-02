@@ -39,6 +39,7 @@ export const demoSecurity: SecurityBackend = {
     state.devices = (state.devices ?? sample()).filter((device) => device.current);
     return before - state.devices.length;
   },
+  async useOnly() {}, // the example has no plans to end
   async reauthOptions() {
     return { methods: ["email"], email: "you@example.org" };
   },
