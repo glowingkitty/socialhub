@@ -8,7 +8,7 @@ final class ComposerSurfaceUITests: XCTestCase {
     func testSendRemainsTappableWithSchedulingTipVisible() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                "-SHSection", "chats", "-SHAppearance", "light", "-SHResetScheduleTip"]
         app.launch()
         defer { app.terminate() }
@@ -64,7 +64,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         ] {
             for (identifier, label) in [(photo, "Photo"), (file, "File")] {
                 let app = XCUIApplication()
-                app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                        "-SHSection", section, "-SHAppearance", "light"]
                 app.launch()
                 defer { app.terminate() }
@@ -97,7 +97,7 @@ final class ComposerSurfaceUITests: XCTestCase {
     func testPostPlusKeepsTheComposerStill() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                "-SHSection", "posts", "-SHAppearance", "light"]
         app.launch()
         defer { app.terminate() }
@@ -119,7 +119,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         let key = UUID().uuidString
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                "-SHSection", "posts", "-SHPostAudienceTestKey", key]
         app.launch()
         let audience = app.buttons["post-audience"].firstMatch
@@ -139,7 +139,7 @@ final class ComposerSurfaceUITests: XCTestCase {
     func testChatLocationOpensAndSharesFromTheBottomSheet() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
                                "-SHSection", "chats", "-SHAppearance", "light", "-SHTestPlaces", "-SHTestSpot", "52.5132,13.4537"]
         app.launch()
         defer { app.terminate() }
