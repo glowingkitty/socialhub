@@ -629,7 +629,9 @@ impl Limits {
         }
     }
     pub fn message_bytes(&self, actor: &Account) -> usize {
-        if actor.anonymous() {
+        // A message with ten photos carries their keys and blurred previews; the server can't see
+        // which message has files, so guests who may send them get the accounts' size.
+        if actor.anonymous() && self.chat_files_by_plan.is_none() {
             self.guest_message_bytes
         } else {
             self.account_message_bytes

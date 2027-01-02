@@ -2881,9 +2881,10 @@ impl<T: Transport> Client<T> {
             json!({"plaintext":encoded(canonical(body)?)}),
         )?;
         // The server's guest cap (docs/specs/rate-limits.md); refuse before anything is queued.
-        if self.is_anonymous() {
+        // Where guests send files, a message with several of them may be larger.
+        if self.is_anonymous() && decoded(&result["message"])?.len() > GUEST_MESSAGE_BYTES {
             ensure!(
-                decoded(&result["message"])?.len() <= GUEST_MESSAGE_BYTES,
+                self.my_limits()?["file_bytes"].is_u64(),
                 "413: message_too_large"
             );
         }
