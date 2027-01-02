@@ -12,6 +12,7 @@ import { appleRelevant } from './apple-relevant.mjs';
 import { runPart } from './flaky.mjs';
 import { failingTests, verdict } from './web-red.mjs';
 import { fixesIn } from './web-release.mjs';
+import { bringWebFixes } from './main-fixes.mjs';
 import { realGroups, split } from './release-tests.mjs';
 import { realRun as realRunOf, repaired, runsIn, verdict as redVerdict, webPassed } from './finished-parts.mjs';
 import { rerun } from './ui-rerun.mjs';
@@ -43,7 +44,20 @@ if (workflowTag && !bootstrap) throw new Error('A retained workflow tag is only 
 if (args.some((arg) => arg.startsWith('--') && !['--batch', '--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !/^--(finished|finished-on|repeats-here|repeats-live|live)=./.test(arg) && !workflowTagOption.test(arg))) {
   throw new Error('Usage: scripts/ci-submit.sh [--batch] [--check-only] [--testflight] [REV]');
 }
-const revision = sha(args.find((arg) => !arg.startsWith('--')) ?? 'HEAD');
+let asked = args.find((arg) => !arg.startsWith('--')) ?? 'HEAD';
+// Web fixes that went live from main come back to dev with this candidate. Not for a round that keeps the results of an exact commit.
+if (!bootstrap && !finishedLog && !nativeRun && sha(asked) === sha('HEAD')) {
+  fetchBranches();
+  const [main, dev] = [sha('origin/main'), sha('origin/dev')];
+  const onlyWebFixes = git('rev-list', '--no-merges', `${dev}..${main}`).split('\n').filter(Boolean).every((commit) => fixesIn(git('log', '-1', '--format=%B', commit)));
+  const result = bringWebFixes({ git, main, onlyWebFixes });
+  if (result === 'merged') {
+    asked = 'HEAD';
+    log(`Tier 1: the web fixes live on main come along; the candidate is now ${sha('HEAD')}`);
+  }
+  if (result.conflict) log(`Tier 1: main's web fixes don't merge by themselves and stay out (nothing is blocked): ${result.conflict.join(', ')}`);
+}
+const revision = sha(asked);
 const chat = process.env.OPENMATES_CHAT_ID || process.env.CLAUDE_CODE_SESSION_ID;
 const slot = chat || createHash('sha256').update(process.cwd()).digest('hex').slice(0, 20);
 const token = `tier1-${slot}-${randomUUID()}`;
