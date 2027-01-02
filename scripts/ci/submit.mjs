@@ -12,14 +12,18 @@ import { appleRelevant } from './apple-relevant.mjs';
 import { runPart } from './flaky.mjs';
 import { failingTests, verdict } from './web-red.mjs';
 import { fixesIn } from './web-release.mjs';
-import { realGroups } from './release-tests.mjs';
+import { realGroups, split } from './release-tests.mjs';
 import { realRun as realRunOf, repaired, runsIn, verdict as redVerdict, webPassed } from './finished-parts.mjs';
 import { rerun } from './ui-rerun.mjs';
 import { baseAnswers, baseRan, device, failingAppleTests, notRedOnBase, onlyTestsFailed, outcomes, platforms, sameAppleInputs } from './apple-red.mjs';
-import { budget } from './apple-select.mjs';
+import { budget, testsIn } from './apple-select.mjs';
+import { batchApple, batchTests, sensitiveRed } from './batch.mjs';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check-only');
+// Finished pieces land together (Marco, 2 Jan 2027, receipt e63654349a8a544a): everything compiles, each piece's own tests and the
+// privacy-sensitive ones run (tests/batch-selection.json), the full run follows overnight.
+const batch = args.includes('--batch');
 const bootstrap = args.includes('--bootstrap');
 const testflightFlag = args.includes('--testflight');
 const nativeRun = args.find((arg) => arg.startsWith('--native-run='))?.split('=')[1];
@@ -36,8 +40,8 @@ if ([finishedLog, finishedOn, repeatsHere, repeatsLive].some(Boolean) && !togeth
 const workflowTagOption = /^--workflow-tag=(ci-candidate\/[0-9a-f]{40}-[a-z0-9-]+)$/;
 const workflowTag = args.map((arg) => arg.match(workflowTagOption)).find(Boolean)?.[1];
 if (workflowTag && !bootstrap) throw new Error('A retained workflow tag is only used during cutover');
-if (args.some((arg) => arg.startsWith('--') && !['--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !/^--(finished|finished-on|repeats-here|repeats-live|live)=./.test(arg) && !workflowTagOption.test(arg))) {
-  throw new Error('Usage: scripts/ci-submit.sh [--check-only] [--testflight] [REV]');
+if (args.some((arg) => arg.startsWith('--') && !['--batch', '--bootstrap', '--check-only', '--testflight'].includes(arg) && !/^--native-run=[0-9]+$/.test(arg) && !/^--(finished|finished-on|repeats-here|repeats-live|live)=./.test(arg) && !workflowTagOption.test(arg))) {
+  throw new Error('Usage: scripts/ci-submit.sh [--batch] [--check-only] [--testflight] [REV]');
 }
 const revision = sha(args.find((arg) => !arg.startsWith('--')) ?? 'HEAD');
 const chat = process.env.OPENMATES_CHAT_ID || process.env.CLAUDE_CODE_SESSION_ID;
@@ -141,10 +145,21 @@ const kitTests = execFileSync('node', ['scripts/ci/affected.mjs', base, revision
 const applePlatforms = Object.keys(applePlan);
 if (kitTests.length && !applePlatforms.includes('mac')) applePlatforms.push('kit');
 record.apple_selection = {};
+const batchConfig = JSON.parse(readFileSync('tests/batch-selection.json', 'utf8'));
+const batchPlan = batch ? batchTests({ config: batchConfig, changed: changes, files: git('ls-files').split('\n') }) : null;
+if (batch) {
+  record.batch = batchPlan;
+  log(`Tier 1 batch: compile, own tests and privacy: web ${batchPlan.web.length}, real server ${batchPlan.real.length}, server ${batchPlan.rust.length} files; the rest runs overnight`);
+}
+// Every test of a platform's own folder, for the privacy-sensitive ones.
+const appleCatalogue = (platform) => git('ls-files', { ios: 'apple/SocialHubUITests', mac: 'apple/SocialHubMacUITests', watch: 'apple/SocialHubWatchUITests' }[platform])
+  .split('\n').filter((file) => file.endsWith('.swift'))
+  .flatMap((file) => testsIn(readFileSync(file, 'utf8'))).flatMap(({ name, methods }) => methods.map((method) => `${name}/${method}`));
 record.kit_tests = kitTests;
 const tier1Tests = { kit: kitTests };
 for (const platform of Object.keys(applePlan)) {
   const report = JSON.parse(select(platform, '--report'));
+  if (batch) Object.assign(report, batchApple({ config: batchConfig, platform, report, all: appleCatalogue(platform) }));
   record.apple_selection[platform] = { tests: report.tests, deferred: report.deferred.length, red: report.red };
   tier1Tests[platform] = report.tests;
   log(`Tier 1 ${platform}: ${applePlan[platform].test ? `${report.tests.length} test(s)` : 'compile only'}`
@@ -339,6 +354,11 @@ try {
     record.apple_base_unproven = !summary;
     save();
     if (!summary) return false;
+    const sensitive = batch ? sensitiveRed(failures.map(({ id }) => id).filter(Boolean), batchConfig) : [];
+    if (sensitive.length) {
+      log(`Tier 1 Apple: privacy-sensitive, so red blocks even if dev has it too: ${sensitive.join(', ')}`);
+      return false;
+    }
     const own = open.length ? notRedOnBase(open, summary) : [];
     if (own.length) {
       log(`Tier 1 Apple: not red on dev, so this change must fix them: ${own.map(({ platform, id }) => `${platform} ${id}`).join(', ')}`);
@@ -532,7 +552,7 @@ try {
   // When the first commits reach no app build, that prefix is tested on its own in E2B and
   // fast-forwards dev at once; the rest still lands only after Apple. Put server/web commits first.
   let prefix = null;
-  if (appleChanged && !checkOnly && !bootstrap) {
+  if (appleChanged && !checkOnly && !bootstrap && !batch) {
     for (const commit of git('rev-list', '--reverse', `${base}..${revision}`).split('\n').filter(Boolean)) {
       if (relevantAt(commit, git('diff', '--name-only', base, commit).split('\n')).needed) break;
       prefix = commit;
@@ -545,12 +565,12 @@ try {
   // A large selection runs in parallel E2B sandboxes of about 60 specs each, so a change to a shared
   // file (app shell, fixtures, i18n) still fits the 30 min limit (23 Dec: 4 commits selected all 290
   // specs and timed out). A batch of many commits is refused: each fix goes through on its own.
-  const webSpecs = selected('web');
+  const webSpecs = batch ? batchPlan.web : selected('web');
   // What is live already was checked one by one and only comes back with the merge of main.
   // The limit keeps the web round short. A repair of red tests starts none (--finished-on), so there it is the finished round that counts.
   const commits = Number(git('rev-list', '--count', '--no-merges', `${base}..${finishedOn ? sha(finishedOn) : revision}`, '--not', 'origin/main').trim());
   const batchLimit = Number(process.env.SOCIALHUB_TIER1_MAX_COMMITS ?? 25);
-  if (commits > batchLimit && webSpecs.length > 120) {
+  if (!batch && commits > batchLimit && webSpecs.length > 120) {
     throw new Error(`Candidate is a batch of ${commits} commits selecting ${webSpecs.length} web specs: `
       + 'split it into one candidate per fix or feature and submit each on its own.');
   }
@@ -583,6 +603,11 @@ try {
     };
     const { code, red } = await verdict(runs, specs, onBase, (tests) =>
       log(`Tier 1 ${name}: ${tests.length} failing test(s); checking them on the base ${base.slice(0, 12)} alone`));
+    const sensitive = batch ? sensitiveRed(red, batchConfig) : [];
+    if (sensitive.length) {
+      log(`Tier 1 ${name}: privacy-sensitive, so red blocks even if dev has it too: ${sensitive.join(', ')}`);
+      return 1;
+    }
     if (red.length) {
       record[field] = red;
       log(`Tier 1 ${name}: already red on dev, left to its owner, not blocking: ${red.join(', ')}`);
@@ -594,7 +619,7 @@ try {
     const on = finishedOn ? sha(finishedOn) : revision;
     if (!webPassed(log1, { revision: on, specs: webSpecs.length, shards })) throw new Error(`${finishedLog}: not every web part of ${on.slice(0, 12)} passed there`);
     const first = realRunOf(log1, on, finishedLog);
-    const missing = selected('real').filter((spec) => !first.found.some(({ file }) => file === spec));
+    const missing = (batch ? batchPlan.real : selected('real')).filter((spec) => !first.found.some(({ file }) => file === spec));
     if (missing.length) throw new Error(`${finishedLog}: these real-server tests did not run there: ${missing.join(', ')}`);
     if (finishedOn) {
       if (on === revision || !ancestor(on, revision)) throw new Error(`${on.slice(0, 12)} is not an earlier commit of this candidate`);
@@ -621,7 +646,7 @@ try {
   })();
   const web = finishedLog ? Promise.resolve(0) : Promise.all(chunks.map((chunk, n) => part(`Tier 1 web ${n + 1}/${shards}`, () => webRun(revision, chunk))))
     .then((runs) => judge('web', 'web_red_on_dev', runs, webSpecs, (specs) => webRun(base, specs)));
-  const real = selected('real');
+  const real = batch ? batchPlan.real : selected('real');
   record.real_specs = real; // a release of this exact revision does not repeat what is green here
   save();
   // Like the release check: every selected test, each group on its own machine with its own server and
@@ -630,6 +655,13 @@ try {
   if (realParts.length > 1) log(`Tier 1 real backend runs ${real.length} specs in ${realParts.length} parallel sandboxes`);
   const backend = finishedLog ? Promise.resolve(finished) : !real.length ? Promise.resolve(0) : Promise.all(realParts.map((group, n) => part(`Tier 1 real backend ${n + 1}/${realParts.length}`, () => realRun(revision, group))))
     .then((runs) => judge('real backend', 'real_red_on_dev', runs, real, (specs) => realRun(base, specs)));
+  // Tier 1 leaves the server's own tests to the server release; a batch runs its own and the privacy-sensitive ones here.
+  const rustTests = (tests) => tests.flatMap((name) => ['--test', name]);
+  const serverParts = batch ? split(batchPlan.rust, JSON.parse(readFileSync('scripts/ci/rust-weights.json', 'utf8')), 4) : [];
+  const server = Promise.all([
+    ...(batch ? [processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'rust-lint'])] : []),
+    ...serverParts.map((names) => processResult('scripts/e2b.sh', ['--revision', revision, '--timeout', '3600', 'rust-test', '-p', 'socialhub-server', ...rustTests(names), '--no-fail-fast', '--', '--test-threads=2'])),
+  ]).then((codes) => codes.find(Boolean) ?? 0);
   const existsAt = (commit, spec) => {
     try { git('cat-file', '-e', `${commit}:frontend/${spec.replace(/^frontend\//, '')}`); return true; } catch { return false; }
   };
@@ -654,15 +686,15 @@ try {
     save();
     log(`Tier 1 landed the server and web part ${prefix} on dev; the Apple part follows`);
   })().catch((error) => log(`Tier 1: the server and web part did not land early: ${error.message}`));
-  const results = await Promise.allSettled([apple, web, backend]);
+  const results = await Promise.allSettled([apple, web, backend, server]);
   await early;
   if (readFileSync(current, 'utf8') !== token) throw new Error('A newer candidate superseded this submission');
   for (const result of results) if (result.status === 'rejected') log(result.reason.message);
-  const [appleResult, webResult, backendResult] = results.map((r) => r.status === 'fulfilled' ? r.value : null);
-  const green = appleResult?.conclusion === 'success' && webResult === 0 && backendResult === 0;
+  const [appleResult, webResult, backendResult, serverResult] = results.map((r) => r.status === 'fulfilled' ? r.value : null);
+  const green = appleResult?.conclusion === 'success' && webResult === 0 && backendResult === 0 && serverResult === 0;
   Object.assign(record, {
     // A run GitHub never started is no verdict on the change: an infrastructure error, not red.
-    state: green ? 'success' : (record.capacity && webResult === 0 && backendResult === 0 ? 'error' : 'failure'), apple: appleResult?.html_url, web: webResult, backend: backendResult,
+    state: green ? 'success' : (record.capacity && webResult === 0 && backendResult === 0 && serverResult === 0 ? 'error' : 'failure'), apple: appleResult?.html_url, web: webResult, backend: backendResult, server: serverResult,
     seconds: Math.round((Date.now() - started) / 1000),
   });
   if (!checkOnly) status(revision, tier1, record.state, `Apple ${appleResult?.conclusion ?? 'error'}, web ${webResult}, real ${backendResult}; ${record.seconds}s`, record.apple);

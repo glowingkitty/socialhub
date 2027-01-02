@@ -1,0 +1,10 @@
+{
+  "purpose": "What a batch of finished pieces runs before it lands on dev (Marco, 2 Jan 2027, receipt e63654349a8a544a: finished pieces land together; web, server and Apple compile, each piece's own tests, and the privacy-sensitive tests; the full run once a day overnight; a test already red on dev does not block, except a privacy-sensitive one). Own tests are the test files the batch adds or changes. The lists below always run and always block. Names: real = frontend/tests/real/<name>.spec.ts, rust = crates/socialhub-server/tests/<name>.rs, apple = Class or Class/test.",
+  "privacy": {
+    "real": ["blocking", "lockdown", "message-requests", "own-private-media", "privacy", "private-name", "security-settings"],
+    "rust": ["account_security", "blocks", "key_release", "message_franking", "message_requests", "one_message_for_all", "own_private_media", "peer_cards", "privacy", "private_profile", "protect_people", "rate_limits", "schema_upgrade"],
+    "ios": ["LockdownUITests", "PrivacyUITests", "PrivateNameUITests", "SignupFlowUITests"],
+    "mac": [],
+    "watch": []
+  }
+}
