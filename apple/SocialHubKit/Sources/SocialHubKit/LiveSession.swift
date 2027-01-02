@@ -525,7 +525,7 @@ public final class LiveSession {
     public var hasProfile: Bool { (!name.isEmpty || lockdownOn) && consent?.isCurrent == true }
     public var isSignedIn: Bool { phase == .signedIn }
     /// Files are for accounts only (the server refuses guest uploads as well).
-    public var canAttachFiles: Bool { phase == .signedIn }
+    public var canAttachFiles: Bool { phase == .signedIn || (online && guestsMaySendFiles) }
     /// Online: requests, connections and chats can be read.
     var online: Bool { phase == .signedIn || status?.guestOnline == true }
     /// The People tab badge.
@@ -539,9 +539,11 @@ public final class LiveSession {
     public func displayName(_ coreId: String, fallback: String? = nil) -> String {
         if let name = names[coreId], !name.isEmpty { return name }
         if let fallback, !fallback.isEmpty { return fallback }
-        let short = String(coreId.prefix(4))
-        return L10n.Misc.someoneId(id: short)
+        return Self.unnamed(coreId)
     }
+
+    /// Until the name has arrived from their device.
+    nonisolated static func unnamed(_ coreId: String) -> String { L10n.Misc.someoneId(id: String(coreId.prefix(4))) }
 
     func personId(_ coreId: String) -> String {
         coreId == status?.accountId ? "me" : "acct:" + coreId
@@ -616,6 +618,7 @@ public final class LiveSession {
         status = next
         // First and local (no network): the QR is ready before Share is opened.
         background { await self.prepareQRMaterial() }
+        background { await self.refreshPlanLimits() }
         if next.anonymous {
             phase = .guest
             if next.guestOnline {
@@ -668,6 +671,15 @@ public final class LiveSession {
     /// This device was signed out from another device (Settings → Security): the app wipes it
     /// like after a deletion, with its own notice. Unset: `onAccountDeleted` handles it.
     @ObservationIgnored public var onDeviceSignedOut: (@MainActor () -> Void)?
+    /// What the plan allows (PlanLimits.swift).
+    public internal(set) var planLimits = PlanLimits()
+    /// The server answered once since this session opened.
+    public internal(set) var planLimitsKnown = false
+    /// This device is paused: the account goes on on another one (Guest and Plus). Everything stays here.
+    /// Remembered, so a restart never shows an app that seems to have lost things.
+    public internal(set) var devicePaused = UserDefaults.standard.bool(forKey: "socialhub.device-paused") {
+        didSet { UserDefaults.standard.set(devicePaused, forKey: "socialhub.device-paused") }
+    }
     /// How this device appears in the account's device list; sent to the core once per start.
     @ObservationIgnored public var devicePlatform: DevicePlatform?
 
@@ -694,6 +706,7 @@ public final class LiveSession {
                 if stage != 0 { onDiagnosticEvent?(.sync, [stage]) }
                 else { onDiagnosticEvent?(.console, [2]) }
             }
+            if CoreError.devicePaused(error), !devicePaused { devicePaused = true }
             if op != "delete_account", CoreError.wipesDevice(error) {
                 forgetIdentity()
                 if CoreError.deviceSignedOut(error), let onDeviceSignedOut {
@@ -708,6 +721,7 @@ public final class LiveSession {
 
     /// After a deletion: nothing of the identity stays in memory; the local profile is gone too.
     func forgetIdentity() {
+        if devicePaused { devicePaused = false }
         qrMaterial = nil
         banners.clear()
         lastPeerImagePoll = .distantPast
@@ -937,7 +951,7 @@ public final class LiveSession {
 
     /// One poll (web `pollSocial`): names, requests (+ banners), chat activity (+ banners).
     public func poll() async {
-        guard online, networkAvailable(), !polling else { return }
+        guard online, !devicePaused, networkAvailable(), !polling else { return }
         polling = true
         defer { polling = false }
         do {
@@ -1663,7 +1677,7 @@ public final class LiveSession {
             group = GroupMeta(name: info["name"].text ?? "", photo: photo,
                               photoAi: info["photo_ai"].bool == true ? true : nil,
                               admins: (info["admins"].array ?? []).compactMap { $0.text.map(personId) },
-                              creatorId: info["owner_id"].text.map(personId) ?? "",
+                              creatorId: info["owner_id"].text.map(personId) ?? "", capacity: info["capacity"].int,
                               pending: info["live_state"].string == "device_enrollment_pending" ? true : nil)
         }
         let community: ChatCommunity?
@@ -2036,13 +2050,14 @@ public final class LiveSession {
     // MARK: Chat photos and videos (docs/specs/chat-media.md; web real.ts `sendMedia`, `media`)
 
     /// Upload every size of the prepared items in this chat's scope (progress per chunk), then
-    /// send one message with them. Returns the new message id. Accounts only.
+    /// send one message with them. Returns the new message id. Accounts, and guests where
+    /// the plans allow it.
     public func sendMedia(_ chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
                           files: PostDraftFiles, attachments: [ChatFileUpload] = [],
                           expiry: ChatMediaPolicy? = nil, replyTo: String? = nil,
                           messageId: String? = nil, onSubmit: @MainActor () -> Void = {},
                           progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
-        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        guard canAttachFiles else { throw CoreError("403: account_required") }
         try Task.checkCancellation()
         if items.isEmpty {
             return try await sendFiles(chatId, text: text, attachments: attachments, before: [], replyTo: replyTo,
@@ -2050,7 +2065,7 @@ public final class LiveSession {
         }
         let queue = chatUploads[chatId] ?? PostUploadQueue(files: files, core: { [client] op, args, bytes in
             try await client.call(op, args, bytes: bytes)
-        }, canUpload: { [weak self] in self?.phase == .signedIn }, chat: chatId)
+        }, canUpload: { [weak self] in self?.canAttachFiles == true }, chat: chatId)
         chatUploads[chatId] = queue
         let prepared = items.map(\.0)
         let handles = try await queue.ready(prepared) { stage in
@@ -2099,7 +2114,7 @@ public final class LiveSession {
     func sendFiles(_ chatId: String, text: String, attachments: [ChatFileUpload], before: [JSONValue], replyTo: String? = nil,
                    messageId: String?, onSubmit: @MainActor () -> Void,
                    progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
-        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        guard canAttachFiles else { throw CoreError("403: account_required") }
         var media = before
         var handles: [String] = []
         var submitted = false
@@ -2220,7 +2235,7 @@ public final class LiveSession {
 
     /// Creates a group (the name and the optional photo are checked first) and returns its id.
     public func createGroup(name: String, personIds: [String], photo: PreparedProfilePhoto? = nil) async throws -> String {
-        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        guard canStartGroups else { throw CoreError("403: account_required") }
         var args: [String: JSONValue] = ["name": .string(name), "members": coreIds(personIds)]
         if let photo { try await addGroupPhoto(photo, to: &args) }
         let created = try await call("group_create", .object(args), bytes: photo?.large)
@@ -2377,9 +2392,9 @@ public final class LiveSession {
                      pictureReply: PictureReply? = nil, shared: SharedItem? = nil,
                      place: ChatPlace? = nil, messageId: String = LiveSession.newMessageId()) async throws {
         if let file {
-            // Guests never reach the core with a file (the server refuses them as well).
-            guard phase == .signedIn else { throw CoreError.accountRequired }
-            guard file.bytes.count <= Self.attachmentLimit else { throw CoreError("attachment_too_large") }
+            // Guests reach the core with a file only where the plans allow it (so does the server).
+            guard canAttachFiles else { throw CoreError.accountRequired }
+            guard file.bytes.count <= planLimits.fileBytes ?? Self.attachmentLimit else { throw CoreError("attachment_too_large") }
         }
         var message = LiveMessage(id: messageId, authorId: "me", sender: username, text: text,
                                   createdAt: ChatActions.iso(Date()), attachment: file?.name)

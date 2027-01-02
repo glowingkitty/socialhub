@@ -56,6 +56,8 @@ const MAX_OPEN_TRANSFERS: i64 = 3;
 /// Bytes of an X-Wing public key (ML-KEM-768 + X25519), base64 in the request.
 const TRANSFER_PUBLIC_KEY: usize = 1216;
 
+/// Fetching history also works for a paused device (`security::session`): it brings its chats up to
+/// date before it takes over. Giving it away or approving a transfer needs the device in use.
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/chats/deliveries/ack", post(ack))
@@ -226,7 +228,7 @@ async fn ack(
 /// `GET /me/history-floors`: per chat, the sequence up to which this account deleted it or
 /// anyone cleared it for everyone. Restores and transfers apply these before merging.
 async fn floors(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     let rows: Vec<(String, i32)> = sqlx::query_as(
         "SELECT conversation_id, max(through) FROM (
            SELECT conversation_id, through_sequence AS through FROM chat_deletions WHERE account_id=$1
@@ -463,7 +465,7 @@ async fn blob_get(
     Path(id): Path<String>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     opaque_id(&id)?;
     let mut conn = s.pool.acquire().await?;
     let owner: Option<String> = sqlx::query_scalar("SELECT owner_id FROM chat_blobs WHERE id=$1")
@@ -546,7 +548,7 @@ async fn chunk_download(
     Path((id, chunk)): Path<(String, i32)>,
     h: HeaderMap,
 ) -> Result<Response> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     opaque_id(&id)?;
     let mut conn = s.pool.acquire().await?;
     let row: Option<BlobReadRow> = sqlx::query_as(
@@ -626,7 +628,7 @@ async fn backup_json(conn: &mut PgConnection, s: &AppState, account: &str) -> Re
 
 /// `GET /me/chat-backup`: the current cloud backup (or null) and the caps.
 async fn backup_get(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     backup_json(&mut conn, &s, &a.id).await
 }
@@ -887,7 +889,7 @@ async fn transfer_request(
     h: HeaderMap,
     ApiJson(d): ApiJson<TransferRequest>,
 ) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     if a.anonymous() {
         return Err(ApiError::new(403, "account_required"));
     }
@@ -1016,7 +1018,7 @@ async fn transfer_get(
     Path(id): Path<String>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     opaque_id(&id)?;
     let device = session_device(&s, &h, &a)
         .await?
@@ -1127,7 +1129,7 @@ async fn transfer_decline(
     Path(id): Path<String>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     opaque_id(&id)?;
     finish(&s, &a, &id, "declined", None).await
 }
@@ -1139,7 +1141,7 @@ async fn transfer_complete(
     Path(id): Path<String>,
     h: HeaderMap,
 ) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     opaque_id(&id)?;
     let (device, _) = required_device(&s, &h, &a).await?;
     finish(&s, &a, &id, "complete", Some(&device)).await

@@ -111,6 +111,33 @@ fn default_groups() -> Window {
 fn default_group_checks() -> Window {
     Window::new(Some(10), Some(60), Some(200))
 }
+/// Most members of a group by the plan of the person who started it, that person included.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct GroupMembersByPlan {
+    /// Guests and accounts without a paid plan.
+    pub guest: usize,
+    pub paid: usize,
+}
+/// Files, photos, videos and voice messages in chats by the sender's plan (docs/specs/chat-files.md).
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ChatFilesByPlan {
+    /// Guests and accounts without a paid plan.
+    pub guest: ChatFiles,
+    pub paid: ChatFiles,
+}
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ChatFiles {
+    /// Largest single file (plaintext bytes).
+    pub file_bytes: u64,
+    /// Most encrypted bytes in a UTC day; `None`: only the account's other limits.
+    #[serde(default)]
+    pub day_bytes: Option<u64>,
+    /// Days the server keeps a file for people who haven't received it yet, at most 30.
+    pub days: i64,
+}
 fn default_group_members() -> usize {
     20
 }
@@ -210,6 +237,14 @@ pub struct Limits {
     /// value for every group; links stop admitting at it and pending requests wait for room.
     #[serde(default = "default_group_members")]
     pub group_members: usize,
+    /// Guest and Plus (off: `None`, every group holds `group_members`): the size follows the plan
+    /// of whoever started the group, and guests may start one (docs/specs/group-chats.md).
+    #[serde(default)]
+    pub group_members_by_plan: Option<GroupMembersByPlan>,
+    /// Guest and Plus (off: `None`, guests send no files and everybody else up to
+    /// `chat_file_bytes`): what may be sent in chats, and for how long it waits, by plan.
+    #[serde(default)]
+    pub chat_files_by_plan: Option<ChatFilesByPlan>,
     /// Most active accounts in one community (docs/specs/community-spaces-and-membership.md):
     /// 500 by default. Several devices and channels count once; requests reserve no place.
     #[serde(default = "default_community_members")]
@@ -527,8 +562,9 @@ impl Default for Limits {
                 projects: Window::new(None, None, Some(0)),
                 item_edits: Window::new(None, None, Some(0)),
                 rsvps: Window::new(Some(10), Some(60), Some(200)),
-                groups: Window::new(None, None, Some(0)),
-                group_checks: Window::new(None, None, Some(0)),
+                // Only while `group_members_by_plan` is on; refused before that.
+                groups: Window::new(Some(2), Some(5), Some(10)),
+                group_checks: Window::new(Some(5), Some(20), Some(40)),
                 scheduled_posts: Window::new(None, None, Some(0)),
             },
             account: Tier {
@@ -565,6 +601,8 @@ impl Default for Limits {
             guest_daily_connections: 20,
             guest_daily_call_minutes: 30,
             group_members: default_group_members(),
+            group_members_by_plan: None,
+            chat_files_by_plan: None,
             scheduled_waiting: default_scheduled_waiting(),
             message_requests_need_plan: true,
             community_members: default_community_members(),
@@ -599,7 +637,9 @@ impl Limits {
         }
     }
     pub fn message_bytes(&self, actor: &Account) -> usize {
-        if actor.anonymous() {
+        // A message with ten photos carries their keys and blurred previews; the server can't see
+        // which message has files, so guests who may send them get the accounts' size.
+        if actor.anonymous() && self.chat_files_by_plan.is_none() {
             self.guest_message_bytes
         } else {
             self.account_message_bytes

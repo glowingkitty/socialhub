@@ -6,7 +6,7 @@
 //! `AppState::now` (the development clock shifts them in tests).
 use crate::{
     error::{ApiError, Result},
-    limits::{Allowance, Metric, Plan},
+    limits::{Allowance, ChatFiles, Metric, Plan},
     security::current,
     state::{Account, AppState},
 };
@@ -16,7 +16,9 @@ use serde_json::{json, Value};
 use sqlx::PgConnection;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/me/quota", get(mine))
+    Router::new()
+        .route("/me/quota", get(mine))
+        .route("/me/limits", get(my_limits))
 }
 
 /// The current quota month and UTC day, and when each ends. The month is the UTC calendar
@@ -58,6 +60,88 @@ fn periods(now: DateTime<Utc>, anchor: Option<DateTime<Utc>>) -> Periods {
         day,
         day_end: midnight(day + Duration::days(1)),
     }
+}
+
+/// What this person may send in chats; `None` while that doesn't follow the plan.
+pub async fn chat_files(
+    c: &mut PgConnection,
+    s: &AppState,
+    a: &Account,
+) -> Result<Option<ChatFiles>> {
+    let Some(files) = s.settings.limits.chat_files_by_plan else {
+        return Ok(None);
+    };
+    let free = effective_plan(c, s, a).await?.0 == Plan::Free;
+    Ok(Some(if free { files.guest } else { files.paid }))
+}
+
+/// Encrypted bytes this person sent since midnight UTC, files deleted meanwhile included.
+pub async fn uploaded_today(c: &mut PgConnection, account: &str) -> Result<i64> {
+    let day = Utc::now()
+        .date_naive()
+        .and_time(chrono::NaiveTime::MIN)
+        .and_utc();
+    Ok(sqlx::query_scalar("SELECT ((SELECT coalesce(sum(size),0) FROM attachments WHERE owner_id=$1 AND created_at>=$2 AND purpose NOT IN ('contact','sticker')) + (SELECT coalesce(sum(size),0) FROM media_objects WHERE owner_id=$1 AND created_at>=$2))::bigint")
+        .bind(account)
+        .bind(day)
+        .fetch_one(&mut *c)
+        .await?)
+}
+
+/// Refuses a file that would go over the plan's day (429 `daily_files_limit`).
+pub fn check_chat_files_day(files: Option<ChatFiles>, sent: i64, adding: i64) -> Result<()> {
+    match files.and_then(|f| f.day_bytes) {
+        Some(day) if (sent + adding) as u64 > day => Err(ApiError::new(429, "daily_files_limit")
+            .with(json!({"limit": day, "left": day.saturating_sub(sent as u64)}))),
+        _ => Ok(()),
+    }
+}
+
+/// `GET /me/limits`: what this person can do with the plan in force, guests included, for the
+/// apps' notes at a real limit. Names only what follows the plan (nothing while Guest and Plus is off).
+async fn my_limits(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = crate::security::current_device(&s, &h).await?;
+    let limits = &s.settings.limits;
+    if limits.group_members_by_plan.is_none() && limits.chat_files_by_plan.is_none() {
+        return Ok(Json(json!({})));
+    }
+    let mut c = s.pool.acquire().await?;
+    let free = effective_plan(&mut c, &s, &a).await?.0 == Plan::Free;
+    let mut out = json!({"free": free, "plus": {}});
+    if let Some(sizes) = limits.group_members_by_plan {
+        out["group_members"] = json!(if free { sizes.guest } else { sizes.paid });
+        out["plus"]["group_members"] = json!(sizes.paid);
+    }
+    if let Some(files) = limits.chat_files_by_plan {
+        let own = if free { files.guest } else { files.paid };
+        out["file_bytes"] = json!(own.file_bytes);
+        out["plus"]["file_bytes"] = json!(files.paid.file_bytes);
+        if let Some(day) = own.day_bytes {
+            let sent = uploaded_today(&mut c, &a.id).await? as u64;
+            out["files_day_bytes"] = json!(day);
+            out["files_left_today"] = json!(day.saturating_sub(sent));
+        }
+    }
+    Ok(Json(out))
+}
+
+/// Most members of a group started by `starter`. A plan that ends removes nobody: a larger group
+/// stays as it is and only can't grow.
+pub async fn group_capacity(c: &mut PgConnection, s: &AppState, starter: &str) -> Result<usize> {
+    let limits = &s.settings.limits;
+    let Some(sizes) = limits.group_members_by_plan else {
+        return Ok(limits.group_members);
+    };
+    let account: Option<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=$1")
+        .bind(starter)
+        .fetch_optional(&mut *c)
+        .await?;
+    Ok(match account {
+        Some(a) if effective_plan(c, s, &a).await?.0 != Plan::Free => sizes.paid,
+        Some(_) => sizes.guest,
+        // Its account is gone: the size every group had before.
+        None => limits.group_members,
+    })
 }
 
 /// The plan that decides an account's quotas: its own, or an active promo grant if higher. The
@@ -114,6 +198,13 @@ pub async fn charge_at(
     at: Option<DateTime<Utc>>,
 ) -> Result<Vec<Charged>> {
     if a.anonymous() {
+        // A guest's files have their own day (`check_chat_files_day`); nothing else is a guest's to use up.
+        if s.settings.limits.chat_files_by_plan.is_some()
+            && at.is_none()
+            && items.iter().all(|(m, _)| *m == Metric::UploadBytes)
+        {
+            return Ok(vec![]);
+        }
         return Err(ApiError::new(403, "account_required"));
     }
     let q = &s.settings.limits.quotas;

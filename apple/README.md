@@ -5626,3 +5626,25 @@ v2 codes, same server errors). No differences; the views themselves did not chan
 - The same message for everyone (1 Jan 2027, docs/specs/chat-same-message.md): the notice "This message can't be
   shown, because its two copies don't match" in the chat, the chat list and on the Watch, drawn like a deleted
   message and reportable, as on the web. Kit: `testOnlyOtherPeoplesMessagesCanBeReported`. No parity differences.
+
+- Guest and Plus overview (1 January 2027), off behind `GuestPlus.released`:
+  `PlansOverviewView`, `PlansOverviewArt`, `PlansOverviewUITests`. Not built on a Mac yet and not compared
+  side by side. Allowed differences: prices come from the App Store, and the page shows none until they
+  load; failures appear in the sign-up's own sheet instead of a line on the page.
+- The sheet after the third person a guest met (1 January 2027), behind the same switch: `KeepSafe`
+  (when, 30 quiet days), `KeepSafeSheet`, `KeepSafeUITests` (screenshots `<device>-<appearance>-keep-safe`).
+  Not built on a Mac yet and not compared side by side. Allowed difference: the App Store's price, and no
+  price line until it loads.
+- When Plus ends (2 January 2027), behind the same switch: `PlusEndedSheet` (keep Plus, or go on with one
+  device), `DevicePausedView` (a paused device keeps everything), `LiveSession.devicePaused`,
+  `PlusEndedUITests` (screenshots `<device>-<appearance>-plus-ended-{choose,confirm,never,paused}`).
+  Not built on a Mac yet.
+- The sheet at a guest's limit (2 January 2027), behind the same switch: `LimitSheet`, `GroupLimit` ("Six
+  people is a big group"), `FileLimitHost` ("This video is too big", with a smaller version), `PlanLimits`, `GroupChats.max`, `GroupLimitUITests` (screenshots
+  `<device>-<appearance>-limit-{group,video,file}`). Guests start groups without a photo. Not built on a Mac yet.
+  Before it is switched on: the join errors still say 20/20 (`problemGroupFull`).
+- Signing up for Plus (1 January 2027), behind the same switch: `PlusSignup` (what each answer of the App
+  Store leads to), `PlusSignupSheet`, `PlanStore.startSignup`, the account sheet's `plus` form,
+  `PlusSignupUITests` (screenshots `<device>-<appearance>-plus-signup-{email,done,stopped,unconfirmed,error}`).
+  Not built on a Mac yet, not compared side by side and never run against the App Store's sandbox. Allowed
+  difference: the App Store's own payment sheet over the app instead of Stripe's page.

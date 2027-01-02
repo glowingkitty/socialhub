@@ -19,7 +19,8 @@ struct GroupChatTop: View {
     @State private var error = ""
 
     private var members: Int { conversation.personIds.count + 1 }
-    private var full: Bool { members >= GroupChats.memberMax }
+    private var most: Int { GroupChats.max(conversation.group) }
+    private var full: Bool { members >= most }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -27,7 +28,7 @@ struct GroupChatTop: View {
                 .buttonStyle(.pressable)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(L10n.Groups.invitePeople)
-                .accessibilityValue(GroupChats.inviteSubtitle(members))
+                .accessibilityValue(GroupChats.inviteSubtitle(members, max: most))
                 .accessibilityIdentifier("group-chat-invite")
             let requests = model.joinRequests(conversation.id)
             if !requests.isEmpty {
@@ -54,7 +55,7 @@ struct GroupChatTop: View {
                 .background(Circle().fill(theme.accent))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n.Groups.invitePeople).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
-                Text(GroupChats.inviteSubtitle(members)).font(.lexend(12.8)).foregroundStyle(full ? theme.accent : theme.muted)
+                Text(GroupChats.inviteSubtitle(members, max: most)).font(.lexend(12.8)).foregroundStyle(full ? theme.accent : theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -77,7 +78,7 @@ struct GroupChatTop: View {
                 .font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if full {
-                Text(GroupInvites.requestFull(members)).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
+                Text(GroupInvites.requestFull(members, max: most)).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {

@@ -1,5 +1,7 @@
+import { sendsFilesAsGuest } from "../plan-limits";
 import { lookDue } from "../chat-enrolment";
 import { windowOf, type CheckinAudience, type CheckinSettings, type PeerSpaceCheckin, type SpaceCheckin } from "../checkins";
+import { devicePause, isDevicePaused, setDevicePaused } from "../device-pause";
 import { events, record } from "#lib/diagnostics/log";
 import { applyJoined, interestedIds } from "../join-state";
 import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
@@ -928,6 +930,7 @@ const fromCorePicture = (p: CorePicture): ProfilePicture => ({
 /** Past pictures don't change: their large image is loaded once (by id). */
 const pastPictureUrls = new Map<string, { owner?: string; url: Promise<string | null> }>();
 const withCore = () => session.phase === "signed_in" || !!session.status?.guest_online;
+const sendsFiles = () => session.phase === "signed_in" || (withCore() && sendsFilesAsGuest());
 const profilePictures: NonNullable<Backend["profilePictures"]> = {
   async list(id) {
     const person = corePersonOf(id);
@@ -1322,7 +1325,7 @@ export async function refreshFeed() {
 type ChatRecord = {
   id: string; kind?: "direct" | "group"; members: CorePerson[]; name?: string | null; photo?: boolean; photo_ai?: boolean;
   community_id?: string | null; community_title?: string | null; community_moderation?: CommunityView["moderation"];
-  version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
+  version?: number | null; admins?: string[]; owner_id?: string; capacity?: number | null; live_state?: string;
   /** Profile link chats (docs/specs/profile-links.md). */
   link?: "received" | "sent" | null;
   /** 1:1 chats: the other person is marked as met, so you can call (lib/calls/met.ts). */
@@ -1362,7 +1365,7 @@ const stickerById = (id: string) => STICKER_PACKS.flatMap((pack) => pack.sticker
 const chatUploads = new Map<string, ReturnType<typeof createMediaUploads>>();
 const chatUploadsFor = (chat: string) => {
   let uploads = chatUploads.get(chat);
-  if (!uploads) chatUploads.set(chat, (uploads = createMediaUploads(core, () => session.phase === "signed_in", chat)));
+  if (!uploads) chatUploads.set(chat, (uploads = createMediaUploads(core, sendsFiles, chat)));
   return uploads;
 };
 type ChatRow = { id: string; sequence?: number; last_activity_at?: string | null; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean; muted_until?: string | null; own_receipt_at?: string | null; info?: ChatRecord };
@@ -1420,6 +1423,7 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
       photoAi: !!chat.photo_ai,
       admins: (chat.admins ?? []).map(personId),
       creatorId: chat.owner_id ? personId(chat.owner_id) : "",
+      capacity: chat.capacity ?? undefined,
       pending: chat.live_state === "device_enrollment_pending",
       // Kept apart: a group refresh must not drop the open requests (refreshJoinRequests).
       joinRequests: joinRequests.get(chat.id) ?? [],
@@ -2544,7 +2548,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 let syncing = false;
 /** Pull/merge/push contacts; refresh the list only when something changed. */
 export async function syncNow() {
-  if (syncing || session.phase !== "signed_in") return;
+  if (syncing || session.phase !== "signed_in" || devicePause.on) return;
   syncing = true;
   try {
     // Reminders set, moved or done on your other devices, and which chats wait for a reply.
@@ -3312,8 +3316,14 @@ const realBackend: Backend = {
   ensureIdentity: ensureGuestIdentity,
   readAiProvenance: (file, signal) =>
     core<import("./media-provenance").AiProvenance | undefined>("media_provenance", { file }, undefined, { signal }),
-  canAttachFiles: () => session.phase === "signed_in",
+  canAttachFiles: sendsFiles,
   canCreateGroups: () => session.phase === "signed_in",
+  async planLimits() {
+    if (!withCore()) return {};
+    const limits = await core<{ free?: boolean; group_members?: number; file_bytes?: number; plus?: { group_members?: number; file_bytes?: number } }>("my_limits");
+    return { free: limits.free, groupMembers: limits.group_members, plusGroupMembers: limits.plus?.group_members,
+      fileBytes: limits.file_bytes, plusFileBytes: limits.plus?.file_bytes };
+  },
   profileImages,
   profilePictures,
   profileBackgrounds,
@@ -3709,8 +3719,8 @@ const realBackend: Backend = {
       await readChat(chatId);
     },
     async send(id, text, file, replyTo, preview, mentions, messageId, signal, pictureReply, shared, place) {
-      // Files are for accounts only (the server refuses guest uploads as well).
-      if (file && session.phase !== "signed_in") throw new Error("account_required");
+      // Guests send files only where the plans allow it (the server checks as well).
+      if (file && !sendsFiles()) throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
       // Mentions go only inside the encrypted message (docs/specs/chat-mentions.md).
       const wireMentions = !file && mentions?.length
@@ -3756,7 +3766,7 @@ const realBackend: Backend = {
       return cancelled;
     },
     async sendMedia(id, text, items, progress, options) {
-      if (session.phase !== "signed_in") throw new Error("account_required");
+      if (!sendsFiles()) throw new Error("account_required");
       options?.signal?.throwIfAborted();
       const uploads = chatUploadsFor(id);
       const handles = await uploads.ready(items, (p) => { if (p.stage === "uploading") progress(p.done, p.total); });
@@ -4016,6 +4026,9 @@ const security: NonNullable<Backend["security"]> = {
   async signOutOthers() {
     return (await core<{ signed_out: number }>("security_sign_out_others")).signed_out;
   },
+  async useOnly(id) {
+    await core("security_use_only", { id });
+  },
   async reauthOptions() {
     const options = await core<{ methods: ("passkey" | "authenticator" | "email")[]; passkey?: Options | null; email?: string | null }>("security_reauth_options");
     securityPasskey = options.passkey ?? null;
@@ -4162,6 +4175,8 @@ async function initializeRealBackend() {
       if (event.data.error?.includes("account_deleted")) void deletedElsewhere();
       // Signed out from another device: the core already forgot it; clear this one too.
       else if (/device_signed_out|device_verification_required/.test(event.data.error ?? "")) void signedOutElsewhere();
+      // Paused, not signed out: everything here stays (docs/specs/account-security.md "One device").
+      else if (isDevicePaused(event.data.error) && !devicePause.on) setDevicePaused(true);
       w.reject(new Error(event.data.error));
     }
   };

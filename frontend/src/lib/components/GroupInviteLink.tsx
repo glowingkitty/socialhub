@@ -30,6 +30,8 @@ interface Props {
   onNotice?: (text: string) => void;
   /** Members, you included (for "Group is full (20/20)"). */
   members?: number;
+  /** Most members. */
+  max?: number;
 }
 
 /** "Invite people" from the top of a group chat: the same link view in its own bottom sheet. */
@@ -94,7 +96,7 @@ function expiryChoice(link: GroupInviteLink | null): number {
   return EXPIRY_CHOICES.filter((c) => c.days).reduce((best, c) => (Math.abs(c.days - days) < Math.abs(best - days) ? c.days : best), DEFAULT_EXPIRY_DAYS);
 }
 
-export default function GroupInviteLink({ groupName, actions, initial, onNotice, members }: Props) {
+export default function GroupInviteLink({ groupName, actions, initial, onNotice, members, max = GROUP_MEMBER_MAX }: Props) {
   useLanguage();
   const [link, setLink] = useState<GroupInviteLink | null>(initial ?? null);
   const [loading, setLoading] = useState(initial === undefined);
@@ -189,8 +191,8 @@ export default function GroupInviteLink({ groupName, actions, initial, onNotice,
           {copied ? t("groups.linkCopied") : t("groups.copyLink")}
         </button>
       </div>
-      {members !== undefined && members >= GROUP_MEMBER_MAX ? (
-        <p className="gl-full" role="status" data-component="GroupInviteLink">{t("groups.fullLinkWaits", { count: members, max: GROUP_MEMBER_MAX })}</p>
+      {members !== undefined && members >= max ? (
+        <p className="gl-full" role="status" data-component="GroupInviteLink">{t("groups.fullLinkWaits", { count: members, max })}</p>
       ) : null}
       <p className="gl-meta" data-component="GroupInviteLink">
         <span data-component="GroupInviteLink"><Glyph name="calendar" />{link.active ? expiryText(link.expiresAt) : t("groups.linkStopped")}</span>

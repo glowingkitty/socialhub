@@ -32,6 +32,8 @@ struct RefinedSheet<Content: View>: View {
     /// A picture of the content's own (an event's photo), instead of `art`.
     var picture: AnyView? = nil
     var pictureHeight: CGFloat = 170
+    /// The picture's lower edge runs into the sheet's colour. Off for one that has no background.
+    var pictureFades = true
     /// A round portrait that stands half above the sheet's upper edge, 104 points wide.
     var portrait: AnyView? = nil
     /// Colours the sheet. Without one it follows `art`, else it is plain.
@@ -186,7 +188,7 @@ struct RefinedSheet<Content: View>: View {
                     .frame(height: pictureHeight)
                     .clipped()
                     .overlay(alignment: .bottom) {
-                        LinearGradient(colors: [top.opacity(0), top], startPoint: .top, endPoint: .bottom).frame(height: 70)
+                        LinearGradient(colors: [top.opacity(0), top], startPoint: .top, endPoint: .bottom).frame(height: pictureFades ? 70 : 0)
                     }
                     .padding(.bottom, -4)
                     .accessibilityHidden(true)

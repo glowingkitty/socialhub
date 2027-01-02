@@ -19,6 +19,11 @@ struct RefinedSettingsScreen: View {
 
     /// The open page lives in the model, so it survives the rebuild after a language change.
     private var group: SettingsGroup? { model.settingsGroup }
+    /// Plan, with the new plans on: whoever pays for nothing sees Guest against Plus over the whole window.
+    /// Unknown until `PlansView` has loaded it, so whoever pays never sees it first.
+    private var showsPlansOverview: Bool {
+        GuestPlus.isOn() && group == .plan && PlanStore.shared.status?.plan == "free"
+    }
     private var signedIn: Bool { model.guest.live?.isSignedIn == true }
 
     var body: some View {
@@ -36,6 +41,14 @@ struct RefinedSettingsScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .accessibilityHidden(showsPlansOverview)
+        .overlay {
+            if showsPlansOverview {
+                PlansOverviewView(price: PlanStore.shared.plusPrices, busy: PlanStore.shared.busy != nil, onBack: back, onGuest: close,
+                                  onPlus: PlanStore.shared.startSignup)
+                .transition(.opacity)
+            }
         }
         .background(theme.page.ignoresSafeArea())
         .foregroundStyle(theme.ink)

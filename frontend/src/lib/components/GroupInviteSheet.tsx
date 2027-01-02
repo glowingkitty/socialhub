@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { friendlyError } from "#lib/backend/errors";
 import { GROUP_MEMBER_MAX } from "#lib/group-chats";
+import GroupLimitSheet from "./GroupLimitSheet";
 import { t, useLanguage } from "#lib/i18n";
 import type { Person } from "#lib/types";
 import { MainButton } from "./ActionRow";
@@ -19,12 +20,17 @@ export interface GroupInviteSheetProps {
   onLink?: () => void;
   onBack?: () => void;
   onDone: () => void;
+  /** Most members. */
+  max?: number;
+  /** Your own group without Plus. */
+  limited?: boolean;
   onClose: () => void;
 }
 
 /** "Invite people" to a group (docs/ui/refined, `S4PhInvite`). */
-export default function GroupInviteSheet({ groupName, people, members, onAdd, onLink, onBack, onDone, onClose }: GroupInviteSheetProps) {
+export default function GroupInviteSheet({ groupName, people, members, max = GROUP_MEMBER_MAX, limited, onAdd, onLink, onBack, onDone, onClose }: GroupInviteSheetProps) {
   useLanguage();
+  const [tooMany, setTooMany] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
@@ -45,9 +51,10 @@ export default function GroupInviteSheet({ groupName, people, members, onAdd, on
   return <BottomSheet className="group-invite-sheet" heading={t("groups.invitePeople")} note={groupName} closeLabel={t("groups.a11yCloseInvite")} tint="#4b3d6b"
     picture={<InvitePicture people={picked.length ? people.filter(({ id }) => picked.includes(id)) : people} />} backLabel={t("groups.a11yBackToInfo")} onBack={onBack} onClose={onClose}
     footer={<MainButton icon="user-plus" label={busy ? t("groups.adding") : picked.length ? t("groups.inviteCount", { count: picked.length }) : t("groups.invitePeople")} disabled={!picked.length || busy} onClick={() => void invite()} />} data-component="GroupInviteSheet">
-    <GroupMemberPicker people={shown} selected={picked} search={search} onSearch={setSearch} max={GROUP_MEMBER_MAX - members} onLink={onLink}
+    <GroupMemberPicker people={shown} selected={picked} search={search} onSearch={setSearch} max={max - members} onFull={limited ? () => setTooMany(true) : undefined} onLink={onLink}
       onToggle={(id) => setPicked((list) => list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id])} />
     <p className="invite-note">{t("groups.newMembersNote")}</p>
+    {tooMany ? <GroupLimitSheet onClose={() => setTooMany(false)} /> : null}
     {error ? <p role="alert" className="error">{error}</p> : null}
   </BottomSheet>;
 }

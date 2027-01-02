@@ -54,6 +54,7 @@ const FRIENDLY: Record<string, PlainMessageKey> = {
   unknown_story_prompt: "errors.unknownStoryPrompt",
   invalid_story: "errors.invalidStory",
   document_too_large: "errors.documentTooLarge",
+  daily_files_limit: "errors.dailyFilesLimit",
   private_profile_too_large: "errors.privateProfileTooLarge",
   // Ways to reach you, as the core checks them (contact_model::validate_account).
   invalid_account: "errors.invalidAccount",

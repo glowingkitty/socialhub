@@ -16,17 +16,19 @@ public enum GroupChats {
     public static let recentLimit = 4
 
     /// "Group is full (20/20)" (web `groupFullText`).
-    public static func fullText(_ members: Int = memberMax) -> String { L10n.Groups.full(count: members, max: memberMax) }
+    public static func fullText(_ members: Int = memberMax, max: Int = memberMax) -> String { L10n.Groups.full(count: members, max: max) }
+    /// The size of a group: its own where that follows a plan, else the one for all.
+    public static func max(_ group: GroupMeta?) -> Int { group?.capacity ?? memberMax }
     /// The "Invite people" entry at the top of a group chat (web `GroupChatTop`).
-    public static func inviteSubtitle(_ members: Int) -> String {
-        members >= memberMax ? fullText(members) : L10n.Groups.shareLinkMembers(count: members, max: memberMax)
+    public static func inviteSubtitle(_ members: Int, max: Int = memberMax) -> String {
+        members >= max ? fullText(members, max: max) : L10n.Groups.shareLinkMembers(count: members, max: max)
     }
     /// Group info's members heading: "6 of 20 members", or the full text.
-    public static func membersHeading(_ members: Int) -> String {
-        members >= memberMax ? fullText(members) : L10n.Groups.membersOfMax(count: members, max: memberMax)
+    public static func membersHeading(_ members: Int, max: Int = memberMax) -> String {
+        members >= max ? fullText(members, max: max) : L10n.Groups.membersOfMax(count: members, max: max)
     }
     public static var nameMissing: String { L10n.Groups.nameMissing }
-    public static var inviteNote: String { L10n.Groups.inviteNote(max: memberMax) }
+    public static func inviteNote(max: Int = memberMax) -> String { L10n.Groups.inviteNote(max: max) }
     public static var detailsNote: String { L10n.Groups.nameNote }
     public static var noRecent: String { L10n.Groups.noRecentChats }
 

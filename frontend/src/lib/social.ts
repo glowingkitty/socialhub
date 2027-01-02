@@ -85,8 +85,12 @@ let source: SocialSource | null = null;
 
 /** Display name for a request or person: the E2E username, else a short neutral label. */
 export function displayName(id: string, fallback?: string | null) {
-  return social.names[id] || fallback || t("requests.someone", { id: id.slice(0, 4) });
+  return social.names[id] || fallback || unnamed(id);
 }
+const unnamed = (id: string) => t("requests.someone", { id: id.slice(0, 4) });
+/** False until the name of an account (`acct:<id>`) has arrived from their device. */
+export const nameArrived = (person: { id: string; name: string }) =>
+  !person.id.startsWith("acct:") || person.name !== unnamed(person.id.slice(5));
 
 function currentChat() {
   const panel = panels.selected;

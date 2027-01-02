@@ -266,6 +266,7 @@ extension AppModel {
 
     private func acknowledge(_ chat: String, _ message: String, _ index: Int) async {
         guard let live = guest.live, live.isSignedIn else { return }
+        guard await mediaStore.saveDurably() else { return }
         do {
             try await live.mediaAck(chat: chat, message: message, index: index)
             mediaStore.markAcked(MediaSyncLogic.itemKey(chat: chat, message: message, index: index))

@@ -376,7 +376,7 @@ async fn packages(
         paid(&s.settings, &viewer)?;
         paid(&s.settings, &a).map_err(|_| ApiError::unavailable())?;
     }
-    let rows:Vec<(String,Value)>=sqlx::query_as("SELECT device_id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL").bind(id).bind(q.adapter).fetch_all(&mut *conn).await?;
+    let rows:Vec<(String,Value)>=sqlx::query_as("SELECT device_id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL AND device_id NOT IN (SELECT mls_device_id FROM account_devices WHERE account_id=$1 AND paused_at IS NOT NULL AND mls_device_id IS NOT NULL)").bind(id).bind(q.adapter).fetch_all(&mut *conn).await?;
     Ok(Json(
         json!({"account":public(&a),"packages":rows.into_iter().map(|(device_id,packet)|json!({"device_id":device_id,"packet":packet})).collect::<Vec<_>>()}),
     ))
@@ -420,7 +420,7 @@ async fn package_claim(
     if let Some(v) = &device {
         opaque_id(v)?;
     }
-    let row:Option<(String,Value)>=sqlx::query_as("SELECT id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL AND ($3::text IS NULL OR device_id=$3) LIMIT 1 FOR UPDATE SKIP LOCKED").bind(id).bind(c.adapter).bind(device).fetch_optional(&mut *tx).await?;
+    let row:Option<(String,Value)>=sqlx::query_as("SELECT id,package FROM device_packages WHERE account_id=$1 AND adapter=$2 AND claimed_by IS NULL AND device_id NOT IN (SELECT mls_device_id FROM account_devices WHERE account_id=$1 AND paused_at IS NOT NULL AND mls_device_id IS NOT NULL) AND ($3::text IS NULL OR device_id=$3) LIMIT 1 FOR UPDATE SKIP LOCKED").bind(id).bind(c.adapter).bind(device).fetch_optional(&mut *tx).await?;
     let (package_id, package) =
         row.ok_or_else(|| ApiError::new(409, "peer_key_package_pending"))?;
     sqlx::query("UPDATE device_packages SET claimed_by=$1 WHERE id=$2")
@@ -450,8 +450,7 @@ async fn check_new_members(
     if actors.len() != members.len() {
         return Err(ApiError::unavailable());
     }
-    // One size for every group, guests included (`limits.group_members`, 20; owner, 5 Dec 2026),
-    // checked by the callers.
+    // The size (`quota::group_capacity`) is checked by the callers.
     let edges: HashSet<(String, String)> = sqlx::query_as(
         "SELECT owner_id,peer_id FROM connections WHERE owner_id=ANY($1) AND peer_id=ANY($1) AND active",
     )
@@ -570,7 +569,8 @@ async fn chat_create(
     let cap = if d.community_id.is_some() {
         crate::community::channel_capacity(&s)
     } else {
-        s.settings.limits.group_members
+        let mut conn = s.pool.acquire().await?;
+        crate::quota::group_capacity(&mut conn, &s, &a.id).await?
     };
     // A group can start with only its creator (people join later by link; owner, 5 Dec 2026).
     if (d.members.is_empty() && !group) || d.members.len() > cap {
@@ -581,8 +581,12 @@ async fn chat_create(
     if ids.len() > cap {
         return Err(ApiError::new(409, "group_full"));
     }
-    // Creating groups is for signed-up accounts; guests join the ones they are added to.
-    if group && a.anonymous() {
+    // Creating groups is for signed-up accounts; guests join the ones they are added to. With sizes
+    // by plan they start small ones too, never community channels.
+    if group
+        && a.anonymous()
+        && (s.settings.limits.group_members_by_plan.is_none() || d.community_id.is_some())
+    {
         return Err(ApiError::new(403, "account_required"));
     }
     let mut tx = s.pool.begin().await?;
@@ -878,6 +882,19 @@ async fn chats(
             crate::community_review::policy_view(&mut conn, &s, id, Some(&a.id)).await?,
         );
     }
+    // How many people each group holds, where that follows a plan (`quota::group_capacity`).
+    let mut capacities: BTreeMap<String, usize> = BTreeMap::new();
+    if s.settings.limits.group_members_by_plan.is_some() {
+        for c in rows
+            .iter()
+            .filter(|c| c.group() && c.community_id.is_none())
+        {
+            if !capacities.contains_key(&c.owner_id) {
+                let size = crate::quota::group_capacity(&mut conn, &s, &c.owner_id).await?;
+                capacities.insert(c.owner_id.clone(), size);
+            }
+        }
+    }
     let chats: Vec<Value> = rows
         .iter()
         .map(|c| {
@@ -893,6 +910,11 @@ async fn chats(
             v["last_activity_at"] = json!(activity.get(&c.id).map(|t| t.to_rfc3339()));
             v["muted_until"] = mutes.get(&c.id).cloned().unwrap_or(Value::Null);
             v["own_receipt_at"] = json!(own_receipts.get(&c.id).map(|t| t.to_rfc3339()));
+            if c.group() && c.community_id.is_none() {
+                if let Some(size) = capacities.get(&c.owner_id) {
+                    v["capacity"] = json!(size);
+                }
+            }
             if let Some(through) = deleted.get(&c.id) {
                 v["deleted_through"] = json!(through);
             }
@@ -965,6 +987,9 @@ async fn chat_get(
     .fetch_optional(&mut *conn)
     .await?;
     let mut v = serde_json::to_value(&c).expect("conversation JSON");
+    if c_group && !community && s.settings.limits.group_members_by_plan.is_some() {
+        v["capacity"] = json!(crate::quota::group_capacity(&mut conn, &s, &c.owner_id).await?);
+    }
     if let Some(id) = &c.community_id {
         v["community_moderation"] =
             crate::community_review::policy_view(&mut conn, &s, id, Some(&a.id)).await?;
@@ -1467,7 +1492,7 @@ async fn chat_send(
             let cap = if c.community_id.is_some() {
                 crate::community::channel_capacity(&s)
             } else {
-                s.settings.limits.group_members
+                crate::quota::group_capacity(&mut tx, &s, &c.owner_id).await?
             };
             if members.len() > cap {
                 return Err(ApiError::new(409, "group_full"));
@@ -1853,7 +1878,8 @@ async fn group_name_check(
     ApiJson(d): ApiJson<NameCheck>,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
-    if a.anonymous() {
+    // Guests name the small groups they start (Guest and Plus).
+    if a.anonymous() && s.settings.limits.group_members_by_plan.is_none() {
         return Err(ApiError::new(403, "account_required"));
     }
     crate::strikes::check_not_suspended(&s, &a).await?;
@@ -2126,8 +2152,8 @@ async fn attachment_create(
     ApiJson(d): ApiJson<AttachmentCreate>,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
-    // Guests receive files but cannot send any (docs/specs/chat-attachments.md).
-    if a.anonymous() {
+    // Guests send files in chats only where the plans allow it (docs/specs/chat-files.md).
+    if a.anonymous() && !(d.purpose == "chat" && s.settings.limits.chat_files_by_plan.is_some()) {
         return Err(ApiError::new(403, "account_required"));
     }
     opaque_id(&d.id)?;
@@ -2150,6 +2176,15 @@ async fn attachment_create(
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut tx = s.pool.begin().await?;
+    let files = if d.purpose == "chat" {
+        crate::quota::chat_files(&mut tx, &s, &a).await?
+    } else {
+        None
+    };
+    if let Some(files) = files.filter(|f| d.size as u64 > f.file_bytes + 4096) {
+        return Err(ApiError::new(413, "file_too_large")
+            .with(json!({"limit": files.file_bytes, "size": d.size})));
+    }
     let stickers = &s.settings.limits.stickers;
     if d.purpose == "sticker" && d.size as u64 > stickers.object_bytes {
         return Err(ApiError::new(413, "sticker_too_large"));
@@ -2167,7 +2202,7 @@ async fn attachment_create(
             .ok_or_else(|| ApiError::invalid("conversation_required"))?;
         member(&mut tx, id, &a.id, false).await?;
         Some(if d.purpose == "chat" {
-            crate::media::chat_expiry(Utc::now(), d.expires_in)?
+            crate::media::chat_expiry(Utc::now(), d.expires_in, files.map(|f| f.days))?
         } else {
             Utc::now() + Duration::hours(1)
         })
@@ -2203,6 +2238,10 @@ async fn attachment_create(
         if used + d.size > crate::media::daily_upload_allowance(&a) {
             return Err(ApiError::new(429, "daily_upload_limit"));
         }
+        if files.is_some_and(|f| f.day_bytes.is_some()) {
+            let sent = crate::quota::uploaded_today(&mut tx, &a.id).await?;
+            crate::quota::check_chat_files_day(files, sent, d.size)?;
+        }
         if d.purpose == "chat" {
             crate::quota::check_storage(&mut tx, &s, &a, d.size as u64).await?;
             crate::quota::charge(
@@ -2227,9 +2266,6 @@ async fn attachment_upload(
     body: Body,
 ) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
-    if a.anonymous() {
-        return Err(ApiError::new(403, "account_required"));
-    }
     opaque_id(&id)?;
     let mut tx = s.pool.begin().await?;
     let o: Attachment = sqlx::query_as("SELECT * FROM attachments WHERE id=$1 AND owner_id=$2")

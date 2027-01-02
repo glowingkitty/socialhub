@@ -2607,8 +2607,7 @@ impl<T: Transport> Client<T> {
         data: &[u8],
         filename: &str,
     ) -> Result<Value> {
-        // Guests receive files but cannot send any; the server refuses the upload too.
-        ensure!(!self.is_anonymous(), "account_required");
+        self.ensure_sends_files()?;
         ensure!(
             self.state["outbox"].is_null(),
             "pending_outbox_requires_retry"
@@ -2639,7 +2638,7 @@ impl<T: Transport> Client<T> {
         reply: Option<&str>,
         expiry: Option<chat_messages::MediaExpiry>,
     ) -> Result<Value> {
-        ensure!(!self.is_anonymous(), "account_required");
+        self.ensure_sends_files()?;
         ensure!(
             !items.is_empty() && items.len() <= MAX_CHAT_MEDIA,
             "invalid_chat_media"
@@ -2815,13 +2814,14 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         ensure!(
             !self.is_anonymous()
-                || (body["attachment"].is_null()
-                    && body["media"].is_null()
-                    && ["media", "still", "anim"]
-                        .iter()
-                        .all(|part| body["sticker"][part].is_null())),
+                || ["media", "still", "anim"]
+                    .iter()
+                    .all(|part| body["sticker"][part].is_null()),
             "account_required"
         );
+        if !body["attachment"].is_null() || !body["media"].is_null() {
+            self.ensure_sends_files()?;
+        }
         let chosen = self.next_message_id.take();
         if !self.state["outbox"].is_null() || !self.state["outbox_held"].is_null() {
             // A message that failed on the way (offline, a lost response) is still waiting:
@@ -2909,9 +2909,10 @@ impl<T: Transport> Client<T> {
             json!({"plaintext":encoded(canonical(&franked)?)}),
         )?;
         // The server's guest cap (docs/specs/rate-limits.md); refuse before anything is queued.
-        if self.is_anonymous() {
+        // Where guests send files, a message with several of them may be larger.
+        if self.is_anonymous() && decoded(&result["message"])?.len() > GUEST_MESSAGE_BYTES {
             ensure!(
-                decoded(&result["message"])?.len() <= GUEST_MESSAGE_BYTES,
+                self.my_limits()?["file_bytes"].is_u64(),
                 "413: message_too_large"
             );
         }

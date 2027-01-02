@@ -16,6 +16,7 @@ import { prepareProfilePhoto } from "#lib/demo-post-media";
 import { friendlyError } from "#lib/backend/errors";
 import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
 import { GROUP_MEMBER_MAX, GROUP_NAME_MAX } from "#lib/group-chats";
+import GroupLimitSheet from "./GroupLimitSheet";
 import type { GroupPhoto } from "#lib/backend/types";
 import type { Person } from "#lib/types";
 import { t, useLanguage } from "#lib/i18n";
@@ -34,15 +35,18 @@ interface PickerProps {
   onSearch: (value: string) => void;
   /** Most people that can still be chosen. */
   max?: number;
+  /** Somebody more is chosen although `max` is reached; without it the others can't be chosen. */
+  onFull?: () => void;
   /** Shown while the search is empty ("Recent chats"); without it, everyone is listed. */
   recent?: Person[];
   /** Refined design: opens the invite link with its QR code. */
   onLink?: () => void;
 }
 
-export function GroupMemberPicker({ people, selected, onToggle, search, onSearch, max = GROUP_MEMBER_MAX - 1, recent, onLink }: PickerProps) {
+export function GroupMemberPicker({ people, selected, onToggle, search, onSearch, max = GROUP_MEMBER_MAX - 1, onFull, recent, onLink }: PickerProps) {
   useLanguage();
   const full = selected.length >= max;
+  const choose = (id: string, on: boolean) => (!on && full ? onFull?.() : onToggle(id));
   const browsing = !!recent && !search.trim();
   // While browsing recent chats, people chosen through a search stay visible.
   const list = browsing ? [...recent, ...people.filter((p) => selected.includes(p.id) && !recent.some((r) => r.id === p.id))] : people;
@@ -57,7 +61,7 @@ export function GroupMemberPicker({ people, selected, onToggle, search, onSearch
       {list.length ? <div className="invite-rows" role="group" aria-label={t("groups.a11yPeople")}>
         {list.map((person) => {
           const on = selected.includes(person.id);
-          return <button key={person.id} type="button" role="checkbox" aria-checked={on} disabled={!on && full} onClick={() => onToggle(person.id)}>
+          return <button key={person.id} type="button" role="checkbox" aria-checked={on} disabled={!on && full && !onFull} onClick={() => choose(person.id, on)}>
             <img src={avatarSrc(person)} alt="" />
             <span className="invite-name"><strong dir="auto">{person.name}</strong>
               <small dir="auto">{[person.privateName && person.privateName !== person.name ? person.privateName : "", relationOf(person) === "close" ? t("profile.relationClose") : t("profile.relationMet")].filter(Boolean).join(" · ")}</small></span>
@@ -80,8 +84,8 @@ export function GroupMemberPicker({ people, selected, onToggle, search, onSearch
         {list.length ? list.map((person) => {
           const on = selected.includes(person.id);
           return (
-            <button key={person.id} type="button" role="checkbox" aria-checked={on} disabled={!on && full}
-              className={on ? "on" : ""} onClick={() => onToggle(person.id)} data-component="NewGroupDialog">
+            <button key={person.id} type="button" role="checkbox" aria-checked={on} disabled={!on && full && !onFull}
+              className={on ? "on" : ""} onClick={() => choose(person.id, on)} data-component="NewGroupDialog">
               <img src={avatarSrc(person)} alt="" data-component="NewGroupDialog" />
               <span data-component="NewGroupDialog">
                 <strong data-component="NewGroupDialog">{person.name}</strong>
@@ -113,11 +117,18 @@ interface Props {
   onCreate: (name: string, personIds: string[], photo?: GroupPhoto) => Promise<string>;
   onCreated: (chatId: string) => void;
   onClose: () => void;
+  /** Most people in the group, you included. */
+  max?: number;
+  /** Without Plus: what to do instead shows when somebody more is chosen. */
+  limited?: boolean;
+  /** A group photo can be added (guests can't send files yet). */
+  photos?: boolean;
   /** Initial state, for previews. */
   initial?: { step?: "details" | "people"; selected?: string[]; name?: string; error?: string };
 }
 
-export default function NewGroupDialog({ people, recent, onCreate, onCreated, onClose, initial }: Props) {
+export default function NewGroupDialog({ people, recent, onCreate, onCreated, onClose, initial, max = GROUP_MEMBER_MAX, limited, photos = true }: Props) {
+  const [tooMany, setTooMany] = useState(false);
   const [step, setStep] = useState(initial?.step ?? "details");
   const [selected, setSelected] = useState<string[]>(initial?.selected ?? []);
   const [search, setSearch] = useState("");
@@ -204,7 +215,7 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
               onChange={(event) => { setName(event.currentTarget.value); setNameMissing(false); }} data-component="NewGroupDialog" />
           </label>
           {nameMissing && !name.trim() ? <p id="ng-name-missing" className="error" role="alert" data-component="NewGroupDialog">{t("groups.nameMissing")}</p> : null}
-          <div className="ng-photo" data-component="NewGroupDialog">
+          {photos ? <div className="ng-photo" data-component="NewGroupDialog">
             {photo ? <img src={photo.preview} alt={t("groups.a11yPhoto")} data-component="NewGroupDialog" /> : (
               <span className="ng-photo-empty" aria-hidden="true" data-component="NewGroupDialog">
                 <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><circle cx="17" cy="9.5" r="2.4" /><path d="M3.5 19c.6-3.2 2.9-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.1 0 3.8 1.4 4.3 4" /></svg>
@@ -216,7 +227,7 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
             {photo ? (
               <button type="button" className="text-button" onClick={() => { URL.revokeObjectURL(photo.preview); setPhoto(null); }} disabled={!!busy} data-component="NewGroupDialog">{t("common.remove")}</button>
             ) : null}
-          </div>
+          </div> : null}
           <p className="ng-note" data-component="NewGroupDialog">
             {t("groups.nameNote")}
           </p>
@@ -225,12 +236,13 @@ export default function NewGroupDialog({ people, recent, onCreate, onCreated, on
       ) : (
         <div className="ng-invite" data-component="NewGroupDialog">
           <p className="ng-note" data-component="NewGroupDialog">
-            {t("groups.inviteNote", { max: GROUP_MEMBER_MAX })}
+            {t("groups.inviteNote", { max })}
           </p>
-          <GroupMemberPicker people={shown} recent={recent} selected={selected} onToggle={toggle} search={search} onSearch={setSearch} />
+          <GroupMemberPicker people={shown} recent={recent} selected={selected} onToggle={toggle} search={search} onSearch={setSearch} max={max - 1} onFull={limited ? () => setTooMany(true) : undefined} />
           {error ? <p className="error" role="alert" data-component="NewGroupDialog">{error}</p> : null}
         </div>
       )}
+      {tooMany ? <GroupLimitSheet onClose={() => setTooMany(false)} /> : null}
       {photoFile ? <ContactImageCrop file={photoFile} shape="picture" label={t("groups.cropPhoto")}
         onCancel={() => setPhotoFile(undefined)}
         onSave={async (cropped) => { await pick(cropped); setPhotoFile(undefined); }} /> : null}

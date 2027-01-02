@@ -32,9 +32,9 @@ export class VideoCanceled extends Error {
 }
 
 /** The output size for a source of this display size: never upscaled, even dimensions. */
-export function targetVideoSize(width: number, height: number) {
+export function targetVideoSize(width: number, height: number, shortEdge = VIDEO_SHORT_EDGE) {
   const long = Math.max(width, height), short = Math.min(width, height);
-  const scale = Math.min(1, VIDEO_LONG_EDGE / long, VIDEO_SHORT_EDGE / short);
+  const scale = Math.min(1, VIDEO_LONG_EDGE / long, shortEdge / short);
   const even = (value: number) => Math.max(2, Math.floor(value * scale / 2) * 2);
   return scale === 1 ? { width, height, scaled: false } : { width: even(width), height: even(height), scaled: true };
 }
@@ -61,7 +61,20 @@ function unconverted(file: Blob & { name?: string }, duration?: number): { file:
   throw new Error(videoUnsupported());
 }
 
+/** Less than this looks bad at any size. */
+const SMALLEST_BITRATE = 500_000;
+const SMALL_AUDIO = 96_000;
+/** Size and bitrate of a version of at most `maxBytes`; null: too long to look good in that. */
+export function smallerVideo(maxBytes: number, seconds = NaN) {
+  if (!(seconds > 0)) return null;
+  const bitrate = Math.floor(maxBytes * 8 * 0.94 / seconds) - SMALL_AUDIO;
+  if (bitrate < SMALLEST_BITRATE) return null;
+  return { bitrate: Math.min(bitrate, VIDEO_BITRATE), shortEdge: bitrate >= 2_500_000 ? 1080 : bitrate >= 1_200_000 ? 720 : 480 };
+}
+
 export interface VideoProgressOptions {
+  /** A smaller version of at most about this many bytes (`smallerVideo`). */
+  maxBytes?: number;
   onProgress?: (share: number) => void;
   signal?: AbortSignal;
   /** Demo only (media stays on this device): keep a browser-recorded WebM when it can't be transcoded. */
@@ -82,7 +95,7 @@ export async function processPostVideo(file: Blob & { name?: string }, options: 
   }
 }
 
-async function convert(file: Blob & { name?: string }, { onProgress, signal }: VideoProgressOptions) {
+async function convert(file: Blob & { name?: string }, { onProgress, signal, maxBytes }: VideoProgressOptions) {
   if (signal?.aborted) throw new VideoCanceled();
   let mb: typeof import("mediabunny");
   try {
@@ -100,11 +113,13 @@ async function convert(file: Blob & { name?: string }, { onProgress, signal }: V
       video.getCodec(), video.getDisplayWidth(), video.getDisplayHeight(),
       video.computePacketStats(120).catch(() => null),
     ]);
-    const size = targetVideoSize(width, height);
+    const small = maxBytes ? smallerVideo(maxBytes, duration) : null;
+    if (maxBytes && !small) throw new Error(videoUnsupported());
+    const size = targetVideoSize(width, height, small?.shortEdge);
     const fps = stats?.averagePacketRate ?? 0;
-    const bitrate = targetVideoBitrate(size.width, size.height, stats?.averageBitrate);
+    const bitrate = small?.bitrate ?? targetVideoBitrate(size.width, size.height, stats?.averageBitrate);
     const tooFast = fps > VIDEO_MAX_FPS + 0.5;
-    const withinPolicy = codec === "avc" && !size.scaled && !tooFast
+    const withinPolicy = !small && codec === "avc" && !size.scaled && !tooFast
       && !!stats && stats.averageBitrate <= (Math.min(size.width, size.height) <= 720 ? VIDEO_BITRATE_720P : VIDEO_BITRATE) * 1.15;
     const audio = await input.getPrimaryAudioTrack().catch(() => null);
     const audioCodec = audio ? await audio.getCodec().catch(() => null) : null;
@@ -112,9 +127,17 @@ async function convert(file: Blob & { name?: string }, { onProgress, signal }: V
     const quality = new mb.Quality(bitrate);
     // Without an H.264 encoder: the source's own streams in a new MP4 (small videos only).
     const remuxOnly = !withinPolicy && !await mb.canEncodeVideo("avc", { width: size.width, height: size.height, quality }).catch(() => false);
+    if (remuxOnly && small) throw new Error(videoUnsupported());
     if (remuxOnly && (file.size > ORIGINAL_VIDEO_MAX_BYTES || !isMp4OrMov(file))) return unconverted(file, duration);
     let audioOptions: import("mediabunny").ConversionAudioOptions = {};
-    if (audio && audioCodec !== "aac") {
+    if (audio && small) {
+      const quality = new mb.Quality(SMALL_AUDIO);
+      for (const codec of ["aac", "opus"] as const) {
+        if (!await mb.canEncodeAudio(codec, { quality }).catch(() => false)) continue;
+        audioOptions = { codec, quality, forceTranscode: true };
+        break;
+      }
+    } else if (audio && audioCodec !== "aac") {
       if (await mb.canEncodeAudio("aac", { quality: new mb.Quality(128_000) }).catch(() => false))
         audioOptions = { codec: "aac", quality: new mb.Quality(128_000) };
       else if (await mb.canEncodeAudio("opus", { quality: new mb.Quality(96_000) }).catch(() => false))

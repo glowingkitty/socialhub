@@ -24,6 +24,9 @@ export function chatFileSizeError(file: File): string | undefined {
   if (file.size > max) return t(max === MAX_DOCUMENT_BYTES ? "chats.documentFileTooLarge" : "chats.fileTooLarge", { file: file.name, size: formatBytes(file.size) });
 }
 
+/** Over the plan's size for one file. */
+export const chatFileLimitText = (size: number, limit: number) => t("chats.fileOverLimit", { size: formatBytes(size), max: formatBytes(limit) });
+
 /** Bars in a voice message's waveform. */
 export const WAVEFORM_BARS = 64;
 /**

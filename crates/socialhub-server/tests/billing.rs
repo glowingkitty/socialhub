@@ -87,6 +87,10 @@ fn stand_in() -> (String, Shared) {
                         None => (axum::http::StatusCode::NOT_FOUND, Json(json!({"error": {"code": "resource_missing"}}))),
                     }
                 }))
+                .route("/v1/checkout/sessions/{id}/expire", post(|State(s): State<Shared>, Path(id): Path<String>| async move {
+                    record(&s, "POST", &format!("/v1/checkout/sessions/{id}/expire"), vec![]);
+                    Json(json!({"id": id, "status": "expired"}))
+                }))
                 .route("/v1/subscriptions/{id}", get(|State(s): State<Shared>, Path(id): Path<String>| async move {
                     Json(s.lock().unwrap().subscriptions.get(&id).cloned().unwrap_or(json!({})))
                 }).delete(|State(s): State<Shared>, Path(id): Path<String>| async move {
@@ -590,6 +594,66 @@ fn return_from_checkout_applies_the_plan_before_the_webhook() {
         subscription(&id, "active", "pro", "year"),
     );
     assert_eq!(billing(&mut alice)["plan"], "pro");
+}
+
+#[test]
+fn an_earlier_payment_page_is_closed_and_a_paid_one_is_never_paid_twice() {
+    let (s, calls) = system(true);
+    let mut alice = s.user("alice", false);
+    let id = alice.account["id"].as_str().unwrap().to_owned();
+    let buy = json!({"plan": "plus", "interval": "month"});
+    let count = |path: &str| {
+        let log = calls.lock().unwrap().log.clone();
+        log.iter().filter(|(_, p, _)| p == path).count()
+    };
+    alice.post_json("/billing/checkout", buy.clone()).unwrap();
+    assert_eq!(count("/v1/checkout/sessions/cs_test_1/expire"), 0);
+    // Left open in another tab: closed before a new page opens.
+    let session = |status: &str, subscription: Value| {
+        json!({"id": "cs_test_1", "status": status,
+        "client_reference_id": id, "customer": "cus_1", "subscription": subscription})
+    };
+    calls
+        .lock()
+        .unwrap()
+        .sessions
+        .insert("cs_test_1".into(), session("open", Value::Null));
+    alice.post_json("/billing/checkout", buy.clone()).unwrap();
+    assert_eq!(count("/v1/checkout/sessions/cs_test_1/expire"), 1);
+    assert_eq!(count("/v1/checkout/sessions"), 2);
+    // Paid there, and no webhook yet: the plan applies, and no second page opens.
+    calls.lock().unwrap().sessions.insert(
+        "cs_test_1".into(),
+        session("complete", subscription(&id, "active", "plus", "month")),
+    );
+    fail(
+        alice.post_json("/billing/checkout", buy),
+        "already_subscribed",
+    );
+    assert_eq!(count("/v1/checkout/sessions"), 2);
+    assert_eq!(billing(&mut alice)["plan"], "plus");
+}
+
+#[test]
+fn paying_again_lets_every_paused_device_go_on() {
+    let (s, _) = system(true);
+    let alice = s.user("alice", false);
+    let id = alice.account["id"].as_str().unwrap().to_owned();
+    s.sql(&format!(
+        "UPDATE account_devices SET paused_at=now() WHERE account_id='{id}'"
+    ));
+    let paused = format!(
+        "SELECT count(*) FROM account_devices WHERE account_id='{id}' AND paused_at IS NOT NULL"
+    );
+    assert!(s.count(&paused) > 0);
+    deliver(
+        &s,
+        "evt_1",
+        "customer.subscription.created",
+        ANCHOR,
+        subscription(&id, "active", "plus", "month"),
+    );
+    assert_eq!(s.count(&paused), 0);
 }
 
 #[test]

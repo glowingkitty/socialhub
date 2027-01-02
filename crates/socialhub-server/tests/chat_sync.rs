@@ -605,3 +605,82 @@ fn a_gap_below_the_cursor_is_filled_from_the_server() {
     catch_up(&mut bo, &chat);
     assert_eq!(paged(&mut bo, &chat), want);
 }
+
+/// Guest and Plus: a device that was paused for longer than the server keeps messages goes on and
+/// takes part in its chats again, although the chat's devices changed meanwhile.
+#[test]
+fn a_device_paused_for_longer_than_the_server_keeps_messages_goes_on() {
+    let s = System::configured(|s| {
+        s.anonymous_pow_bits = 0;
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.limits.promo.slots = 0;
+        s.free_one_device = true;
+    });
+    let (mut phone, mut bo, chat) = pair_of_friends(&s, "paused");
+    let mut laptop = pair(&s, &mut phone);
+    enrol(&mut laptop, &mut phone, &chat);
+    send(&mut bo, &chat, "before the pause");
+    for core in [&mut phone, &mut laptop] {
+        catch_up(core, &chat);
+    }
+    let held = paged(&mut laptop, &chat);
+    assert!(held.iter().any(|m| m.contains("before the pause")));
+
+    ok(&mut phone, "security_use_only", json!({}));
+    send(&mut bo, &chat, "during the pause");
+    // Bo's new device changes the chat's keys.
+    let mut tablet = pair(&s, &mut bo);
+    enrol(&mut tablet, &mut bo, &chat);
+    send(&mut bo, &chat, "after the keys changed");
+    catch_up(&mut phone, &chat);
+    // 40 days later the server has none of it any more.
+    s.sql(&format!(
+        "UPDATE account_devices SET last_seen_at=now()-interval '40 days' WHERE paused_at IS NOT NULL;
+         DELETE FROM chat_messages WHERE conversation_id='{chat}'"
+    ));
+
+    // Before it takes over, it gets what it missed from the device in use, which approves.
+    ok(&mut laptop, "history_transfer_request", json!({}));
+    let asked = ok(&mut phone, "history_transfer_requests", json!({}));
+    ok(
+        &mut phone,
+        "history_transfer_approve",
+        json!({"id": asked[0]["id"]}),
+    );
+    ok(&mut laptop, "history_transfer_import", json!({}));
+    ok(&mut laptop, "history_transfer_complete", json!({}));
+    let held = paged(&mut laptop, &chat);
+    for text in [
+        "before the pause",
+        "during the pause",
+        "after the keys changed",
+    ] {
+        assert!(held.iter().any(|m| m.contains(text)), "{text}: {held:#?}");
+    }
+    // Still paused: it only fetched.
+    assert!(laptop.call("me", &json!({}), None).is_err());
+
+    // What it had is still there, and it takes part again.
+    ok(&mut laptop, "security_use_only", json!({}));
+    assert_eq!(paged(&mut laptop, &chat), held);
+    for _ in 0..3 {
+        ok(&mut laptop, "chats_enrol", json!({"ids":[chat]}));
+        ok(&mut bo, "group_maintain", json!({"id":chat,"limit":40}));
+        refresh(&mut laptop, &chat);
+    }
+    send(&mut bo, &chat, "welcome back");
+    catch_up(&mut laptop, &chat);
+    let now = paged(&mut laptop, &chat);
+    assert!(
+        now.iter().any(|m| m.contains("before the pause")),
+        "{now:#?}"
+    );
+    assert!(now.iter().any(|m| m.contains("welcome back")), "{now:#?}");
+    send(&mut laptop, &chat, "hello again");
+    catch_up(&mut bo, &chat);
+    let theirs = paged(&mut bo, &chat);
+    assert!(
+        theirs.iter().any(|m| m.contains("hello again")),
+        "{theirs:#?}"
+    );
+}

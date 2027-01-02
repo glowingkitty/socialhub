@@ -16,6 +16,12 @@ start_web_stack() {
   # more guests than that, and later specs got "Too many new devices from this network". The other
   # per-address guest limits keep their defaults.
   export SOCIALHUB_LIMITS='{"account":{"messages":{"minute":60,"hour":1500,"day":5000},"connection_requests":{"day":100},"qr_codes":{"minute":20,"hour":400},"profile_updates":{"minute":30,"hour":300},"posts":{},"reports":{}},"quotas":{"enabled":false},"promo":{"slots":1000000},"calls":{"ring_seconds":12},"signups_per_ip":{},"directory":{},"per_ip":{"guest_messages":{"minute":120,"hour":1200,"day":5000},"guest_connection_requests":{"day":60},"guest_registrations":{},"username_checks":{"minute":30}},"guest_pow":{"per_minute":100000},"lookups":{"code_inspects":{},"contact_invite_inspects":{},"pairing_creates":{},"pairing_lookups":{}}}'
+  # Guest and Plus: one free first month; every later account goes on to payment (billing.spec.ts).
+  [[ "${VITE_SOCIALHUB_GUEST_PLUS:-}" == 1 ]] && SOCIALHUB_LIMITS="${SOCIALHUB_LIMITS/\"slots\":1000000/\"slots\":1}"
+  # …a guest's group holds three and their files 1 MB, with Plus fifty and 100 MB (guest-group.spec.ts)…
+  [[ "${VITE_SOCIALHUB_GUEST_PLUS:-}" == 1 ]] && SOCIALHUB_LIMITS="{\"group_members_by_plan\":{\"guest\":3,\"paid\":50},\"chat_files_by_plan\":{\"guest\":{\"file_bytes\":1048576,\"day_bytes\":104857600,\"days\":7},\"paid\":{\"file_bytes\":104857600,\"days\":30}},${SOCIALHUB_LIMITS#\{}"
+  # …and without a plan one device goes on (one-device.spec.ts).
+  [[ "${VITE_SOCIALHUB_GUEST_PLUS:-}" == 1 ]] && export SOCIALHUB_FREE_ONE_DEVICE=1
   export SOCIALHUB_RP_ID=localhost SOCIALHUB_ORIGIN=http://localhost:5188
   export SOCIALHUB_WEB_URL="$SOCIALHUB_ORIGIN" SOCIALHUB_CORS_ORIGINS='["http://localhost:5188"]'
   export SOCIALHUB_API_URL="$SOCIALHUB_ORIGIN/api" SOCIALHUB_CLI="$root/target/debug/socialhub"

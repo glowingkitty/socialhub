@@ -12,10 +12,11 @@ import { avatarSrc } from "#lib/media";
 import { prepareProfilePhoto } from "#lib/demo-post-media";
 import { friendlyError } from "#lib/backend/errors";
 import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
-import { GROUP_MEMBER_MAX, GROUP_NAME_MAX, groupAvatar, groupFullText } from "#lib/group-chats";
+import { GROUP_NAME_MAX, groupMax, groupAvatar, groupFullText } from "#lib/group-chats";
 import { GroupMemberPicker } from "./NewGroupDialog";
 import GroupInviteSheet from "./GroupInviteSheet";
 import { REFINED } from "#lib/refined";
+import { planLimits } from "#lib/plan-limits";
 import BottomSheet from "./BottomSheet";
 import GroupInviteLink, { type InviteLinkActions } from "./GroupInviteLink";
 import type { GroupInviteLink as InviteLinkValue } from "#lib/group-invite";
@@ -102,13 +103,13 @@ export default function GroupInfo(props: Props) {
       <BottomSheet heading={t("groups.inviteViaLink")} closeLabel={t("groups.a11yCloseInfo")} onClose={onClose}
         backLabel={t("groups.a11yBackToInfo")} onBack={() => setView("info")}
         className="new-group-dialog group-invite-dialog" data-component="GroupInfo">
-        <GroupInviteLink members={members.length} groupName={chat.title} actions={props.inviteLink} onNotice={props.onNotice}
+        <GroupInviteLink members={members.length} max={groupMax(meta)} groupName={chat.title} actions={props.inviteLink} onNotice={props.onNotice}
           {...(props.initial?.view === "link" && props.initial.link !== undefined ? { initial: props.initial.link } : {})} />
       </BottomSheet>
     );
   }
 
-  if (REFINED && view === "add") return <GroupInviteSheet groupName={chat.title} people={props.candidates} members={members.length} onAdd={props.onAdd}
+  if (REFINED && view === "add") return <GroupInviteSheet groupName={chat.title} people={props.candidates} members={members.length} max={groupMax(meta)} limited={!!planLimits.value.free && meta.creatorId === "me"} onAdd={props.onAdd}
     onLink={admin ? () => setView("link") : undefined} onBack={() => setView("info")} onDone={() => setView("info")} onClose={onClose} />;
 
   return (
@@ -173,9 +174,9 @@ export default function GroupInfo(props: Props) {
             </button>
           ) : null}
           <div className="gi-members-head" data-component="GroupInfo">
-            <h3 data-component="GroupInfo">{members.length >= GROUP_MEMBER_MAX ? groupFullText(members.length) : t("groups.membersOfMax", { count: members.length, max: GROUP_MEMBER_MAX })}</h3>
+            <h3 data-component="GroupInfo">{members.length >= groupMax(meta) ? groupFullText(members.length, groupMax(meta)) : t("groups.membersOfMax", { count: members.length, max: groupMax(meta) })}</h3>
             {admin ? (
-              <button type="button" className="button outline" disabled={!!busy || members.length >= GROUP_MEMBER_MAX} onClick={() => { setPicked([]); setView("add"); }} data-component="GroupInfo">{t("groups.addPeople")}</button>
+              <button type="button" className="button outline" disabled={!!busy || members.length >= groupMax(meta)} onClick={() => { setPicked([]); setView("add"); }} data-component="GroupInfo">{t("groups.addPeople")}</button>
             ) : null}
           </div>
           <ul className="gi-members" data-component="GroupInfo">
@@ -232,7 +233,7 @@ export default function GroupInfo(props: Props) {
         <>
           <GroupMemberPicker people={addable} selected={picked} search={search} onSearch={setSearch}
             onToggle={(id) => setPicked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]))}
-            max={GROUP_MEMBER_MAX - members.length} />
+            max={groupMax(meta) - members.length} />
           <p className="ng-note" data-component="GroupInfo">{t("groups.newMembersNote")}</p>
           {error ? <p className="error" role="alert" data-component="GroupInfo">{error}</p> : null}
           <div className="ng-actions" data-component="GroupInfo">

@@ -959,6 +959,10 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.sign_out_device(&id))?
             }
             "security_sign_out_others" => self.authed(|c| c.sign_out_other_devices())?,
+            "security_use_only" => {
+                let id = args["id"].as_str().map(str::to_owned);
+                self.authed(|c| c.use_only_device(id.as_deref()))?
+            }
             "security_reauth_options" => self.authed(|c| c.reauth_options())?,
             "security_reauth_email_code" => self.authed(|c| c.reauth_email_code())?,
             "security_reauth" => self.authed(|c| c.reauthenticate(args))?,
@@ -2940,6 +2944,7 @@ impl<T: Transport + Clone> Session<T> {
             "post_quota" => self.authed(|c| c.post_quota())?,
             // Paid plans (docs/specs/subscriptions.md "Payments"): the plan, its subscription and
             // the catalog; every client may read them.
+            "my_limits" => self.authed(|c| c.my_limits())?,
             "billing_status" => self.authed(|c| c.get("/me/billing"))?,
             // Stripe (Checkout, the portal) only from the web app; the Apple apps sell through
             // In-App Purchase instead (owner decision, 14 Dec 2026).

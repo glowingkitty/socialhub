@@ -300,6 +300,20 @@
     "userDefaults": 1
    }
   },
+  "apple/SocialHubKit/Sources/SocialHubKit/LiveSession.swift": {
+   "class": "preference",
+   "reason": "Whether this device is paused (yes or no, no personal data).",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
+  "apple/SocialHub/Sources/Features/Plans/KeepSafeSheet.swift": {
+   "class": "preference",
+   "reason": "When a guest was last asked to sign up for Plus (a time, no personal data).",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
   "apple/SocialHub/Sources/Features/Posts/AppModel+AiFilter.swift": {
    "class": "preference",
    "reason": "Preferences without personal data (reviewed 19 Dec 2026); private values are in sealed private prefs.",
@@ -726,6 +740,20 @@
     "localStorage": 1
    }
   },
+  "frontend/src/lib/device-pause.ts": {
+   "class": "preference",
+   "reason": "Whether this device is paused (yes or no, no personal data).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/keep-safe.ts": {
+   "class": "preference",
+   "reason": "When a guest was last asked to sign up for Plus (a time, no personal data).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
   "frontend/src/lib/appearance.ts": {
    "class": "preference",
    "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
@@ -951,6 +979,13 @@
    "reason": "Preferences without personal data (reviewed 19 Dec 2026).",
    "kinds": {
     "localStorage": 1
+   }
+  },
+  "frontend/src/lib/plus-signup.ts": {
+   "class": "preference",
+   "reason": "That a sign-up for Plus is under way in this tab (a flag, no personal data).",
+   "kinds": {
+    "sessionStorage": 1
    }
   },
   "frontend/src/lib/privacy/device-data.ts": {

@@ -861,6 +861,8 @@ export interface Backend {
   canAttachFiles?: () => boolean;
   /** Creating group chats is for accounts only; guests join groups they are added to. */
   canCreateGroups?: () => boolean;
+  /** What this person's plan allows, guests included. */
+  planLimits?: () => Promise<import("../plan-limits").PlanLimits>;
   /** Global availability of a username for signup, with free alternatives. */
   checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
   /** Removal requests (DSA Art. 16): anyone, no account needed. */
@@ -1155,6 +1157,8 @@ export interface SecurityBackend {
   mode(): "account" | "demo" | "guest";
   devices(): Promise<SecurityDevice[]>;
   signOut(id: string): Promise<void>;
+  /** Without a paid plan: go on with one device (this one without an id), the others are paused. */
+  useOnly(id?: string): Promise<void>;
   signOutOthers(): Promise<number>;
   reauthOptions(): Promise<ReauthOptions>;
   sendReauthCode(): Promise<{ verification_id: string }>;

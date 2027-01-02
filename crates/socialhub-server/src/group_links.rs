@@ -308,7 +308,7 @@ async fn link_put(
     if d.expires_in_days
         .is_some_and(|days| !(0..=l.max_days).contains(&days))
         || d.max_joins
-            .is_some_and(|m| !(0..=s.settings.limits.group_members as i32).contains(&m))
+            .is_some_and(|m| !(0..=most_members(&s.settings.limits) as i32).contains(&m))
     {
         return Err(ApiError::invalid("invalid_link_settings"));
     }
@@ -428,6 +428,20 @@ async fn link_delete(
     Ok(Json(json!({"link": null})))
 }
 
+/// The most members any group may have (the bound of a link's own join limit).
+fn most_members(limits: &limits::Limits) -> usize {
+    limits
+        .group_members_by_plan
+        .map_or(limits.group_members, |sizes| sizes.paid)
+}
+/// Most members of this group (`quota::group_capacity`).
+async fn capacity(conn: &mut PgConnection, s: &AppState, chat: &str) -> Result<usize> {
+    let starter: String = sqlx::query_scalar("SELECT owner_id FROM conversations WHERE id=$1")
+        .bind(chat)
+        .fetch_one(&mut *conn)
+        .await?;
+    crate::quota::group_capacity(conn, s, &starter).await
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Inspect {
@@ -511,6 +525,7 @@ async fn inspect(
     let mut conn = s.pool.acquire().await?;
     let link = find(&mut conn, &d.token, s.now(), false).await?;
     let members = member_count(&mut conn, &link.chat).await?;
+    let capacity = capacity(&mut conn, &s, &link.chat).await?;
     let is_member = match &viewer {
         Some(v) => active_member(&mut conn, &link.chat, &v.id).await?,
         None => false,
@@ -531,8 +546,8 @@ async fn inspect(
         "members": members, "max_joins": link.max_joins, "joins": link.joins,
         "expires_at": link.expires_at.map(|t| t.to_rfc3339()),
         "member": is_member, "pending": pending,
-        "full": (members as usize) >= s.settings.limits.group_members,
-        "capacity": s.settings.limits.group_members, "approval": link.approval,
+        "full": (members as usize) >= capacity,
+        "capacity": capacity, "approval": link.approval,
     })))
 }
 
@@ -630,7 +645,7 @@ async fn join(
     .fetch_one(&mut *tx)
     .await?;
     // The link stops admitting at the cap; requests made before wait until there's room.
-    if members as usize >= l.group_members {
+    if members as usize >= capacity(&mut tx, &s, &link.chat).await? {
         return Err(ApiError::new(409, "group_full"));
     }
     if pending >= l.group_links.pending_per_group {
@@ -748,7 +763,7 @@ async fn request_state(
         .bind(&id)
         .fetch_one(&mut *conn)
         .await?;
-        if member_count(&mut conn, &chat).await? as usize >= s.settings.limits.group_members {
+        if member_count(&mut conn, &chat).await? as usize >= capacity(&mut conn, &s, &chat).await? {
             Some("room")
         } else if approval && !approved {
             Some("approval")
@@ -792,7 +807,7 @@ async fn lease(
     if waiting.is_some_and(|(approval, approved)| approval && !approved) {
         return Err(ApiError::new(409, "join_request_not_approved"));
     }
-    if member_count(&mut tx, &chat).await? as usize >= s.settings.limits.group_members {
+    if member_count(&mut tx, &chat).await? as usize >= capacity(&mut tx, &s, &chat).await? {
         return Err(ApiError::new(409, "group_full"));
     }
     let taken = sqlx::query(

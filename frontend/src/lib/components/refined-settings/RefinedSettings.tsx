@@ -134,7 +134,7 @@ export default function RefinedSettings({ signedIn, guestAccount, avatar, initia
       content: ({ open }) => <DeletePage account={signedIn} onDownload={() => open("download")} onDelete={() => setPrivacyDialog("delete-confirmed")} /> },
     ...(backend().billing ? [{
       id: "plan", label: t("settings.refinedPlan"),
-      content: <PlansPage />,
+      content: ({ back }) => <PlansPage overview={{ onBack: back, onGuest: onClose }} />,
     }] : []),
     {
       id: "privacy", label: t("settings.refinedPrivacy"),

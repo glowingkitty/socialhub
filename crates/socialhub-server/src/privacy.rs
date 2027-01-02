@@ -98,7 +98,7 @@ pub const LEFT_OUT: &[(&str, &str)] = &[
 ];
 
 async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     limits::check(
         &s,
         &[Subject {
@@ -137,7 +137,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
     );
     let sections: &[(&str, &str)] = &[
         ("sessions", "SELECT expires_at FROM login_sessions WHERE account_id=$1 ORDER BY expires_at"),
-        ("signed_in_devices", "SELECT id, platform, created_at, last_seen_at, signed_out_at FROM account_devices WHERE account_id=$1 ORDER BY created_at"),
+        ("signed_in_devices", "SELECT id, platform, created_at, last_seen_at, signed_out_at, paused_at FROM account_devices WHERE account_id=$1 ORDER BY created_at"),
         ("security_alerts", "SELECT kind, platform, method, notified, created_at FROM security_events WHERE account_id=$1 ORDER BY created_at"),
         ("passkeys", "SELECT id AS credential_id, sign_count, verified, (wrapper IS NOT NULL) AS has_key_wrapper FROM passkeys WHERE account_id=$1"),
         ("authenticator", "SELECT (secret IS NOT NULL) AS enabled FROM account_authenticators WHERE account_id=$1"),
@@ -316,7 +316,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
 /// What a deletion needs: guests confirm on the device; accounts re-authenticate with a passkey
 /// (options returned here), their authenticator app or an email code.
 async fn delete_options(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     if a.anonymous() {
         return Ok(Json(json!({"kind":"guest","methods":["confirm"]})));
     }
@@ -442,7 +442,7 @@ async fn delete(
     h: HeaderMap,
     ApiJson(d): ApiJson<DeleteRequest>,
 ) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     limits::check(
         &s,
         &[Subject {

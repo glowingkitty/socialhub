@@ -27,6 +27,9 @@ import { notify, personById } from "../demo";
 import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, recoverUsingPasskey, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { dismissLocalProfile, localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
+import { plusSignup, startPlusSignup } from "../plus-signup";
+import { devicePause } from "../device-pause";
+import { DevicePausedHost } from "../components/PlusEndedSheet";
 import { nextSignupStep, signupPhotos, signupProgress } from "../signup-steps";
 import { accountSheet } from "./account-sheet";
 import { ReauthDialog } from "../components/SecuritySettings";
@@ -333,7 +336,8 @@ export function Recover({ initialEmail, onBack, authenticatorOnly = false }: {
   );
 }
 
-function SignUp() {
+/** `plus`: on the way to Plus, payment follows (`PlusSignupHost`). */
+export function SignUp({ plus }: { plus?: boolean }) {
   const { busy, error, run, setError } = useBusy();
   const [email, setEmail] = useState("");
   const [verification, setVerification] = useState("");
@@ -370,11 +374,13 @@ function SignUp() {
       if (session.phase === "guest") {
         const prepared = await core<CoreStatus>("signup_prepare", { password });
         if (!prepared.anonymous) {
+          if (plus) startPlusSignup();
           adoptStatus(prepared);
           return;
         }
       }
       const status = await core<CoreStatus>("signup", { email: email.trim(), username, password, verification_id: verification, code: code.trim(), contact_discovery: contactDiscovery });
+      if (plus && !status.anonymous) startPlusSignup();
       if (!status.anonymous) signupPhotos.step = nextSignupStep("account");
       adoptStatus(status);
       setLocalUsername(username);
@@ -383,6 +389,7 @@ function SignUp() {
   return (
     <form className="ag-form" onSubmit={submit} aria-label={t("onboarding.signUp")} noValidate>
       <Field label={t("onboarding.email")} type="email" autoComplete="email" required readOnly={!!verification} value={email} onChange={(e) => setEmail(e.target.value)} />
+      {plus && !verification ? <p className="ag-note">{t("billing.plusEmailNote")}</p> : null}
       {verification ? (
         <>
           <p className="ag-note">{t("onboarding.signupCodeSent", { email })}</p>
@@ -399,6 +406,7 @@ function SignUp() {
         onClick={() => { setVerification(""); setCode(""); setPassword(""); setRepeat(""); setContactDiscovery(false); setError(""); }}>{t("onboarding.changeEmail")}</button> : null}
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
       <button className="button primary" disabled={busy}>{verification ? t("onboarding.createAccount") : t("onboarding.sendCode")}</button>
+      {plus ? <p className="ag-note">{t("billing.plusEmailPay")}</p> : null}
     </form>
   );
 }
@@ -542,7 +550,7 @@ function LinkDevice() {
   );
 }
 
-function SignedOut({ initialTab, fromProfile, reason, onClose }: { initialTab: GuestAccountTab; fromProfile?: boolean; reason?: string; onClose: () => void }) {
+function SignedOut({ initialTab, fromProfile, plus, reason, onClose }: { initialTab: GuestAccountTab; fromProfile?: boolean; plus?: boolean; reason?: string; onClose: () => void }) {
   const [tab, setTab] = useState(initialTab);
   const tabs = [
     ["signup", "onboarding.signUp"],
@@ -550,7 +558,8 @@ function SignedOut({ initialTab, fromProfile, reason, onClose }: { initialTab: G
     ["link", "onboarding.linkDevice"],
   ] as const;
   const titleKey = tabs.find(([id]) => id === tab)?.[1];
-  const title = titleKey ? t(titleKey) : undefined;
+  const forPlus = plus && tab === "signup";
+  const title = forPlus ? t("billing.plusSignUp") : titleKey ? t(titleKey) : undefined;
   return (
     <Modal className="ag-card ag-guest-dialog" aria-label={t("onboarding.a11yAccountDialog")} onClose={onClose}>
       <div className="ag-guest-heading">
@@ -563,17 +572,18 @@ function SignedOut({ initialTab, fromProfile, reason, onClose }: { initialTab: G
           </button>
         )}
       </div>
-      <div className="ag-tabs" role="tablist" aria-label={t("onboarding.a11yAccountTabs")}>
+      {forPlus ? null : <div className="ag-tabs" role="tablist" aria-label={t("onboarding.a11yAccountTabs")}>
         {tabs.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-label={id === "link" ? t("onboarding.linkThisDevice") : undefined} aria-selected={tab === id} onClick={() => setTab(id)}>
             {t(label)}
           </button>
         ))}
-      </div>
+      </div>}
       {reason && tab === "signup" ? <p className="ag-note">{reason}</p> : null}
       {session.phase === "starting" ? <p role="status">{t("onboarding.openingApp")}</p>
         : session.phase === "failed" ? <p className="ag-error" role="alert">{session.error}</p>
-        : tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
+        : tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp plus={plus} /> : <LinkDevice />}
+      {forPlus ? <button type="button" className="ag-link" onClick={() => setTab("login")}>{t("billing.plusHaveAccount")}</button> : null}
     </Modal>
   );
 }
@@ -801,8 +811,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   useStore();
   const sheet = accountSheet.open;
   const setSheet = (open: boolean) => { accountSheet.open = open; };
-  const [guestRoute, setGuestRoute] = useState<{ tab: GuestAccountTab; fromProfile: boolean; reason?: string } | null>(null);
-  const openGuestAccount: OpenGuestAccount = (tab, options) => setGuestRoute({ tab, fromProfile: options?.fromProfile ?? false, reason: options?.reason });
+  const [guestRoute, setGuestRoute] = useState<{ tab: GuestAccountTab; fromProfile: boolean; plus?: boolean; reason?: string } | null>(null);
+  const openGuestAccount: OpenGuestAccount = (tab, options) => setGuestRoute({ tab, fromProfile: options?.fromProfile ?? false, plus: options?.plus, reason: options?.reason });
   const phase = session.phase;
   useEffect(() => {
     if (phase !== "signed_in") {
@@ -813,7 +823,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     setGuestRoute(null);
   }, [phase, guestRoute]);
   useEffect(() => {
-    if (phase === "signed_in" && session.ownPrivateMissing && !lockdownState.on && !signupPhotos.step) signupPhotos.step = "private";
+    // Back from paying for Plus the page is new, and so is the profile: its steps start at the first one.
+    if (phase === "signed_in" && session.ownPrivateMissing && !lockdownState.on && !signupPhotos.step) signupPhotos.step = plusSignup.pending ? nextSignupStep("account") : "private";
   }, [phase, session.ownPrivateMissing, signupPhotos.step]);
   // No username on screen (owner, 28 Nov 2026); tests and styles read the signed-in state here.
   const signedInAs = phase === "signed_in" ? session.status?.account?.username ?? "" : null;
@@ -837,13 +848,15 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     if (url.href !== location.href) history.replaceState(null, "", url);
   }
   if (session.phase === "passive") return <OpenElsewhere />;
+  // Back from paying here, the app itself finishes it (PlusSignupHost).
+  if (devicePause.on && !plusSignup.pending && (session.phase === "starting" || session.phase === "signed_in")) return <DevicePausedHost />;
   if (session.phase !== "signed_in")
     return (
       <GuestAccount.Provider value={openGuestAccount}>
         {children}
         <UseHereDialog />
         {guestRoute || approve || enterPairCode ? (
-          <SignedOut key={guestRoute?.tab ?? "login"} initialTab={guestRoute?.tab ?? "login"} fromProfile={guestRoute?.fromProfile} reason={guestRoute?.reason} onClose={() => {
+          <SignedOut key={guestRoute?.tab ?? "login"} initialTab={guestRoute?.tab ?? "login"} fromProfile={guestRoute?.fromProfile} plus={guestRoute?.plus} reason={guestRoute?.reason} onClose={() => {
             setGuestRoute(null);
             if (approve || enterPairCode) closeApprove();
           }} />
@@ -862,7 +875,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         </Modal>
       ) : null}
       {approve ? <ApprovePairing link={approve} onDone={closeApprove} /> : null}
-      <SignupPhotos />
+      {plusSignup.pending ? null : <SignupPhotos />}
       <UseHereDialog />
     </>
   );

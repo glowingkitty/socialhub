@@ -161,6 +161,23 @@ impl<T: Transport> Client<T> {
         Ok(result)
     }
 
+    /// What the plan in force allows, guests included; empty while limits don't follow the plan.
+    pub fn my_limits(&mut self) -> Result<Value> {
+        self.get("/me/limits")
+    }
+    /// Guests send files only where the server allows it (Guest and Plus); it also checks every upload.
+    pub(crate) fn ensure_sends_files(&mut self) -> Result<()> {
+        ensure!(
+            !self.is_anonymous() || self.my_limits()?["file_bytes"].is_u64(),
+            "account_required"
+        );
+        Ok(())
+    }
+    /// Without a paid plan: go on with one device (`None`: this one) and pause the others. They
+    /// keep everything.
+    pub fn use_only_device(&mut self, id: Option<&str>) -> Result<Value> {
+        self.post_json("/me/devices/use-only", json!({ "id": id }))
+    }
     /// How to confirm a security change: `{methods, passkey?, email?}`.
     pub fn reauth_options(&mut self) -> Result<Value> {
         self.post_json("/me/security/reauth/options", json!({}))

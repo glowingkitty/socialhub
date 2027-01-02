@@ -137,6 +137,9 @@ struct PreparedChatItem: @unchecked Sendable {
 }
 
 extension AppModel {
+    /// Guests send files only where the plans allow it.
+    var filesLocked: Bool { guest.active && guest.live?.canAttachFiles != true }
+
     /// Prepares one chosen photo or video right away, with progress 0…1 (the composer's tiles).
     func prepareChatItem(_ source: PostAttachSource, progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> PreparedChatItem {
         let files = chatMediaDrafts
@@ -174,7 +177,7 @@ extension AppModel {
     func sendChatMedia(_ text: String, sources: [PostAttachSource], prepared ready: [PreparedChatItem]? = nil,
                        attachments: [ChatFileUpload] = [], expiry: ChatMediaPolicy? = nil, replyTo: String? = nil, in chatId: String) {
         guard let c = state.conversations.firstIndex(where: { $0.id == chatId }), !sources.isEmpty || !attachments.isEmpty else { return }
-        if guest.active {
+        if filesLocked {
             guest.signupForChatFiles()
             return
         }
@@ -249,10 +252,16 @@ extension AppModel {
                     let name = ChatMediaLogic.sendName(source.filename, kind: prepared.kind == .video ? .video : .image, fileExtension: prepared.fileExtension)
                     items.append((prepared, blur, name))
                 }
+                items = try await fitToPlan(items, attachments: outgoing, files: files)
             } catch {
                 for item in items { files.remove(item.0.id) }
                 guard conversation(chatId)?.messages.contains(where: { $0.id == pendingId }) == true else { return }
                 removeMessage(chatId, pendingId)
+                if error is FileNotSent {
+                    // Not sent after all: what they wrote with it comes back.
+                    if !text.isEmpty, (chatDrafts[chatId] ?? "").isEmpty { chatDrafts[chatId] = text }
+                    return
+                }
                 notify((error as? LocalizedError)?.errorDescription ?? L10n.Chats.mediaPrepareError)
                 return
             }
@@ -467,6 +476,7 @@ extension AppModel {
         mediaSync.storeRevision += 1
         guard let live = guest.live, live.isSignedIn else { return }
         Task { @MainActor [weak self] in
+            guard await store.saveDurably() else { return }
             for index in kept {
                 // The message must be in the local history first (it is, once the send finished).
                 if (try? await live.mediaAck(chat: chatId, message: id, index: index)) != nil {

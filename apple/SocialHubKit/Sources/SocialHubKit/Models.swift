@@ -543,15 +543,17 @@ public struct GroupMeta: Codable, Hashable, Sendable {
     public var photoAi: Bool?
     public var admins: [String]
     public var creatorId: String
+    /// Most members, you included, where that follows a plan.
+    public var capacity: Int?
     /// This device waits for another device or an admin to add it.
     public var pending: Bool?
     /// The demo's invite link, kept with the group on this device (live: the core's sealed record).
     public var inviteLink: GroupInviteLink?
     /// The demo's open join requests (live: `LiveSession.joinRequests`).
     public var joinRequests: [GroupJoinRequest]?
-    public init(name: String, photo: Data? = nil, photoAi: Bool? = nil, admins: [String], creatorId: String, pending: Bool? = nil,
+    public init(name: String, photo: Data? = nil, photoAi: Bool? = nil, admins: [String], creatorId: String, capacity: Int? = nil, pending: Bool? = nil,
                 inviteLink: GroupInviteLink? = nil, joinRequests: [GroupJoinRequest]? = nil) {
-        self.name = name; self.photo = photo; self.photoAi = photoAi; self.admins = admins; self.creatorId = creatorId; self.pending = pending
+        self.name = name; self.photo = photo; self.photoAi = photoAi; self.admins = admins; self.creatorId = creatorId; self.capacity = capacity; self.pending = pending
         self.inviteLink = inviteLink; self.joinRequests = joinRequests
     }
 }

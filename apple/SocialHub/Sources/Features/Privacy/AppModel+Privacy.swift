@@ -166,6 +166,7 @@ extension AppModel {
         #endif
         UserDefaults.standard.removeObject(forKey: "interestedEvents") // i18n-ignore: defaults key
         UserDefaults.standard.removeObject(forKey: "joinedListings") // i18n-ignore: defaults key
+        UserDefaults.standard.removeObject(forKey: KeepSafe.askedKey)
         forgetLivePosts()
         guest.forgetLocalProfile()
         state = repository.loadState()

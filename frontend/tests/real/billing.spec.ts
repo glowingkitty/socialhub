@@ -12,7 +12,8 @@
 import { expect, test, type Frame, type Locator, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { openSettings } from '../settings';
-import { account, signUp } from './backend';
+import { account, signUp, skipProfilePhotos, startSignUp } from './backend';
+import { meetThree } from './meet';
 
 const ENABLED = process.env.SOCIALHUB_STRIPE_E2E === '1';
 const STRIPE_KEY = process.env.STRIPE_TEST_SECRET_KEY ?? '';
@@ -72,7 +73,7 @@ async function payWithCard(page: Page, card: string, name: string) {
   await field('First and last name', 'billingName').fill('Test Person');
   // No Link account for test people (it would ask for a phone number).
   const link = form.locator('input[name="linkOptIn"]');
-  if ((await link.count()) && (await link.isChecked())) await link.uncheck({ force: true });
+  if ((await link.count()) && (await link.isChecked())) await link.evaluate((box: HTMLInputElement) => box.click());
   const country = form.locator('select[name="country"], #billingCountry, select').first();
   if (await country.isVisible().catch(() => false)) await country.selectOption({ label: 'Germany' }).catch(() => undefined);
   const postal = form.locator('input[name="postalCode"], #billingPostalCode').first();
@@ -345,4 +346,66 @@ test('webhook replay: real events are applied once, in order, and only when sign
   const live = JSON.stringify({ ...created, id: `${created!.id}_live`, livemode: true });
   expect((await deliver(page, live, await signature(live, WEBHOOK_SECRET))).status).toBe(400);
   await stripe('DELETE', `subscriptions/${s.subscription}`).catch(() => {});
+});
+
+/** The server has one free first month to give away in this run; this test comes first and gets it. */
+test('Guest and Plus: with the free first month nobody is sent to pay', async ({ page, browser }, info) => {
+  test.skip(process.env.VITE_SOCIALHUB_GUEST_PLUS !== '1', 'needs the new plans');
+  test.setTimeout(600_000);
+  const payments: string[] = [];
+  page.on('request', (request) => { if (/\/billing\/checkout$|stripe\.com/.test(request.url())) payments.push(request.url()); });
+  const offer = await meetThree(page, browser);
+  await startSignUp(page, account('guest-gift'), offer.getByRole('button', { name: 'Sign up for Plus' }));
+  const sheet = page.locator('dialog.plus-signup');
+  await expect(sheet).toHaveAccessibleName('You have Plus', { timeout: 60_000 });
+  await expect(sheet.getByText('3 people', { exact: true })).toBeVisible();
+  // Until when it is free, and no price as if it were being paid.
+  await expect(sheet.getByText(/^Launch gift until /)).toBeVisible();
+  await expect(sheet.getByText(/€3 a month/)).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('free-month.png') });
+  expect(payments).toEqual([]);
+});
+
+/** With the new plans on (VITE_SOCIALHUB_GUEST_PLUS=1 for the build and the server; `-g "Guest and Plus"`). */
+test('Guest and Plus: a guest meets three people, signs up, pays, and keeps them', { tag: '@phone' }, async ({ page, browser }, info) => {
+  test.skip(process.env.VITE_SOCIALHUB_GUEST_PLUS !== '1', 'needs the new plans');
+  test.setTimeout(600_000);
+  const shot = (name: string) => page.screenshot({ path: info.outputPath(`${name}.png`) });
+  const offer = await meetThree(page, browser);
+  await shot('1-keep-safe');
+  const a = account('guest-plus');
+  await startSignUp(page, a, offer.getByRole('button', { name: 'Sign up for Plus' }));
+  await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
+  const firstPayment = page.url().match(/cs_test_[A-Za-z0-9]+/)![0];
+  // The browser's Back: no second trip to payment without asking.
+  await page.goBack();
+  const sheet = page.locator('dialog.plus-signup');
+  await expect(sheet).toHaveAccessibleName('You haven’t paid yet', { timeout: 60_000 });
+  await shot('2-stopped');
+  await sheet.getByRole('button', { name: 'Go to payment' }).click();
+  await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
+  // The page left behind can't be paid any more: never two subscriptions.
+  expect((await stripe<{ status: string }>('GET', `checkout/sessions/${firstPayment}`)).status).toBe('expired');
+  await inEuros(page, /€3(\.00)?/);
+  // The first answer after paying comes too early: paid, but the plan isn't there yet.
+  let asked = 0;
+  await page.route(/\/billing\/checkout\/cs_/, async (route) => {
+    const response = await route.fetch();
+    const status = await response.json();
+    await route.fulfill({ response, json: asked++ ? status : { ...status, plan: 'free', own_plan: 'free', subscription: null } });
+  });
+  await payWithCard(page, CARD_OK, a.username);
+  await expect(sheet).toHaveAccessibleName('Your payment isn’t confirmed yet', { timeout: 120_000 });
+  await expect(sheet.getByRole('button', { name: 'Go to payment' })).toHaveCount(0);
+  await shot('3-unconfirmed');
+  await sheet.getByRole('button', { name: 'Check again' }).click();
+  await expect(sheet).toHaveAccessibleName('You have Plus', { timeout: 60_000 });
+  await expect(sheet.getByText('3 people', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('€3 a month, stop any time', { exact: true })).toBeVisible();
+  await shot('4-you-have-plus');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await skipProfilePhotos(page, 'Robin Guest');
+  await page.goto('/#people');
+  for (const name of ['Lena Berg', 'Ravi Nair', 'Elif Kaya']) await expect(page.getByRole('button', { name: `View ${name}'s profile` }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(offer).toHaveCount(0);
 });

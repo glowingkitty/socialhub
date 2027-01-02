@@ -921,6 +921,8 @@ private struct ShellLinkLayers: View {
 
 private struct ShellProfileLayers: View {
     @Environment(AppModel.self) private var model
+    /// The photo steps wait until the sign-up for Plus is through.
+    private var signingUpForPlus: Bool { PlanStore.shared.signup != nil }
 
     var body: some View {
         Group {
@@ -942,17 +944,17 @@ private struct ShellProfileLayers: View {
                     .id(kind)
                     .zIndex(29)
             }
-            if let live = model.guest.live, let step = live.signupPhotoStep, !model.guest.signupOpen {
+            if let live = model.guest.live, let step = live.signupPhotoStep, !model.guest.signupOpen, !signingUpForPlus {
                 SignupPhotosSheet(live: live, step: step)
                     .zIndex(31)
             }
             // After the photo steps: the optional backgrounds.
-            if let live = model.guest.live, live.signupBackgroundStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
+            if let live = model.guest.live, live.signupBackgroundStep, live.signupPhotoStep == nil, !model.guest.signupOpen, !signingUpForPlus {
                 SignupBackgroundSheet(live: live)
                     .zIndex(31)
             }
             // After the backgrounds: optional interests and local contacts.
-            if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !live.signupBackgroundStep, !model.guest.signupOpen {
+            if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !live.signupBackgroundStep, !model.guest.signupOpen, !signingUpForPlus {
                 SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false; live.signupPeopleStep = true } })
                     .zIndex(31)
             }

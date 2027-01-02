@@ -263,6 +263,18 @@ enum PlatformImage {
 /// Closes every system-presented sheet and cover (their bindings reset themselves).
 @MainActor
 enum SystemSheets {
+    /// A sheet, a full-screen page or a dialog is open over the app.
+    @MainActor static var anyOpen: Bool {
+        #if os(iOS)
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+            .contains { $0.rootViewController?.presentedViewController != nil }
+        #elseif os(macOS)
+        NSApp.windows.contains { $0.attachedSheet != nil }
+        #else
+        false
+        #endif
+    }
+
     static func dismissAll() {
         #if os(iOS)
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {

@@ -244,5 +244,11 @@
   "communityQuestionsHint": "Enter up to five questions, one per line.",
   "communityNoRequests": "No pending join requests.",
   "inviteSearchName": "Search a name",
-  "inviteCount": "Invite {count, number}"
+  "inviteCount": "Invite {count, number}",
+  "limitTitle": "Six people is a big group",
+  "limitNote": "Guests start groups with up to {count} people.",
+  "limitFree": "Start with {count}",
+  "limitFreeNote": "You choose who.",
+  "limitPlus": "Up to {count} with Plus",
+  "limitPlusNote": "Guests can join."
 }

@@ -15,6 +15,19 @@ import SocialHubKit
 extension AppModel {
     /// Creating groups is for accounts (and the demo); guests join groups they're added to.
     var canCreateGroups: Bool { guest.live?.canCreateGroups ?? true }
+    /// With Guest and Plus guests start small groups too, never communities.
+    var canStartGroups: Bool { guest.live?.canStartGroups ?? true }
+    /// What the plan allows; `-SHGroupLimit 5` (UI tests): a guest's group.
+    var planLimits: PlanLimits {
+        let arguments = ProcessInfo.processInfo.arguments
+        if GuestPlus.isOn(), arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHGroupLimit"),
+           arguments.indices.contains(index + 1), let size = Int(arguments[index + 1]) {
+            return PlanLimits(free: true, groupMembers: size, plusGroupMembers: 50)
+        }
+        return guest.live?.planLimits ?? PlanLimits()
+    }
+    /// Their own group without Plus: the sheet says what to do with one person too many.
+    func groupIsLimited(_ group: GroupMeta?) -> Bool { planLimits.free && group?.creatorId == "me" }
 
     /// People you've met and close friends who could be in a group.
     func groupCandidates(search: String = "", exclude: [String] = []) -> [Person] {

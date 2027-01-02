@@ -558,5 +558,14 @@
   "sayHi": "Say hi",
   "a11yReplyTo": "Reply to {name}",
   "composerTo": "Message {name}",
-  "a11yCatchUpMore": "More choices for {name}"
+  "a11yCatchUpMore": "More choices for {name}",
+  "fileOverLimit": "This file is {size}. You can send files of up to {max}.",
+  "limitVideoTitle": "This video is too big",
+  "limitFileTitle": "This file is too big",
+  "limitFileNote": "It has {size}. Guests send up to {max}.",
+  "limitSmaller": "Send a smaller version",
+  "limitSmallerNote": "About {size}, still sharp on most screens.",
+  "limitFilePlus": "Up to {max} with Plus",
+  "limitFilePlusNote": "Each photo, video or file.",
+  "limitFileLeave": "Don’t send it"
 }

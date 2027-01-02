@@ -272,3 +272,98 @@ fn voice_messages_files_limits_guests_and_transcripts() {
         audio
     );
 }
+
+/// Guest and Plus: guests send files too, smaller ones, so many a day, and kept for a shorter time.
+#[test]
+fn what_may_be_sent_follows_the_plan() {
+    use socialhub_server::limits::{ChatFiles, ChatFilesByPlan};
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.promo.slots = 0;
+        s.limits.chat_files_by_plan = Some(ChatFilesByPlan {
+            guest: ChatFiles {
+                file_bytes: 100_000,
+                day_bytes: Some(250_000),
+                days: 7,
+            },
+            paid: ChatFiles {
+                file_bytes: 300_000,
+                day_bytes: None,
+                days: 30,
+            },
+        });
+    });
+    let mut alice = s.user("alice", true);
+    s.sql("UPDATE accounts SET plan='plus'");
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("web").unwrap();
+    connect(&mut alice, &mut guest);
+    guest.publish_device().unwrap();
+    alice.publish_device().unwrap();
+    let chat = alice.create_chat(&[id(&guest.account)]).unwrap();
+    guest.sync_chat(&chat).unwrap();
+    let limits = guest.my_limits().unwrap();
+    assert_eq!(limits["file_bytes"], 100_000);
+    assert_eq!(limits["files_left_today"], 250_000);
+    assert_eq!(limits["plus"]["file_bytes"], 300_000);
+
+    // A guest's file arrives, and waits seven days.
+    let small = pdf(90_000);
+    let item = file(&mut guest, &chat, &small, "Plan.pdf");
+    let object = item["file"]["object_id"].as_str().unwrap().to_owned();
+    guest.send_chat_media(&chat, "here", vec![item]).unwrap();
+    alice.sync_chat(&chat).unwrap();
+    let message = last(&mut alice, &chat)["id"].as_str().unwrap().to_owned();
+    assert_eq!(alice.chat_media(&chat, &message, 0, "full").unwrap(), small);
+    let days = |object: &str| {
+        s.count(&format!("SELECT round(extract(epoch FROM expires_at-created_at)/86400)::bigint FROM media_objects WHERE id='{object}'"))
+    };
+    assert_eq!(days(&object), 7);
+
+    // Ten with a long description in one message: more than a guest's text message may have.
+    let mut items = vec![];
+    for n in 0..10 {
+        let mut item = file(&mut guest, &chat, &pdf(1_000), &format!("Plan {n}.pdf"));
+        item["summary"] = json!(vec!["a".repeat(450); 4]);
+        items.push(item);
+    }
+    guest.send_chat_media(&chat, "ten", items).unwrap();
+    alice.sync_chat(&chat).unwrap();
+    let ten = last(&mut alice, &chat)["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        alice.chat_media(&chat, &ten, 9, "full").unwrap(),
+        pdf(1_000)
+    );
+    s.sql("UPDATE media_objects SET created_at=created_at-interval '2 days' WHERE purpose='chat_file'");
+    let limits = guest.my_limits().unwrap();
+    assert_eq!(limits["files_left_today"], 250_000);
+    let item = file(&mut guest, &chat, &small, "Plan.pdf");
+    guest.send_chat_media(&chat, "again", vec![item]).unwrap();
+
+    // One file too big; then the day is used up, also when a file was taken back.
+    let try_upload = |c: &mut Sdk, len: usize| {
+        let data = pdf(len);
+        let m = c
+            .prepare_media(&mut MemorySource(&data), "chat_file", Some(&chat), None)
+            .unwrap();
+        c.upload_media(&m, &mut MemorySource(&data)).map(|_| m)
+    };
+    fail(try_upload(&mut guest, 100_001), "file_too_large");
+    let second = try_upload(&mut guest, 100_000).unwrap();
+    s.sql(&format!(
+        "UPDATE media_objects SET status='expired' WHERE id='{}'",
+        second["object_id"].as_str().unwrap()
+    ));
+    fail(try_upload(&mut guest, 90_000), "daily_files_limit");
+    try_upload(&mut guest, 40_000).unwrap();
+
+    // With Plus larger ones, for thirty days. Still no upload outside chats for guests.
+    let big = try_upload(&mut alice, 300_000).unwrap();
+    assert_eq!(days(big["object_id"].as_str().unwrap()), 30);
+    fail(try_upload(&mut alice, 300_001), "file_too_large");
+    fail(
+        guest.prepare_media(&mut MemorySource(&small), "post", None, None),
+        "account_required",
+    );
+}

@@ -55,6 +55,8 @@ struct ShareSheetView: View {
     /// UI test fixtures, whose files are plain.
     var fileInbox: ShareInbox? = nil
     var guest = false
+    /// A guest here sends files too (Guest and Plus).
+    var guestSendsFiles = false
     var compactComposers = false
     var publishingAllowed: Bool? = nil
     /// Nil: ready. Otherwise a message instead of the choices (signed out, unreadable, …).
@@ -93,7 +95,7 @@ struct ShareSheetView: View {
     }
 
     private var blockedMessage: String? {
-        blocked ?? (guest && !share.files.isEmpty ? L10n.Chats.attachLockedGuest : nil)
+        blocked ?? (guest && !guestSendsFiles && !share.files.isEmpty ? L10n.Chats.attachLockedGuest : nil)
     }
 
     private var sheet: some View {

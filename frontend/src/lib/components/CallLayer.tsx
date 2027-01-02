@@ -1,3 +1,4 @@
+import { sendsFilesAsGuest } from "#lib/plan-limits";
 import { useGuestAccount } from "#lib/backend/guest";
 import { t } from "#lib/i18n";
 /**
@@ -47,7 +48,7 @@ export function ensureDemoCallEngine() {
 export default function CallLayer() {
   useStore();
   const guest = useGuestAccount();
-  const signup = guest ? () => guest("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
+  const signup = guest && !sendsFilesAsGuest() ? () => guest("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
   useEffect(() => {
     ensureDemoCallEngine();
     const params = new URLSearchParams(location.search);

@@ -411,6 +411,70 @@ fn group_limits_per_account() {
     let _ = (&mut bob, &mut carol, &mut dave);
 }
 
+/// Guest and Plus: a group's size follows the plan of whoever started it.
+#[test]
+fn a_groups_size_follows_the_plan_of_whoever_started_it() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.limits.promo.slots = 0;
+        s.limits.group_members_by_plan =
+            Some(socialhub_server::limits::GroupMembersByPlan { guest: 2, paid: 4 });
+    });
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let carol = member(&s, "carol", "openmls", &mut alice);
+    let mut dave = member(&s, "david", "openmls", &mut alice);
+    let others = [id(&bob.account), id(&carol.account), id(&dave.account)];
+    let alice_id = id(&alice.account);
+    let plan = |plan: &str| {
+        s.sql(&format!(
+            "UPDATE accounts SET plan='{plan}' WHERE id='{alice_id}'"
+        ))
+    };
+    plan("free");
+    fail(
+        alice.create_group("Too many", &others[..2], None),
+        "group_full",
+    );
+    assert_eq!(alice.my_limits().unwrap()["group_members"], 2);
+    plan("plus");
+    assert_eq!(alice.my_limits().unwrap()["group_members"], 4);
+    let chat = alice.create_group("Three", &others[..2], None).unwrap();
+    assert_eq!(alice.group_info(&chat).unwrap()["capacity"], 4);
+    bob.sync_chat(&chat).unwrap();
+    // Plus ends: nobody is removed and everybody can write; the group only can't grow.
+    plan("free");
+    fail(alice.group_add(&chat, &others[2..]), "group_full");
+    bob.send_chat(&chat, "still here").unwrap();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM conversation_members WHERE conversation_id='{chat}' AND active"
+        )),
+        3
+    );
+    plan("plus");
+    alice.sync_chat(&chat).unwrap();
+    // The refused try used up his key package; his device offers a new one when it syncs.
+    dave.publish_device().unwrap();
+    alice.group_add(&chat, &others[2..]).unwrap();
+
+    // A guest starts a small group with somebody they met, and no larger one.
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("web").unwrap();
+    connect(&mut alice, &mut guest);
+    guest.publish_device().unwrap();
+    alice.publish_device().unwrap();
+    let chat = guest
+        .create_group("Neighbours", std::slice::from_ref(&alice_id), None)
+        .unwrap();
+    assert_eq!(guest.group_info(&chat).unwrap()["capacity"], 2);
+    alice.sync_chat(&chat).unwrap();
+    alice.send_chat(&chat, "hello").unwrap();
+}
+
 #[test]
 fn stickers_travel_by_id_in_direct_and_group_chats() {
     let s = system();
@@ -911,4 +975,55 @@ fn two_devices_add_the_same_one(adapter: &str) {
 fn two_devices_adding_the_same_one_never_split_the_chat() {
     two_devices_add_the_same_one("openmls-pq");
     two_devices_add_the_same_one("mls-rs");
+}
+
+/// How long a group of fifty takes (Guest and Plus); prints the times.
+/// `cargo test -p socialhub-server --test group_chats fifty -- --ignored --nocapture`
+#[test]
+#[ignore = "a measurement, not a check"]
+fn a_group_of_fifty() {
+    use std::time::Instant;
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.limits.promo.slots = 0;
+        let many = socialhub_server::limits::Window::new(None, None, None);
+        s.limits.account.qr_codes = many;
+        s.limits.account.connection_requests = many;
+        s.limits.group_members_by_plan =
+            Some(socialhub_server::limits::GroupMembersByPlan { guest: 5, paid: 50 });
+    });
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    s.sql("UPDATE accounts SET plan='plus'");
+    let mut people: Vec<_> = (0..49)
+        .map(|n| member(&s, &format!("person{n:02}"), "openmls", &mut alice))
+        .collect();
+    let ids: Vec<String> = people.iter().map(|p| id(&p.account)).collect();
+    for size in [5, 20, 48] {
+        let start = Instant::now();
+        let chat = alice.create_group("Big", &ids[..size], None).unwrap();
+        println!("SIZE {} start {:?}", size + 1, start.elapsed());
+        let start = Instant::now();
+        people[0].sync_chat(&chat).unwrap();
+        println!("SIZE {} join {:?}", size + 1, start.elapsed());
+        let start = Instant::now();
+        alice.send_chat(&chat, "hello").unwrap();
+        println!("SIZE {} send {:?}", size + 1, start.elapsed());
+        let start = Instant::now();
+        people[0].sync_chat(&chat).unwrap();
+        println!("SIZE {} receive {:?}", size + 1, start.elapsed());
+        for person in &mut people[1..] {
+            person.publish_device().unwrap();
+        }
+        people[0].publish_device().unwrap();
+        if size == 48 {
+            let start = Instant::now();
+            alice.group_add(&chat, &ids[48..]).unwrap();
+            println!("SIZE 50 add one {:?}", start.elapsed());
+            let start = Instant::now();
+            people[0].send_chat(&chat, "hi").unwrap();
+            println!("SIZE 50 somebody else writes {:?}", start.elapsed());
+        }
+    }
 }

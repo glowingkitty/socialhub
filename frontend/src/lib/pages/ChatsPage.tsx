@@ -111,13 +111,16 @@ import LinkChatTop from "#lib/components/LinkChatTop";
 import { askedToMeet, incomingMetRequest } from "#lib/link-chats";
 import { pollSocial } from "#lib/social";
 import { useGuestAccount } from "#lib/backend/guest";
+import { loadPlanLimits, planLimits, sendsFilesAsGuest } from "#lib/plan-limits";
 import { GroupInvite } from "#lib/components/GroupInviteLink";
-import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
+import { canCreateGroups, canStartGroups, groupMax, startGroupMax, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { makeDocumentPreview } from "#lib/document-preview";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
+import { fitToPlan } from "#lib/file-limit";
+import { VideoCanceled } from "#lib/post-video";
 import { transcribeHere } from "#lib/voice-transcripts";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
@@ -201,7 +204,7 @@ export default function ChatsPage({
   useStore();
   useLanguage();
   const guestAccount = useGuestAccount();
-  const signupForFiles = guestAccount ? () => guestAccount("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
+  const signupForFiles = guestAccount && !sendsFilesAsGuest() ? () => guestAccount("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
   const [joinedCommunities, setJoinedCommunities] = useState<{ id: string; title: string }[]>([]);
@@ -275,6 +278,11 @@ export default function ChatsPage({
   // The chat with someone just scanned lives on this device only: after a reload it is made again.
   const missingChat = selected ? "" : state.selectionOverride ?? initialSelectedId ?? "";
   useEffect(() => { if (missingChat) reopenScanChat(missingChat); }, [missingChat]);
+  // What the plan allows, before somebody starts or fills a group or sends a file. Asked once this
+  // device is known to the server, and again with each chat (the plan may have changed).
+  const known = backend().privacy?.hasServerIdentity() ?? true;
+  const isGuest = !!guestAccount;
+  useEffect(() => { if (known) void loadPlanLimits(); }, [known, isGuest, selected?.id]);
   useEffect(() => { focusSummaries(selected?.id); }, [selected?.id]);
   const draft = useMemo(() => {
     if (!selected || !panel) return undefined;
@@ -645,12 +653,11 @@ export default function ChatsPage({
         const result = await makeDocumentPreview(item.file, item.filename, item.mime, true).catch(() => undefined);
         if (result) Object.assign(item, result);
       }
-      items = [...visual, ...fileItems];
+      items = await fitToPlan([...visual, ...fileItems]);
     } catch (error) {
       if (!chat.messages.some(({ id }) => id === pending.id)) return;
       removePending(chat, pending);
-
-      notify(friendlyError(error, t("chats.mediaPrepareError")));
+      if (!(error instanceof VideoCanceled)) notify(friendlyError(error, t("chats.mediaPrepareError")));
       throw error;
     }
     if (!chat.messages.some(({ id }) => id === pending.id)) return;
@@ -1763,7 +1770,7 @@ export default function ChatsPage({
                   return guestAccount ? <LinkChatTop side="guest" onSignup={() => guestAccount("signup")} /> : null;
                 })() : null}
                 {isGroup(selected) && isGroupAdmin(selected) ? (
-                  <GroupChatTop members={selected.personIds.length + 1} requests={selected.group?.joinRequests ?? []}
+                  <GroupChatTop members={selected.personIds.length + 1} max={groupMax(selected.group)} requests={selected.group?.joinRequests ?? []}
                     onInvite={() => { state.groupInvite = true; }}
                     onAccept={async (request) => { await groups().approveJoin(selected!.id, request); notify(t("groups.joinAccepted")); }}
                     onDecline={async (request) => { await groups().declineJoin(selected!.id, request); notify(t("groups.joinDeclined")); }} />
@@ -2035,7 +2042,7 @@ export default function ChatsPage({
             <strong>{t("groups.communityNewChat")}</strong>
           </button>}
           {!state.directChooser && <>
-          {canCreateGroups() ? (
+          {canStartGroups() ? (
             <button
               type="button"
               className="sc-chatspage new-group-entry"
@@ -2159,6 +2166,9 @@ export default function ChatsPage({
         }} />}
       {state.newGroup ? (
         <NewGroupDialog
+          max={startGroupMax()}
+          limited={!!planLimits.value.free}
+          photos={canCreateGroups()}
           people={groupCandidates("")}
           recent={recentGroupCandidates()}
           onCreate={(name, ids, photo) => groups().create(name, ids, photo)}

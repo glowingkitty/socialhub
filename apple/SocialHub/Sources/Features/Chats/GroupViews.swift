@@ -111,6 +111,8 @@ struct GroupMemberPicker: View {
     @Binding var selected: [String]
     @Binding var search: String
     var max = GroupChats.memberMax - 1
+    /// Somebody more is chosen although `max` is reached; without it the others can't be chosen.
+    var onFull: (() -> Void)? = nil
     /// Shown while the search is empty ("Recent chats"); without it, everyone is listed.
     var recent: [Person]? = nil
 
@@ -166,6 +168,7 @@ struct GroupMemberPicker: View {
         let detail = GroupChats.pickerDetail(person)
         return Button {
             Haptics.tap()
+            if !on, full { onFull?(); return }
             if on { selected.removeAll { $0 == person.id } } else { selected.append(person.id) }
         } label: {
             HStack(spacing: 12) {
@@ -187,7 +190,7 @@ struct GroupMemberPicker: View {
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? theme.accent : Color.clear, lineWidth: 2))
         }
         .buttonStyle(.pressable)
-        .disabled(!on && full)
+        .disabled(!on && full && onFull == nil)
         .accessibilityLabel(person.name)
         .accessibilityValue(on ? "selected" : "")
         .accessibilityAddTraits(on ? [.isSelected] : [])
@@ -218,6 +221,9 @@ struct NewGroupView: View {
     @State private var busy = false
     @State private var error = ""
 
+    @State private var tooMany = false
+    /// Most people in the group, you included.
+    private var most: Int { model.planLimits.groupMembers ?? GroupChats.memberMax }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -231,6 +237,8 @@ struct NewGroupView: View {
             step = initialStep
             if name.isEmpty { name = initialName }
         }
+        .task { await model.guest.live?.refreshPlanLimits() }
+        .modifier(GroupLimit(shown: $tooMany))
         .holdsSectionModal()
         .modifier(ImageCropUpload(choosing: $choosingPhoto, cropLabel: L10n.Groups.cropPhoto) { cropped in
             photo = try await ProfileImageProcessing.prepare(cropped)
@@ -267,25 +275,28 @@ struct NewGroupView: View {
                         .accessibilityIdentifier("new-group-name-missing")
                 }
             }
-            HStack(spacing: 12) {
-                Group {
-                    if let image = PlatformImage.image(photo?.thumb) {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        IconView(.people, width: 28, height: 28).foregroundStyle(theme.muted)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.surfaceSoft)
+            // Guests can't send files yet, so their groups have no photo.
+            if model.canCreateGroups {
+                HStack(spacing: 12) {
+                    Group {
+                        if let image = PlatformImage.image(photo?.thumb) {
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } else {
+                            IconView(.people, width: 28, height: 28).foregroundStyle(theme.muted)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity).background(theme.surfaceSoft)
+                        }
                     }
-                }
-                .frame(width: 72, height: 72).clipShape(Circle())
-                Button { choosingPhoto = true } label: {
-                    GroupButtonLabel(title: photo == nil ? L10n.Groups.addAPhoto : L10n.Groups.changePhoto, upload: true)
-                }
-                .buttonStyle(.pressable)
-                .disabled(busy)
-                .accessibilityLabel(L10n.Groups.choosePhoto)
-                .accessibilityIdentifier("new-group-photo")
-                if photo != nil {
-                    Button(L10n.Common.remove) { photo = nil }.font(.lexend(13)).foregroundStyle(theme.muted).buttonStyle(.pressableFlat)
+                    .frame(width: 72, height: 72).clipShape(Circle())
+                    Button { choosingPhoto = true } label: {
+                        GroupButtonLabel(title: photo == nil ? L10n.Groups.addAPhoto : L10n.Groups.changePhoto, upload: true)
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(busy)
+                    .accessibilityLabel(L10n.Groups.choosePhoto)
+                    .accessibilityIdentifier("new-group-photo")
+                    if photo != nil {
+                        Button(L10n.Common.remove) { photo = nil }.font(.lexend(13)).foregroundStyle(theme.muted).buttonStyle(.pressableFlat)
+                    }
                 }
             }
             Text(GroupChats.detailsNote).font(.lexend(12)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
@@ -295,9 +306,10 @@ struct NewGroupView: View {
 
     private var invite: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(GroupChats.inviteNote).font(.lexend(12)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+            Text(GroupChats.inviteNote(max: most)).font(.lexend(12)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 4)
             GroupMemberPicker(people: model.groupCandidates(), selected: $selected, search: $search,
+                              max: most - 1, onFull: model.planLimits.free ? { tooMany = true } : nil,
                               recent: model.recentGroupCandidates())
             errorLine
         }
@@ -518,13 +530,13 @@ struct GroupInfoView: View {
                            id: "group-invite-link") { view = "link" }
                 }
                 HStack {
-                    Text(GroupChats.membersHeading(members.count)).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
+                    Text(GroupChats.membersHeading(members.count, max: GroupChats.max(chat.group))).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
                         .accessibilityIdentifier("group-members-heading")
                     Spacer()
                     if admin {
                         Button { picked = []; view = "add" } label: { GroupButtonLabel(title: L10n.Groups.addPeople) }
                             .buttonStyle(.pressable)
-                            .disabled(members.count >= GroupChats.memberMax)
+                            .disabled(members.count >= GroupChats.max(chat.group))
                             .accessibilityIdentifier("group-add")
                     }
                 }
@@ -619,7 +631,7 @@ struct GroupInfoView: View {
     @ViewBuilder private func add(_ chat: Conversation) -> some View {
         let members = 1 + chat.personIds.count
         GroupMemberPicker(people: model.groupCandidates(exclude: chat.personIds), selected: $picked, search: $search,
-                          max: GroupChats.memberMax - members)
+                          max: GroupChats.max(chat.group) - members)
         Text(L10n.Groups.newMembersNote).font(.lexend(12)).foregroundStyle(theme.muted)
             .padding(.top, 6)
         if !error.isEmpty { Text(error).font(.lexend(13.6)).foregroundStyle(Color.hex(0xa52a2a)) }

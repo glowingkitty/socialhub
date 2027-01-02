@@ -137,7 +137,7 @@ extension AppModel {
         leaveOffer = nil
         let chat = state.conversations.first { $0.id == chatId }
         openCallChat(chatId)
-        if guest.active { guest.signupForChatFiles(); return }
+        if filesLocked { guest.signupForChatFiles(); return }
         if kind == .video {
             pendingVideoMessage = chatId
         } else {

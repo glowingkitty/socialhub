@@ -15,11 +15,15 @@ import { friendlyError } from "#lib/backend/errors";
 import {
   APP_STORE_SUBSCRIPTIONS, horizonMonths, limitText, money, monthsFree, planName, PLAN_ORDER, statusLine, storageCap,
   type BillingInterval, type BillingStatus, type CatalogPlan, type PaidPlan, type UsageName,
-  takeBillingReturn,
+  billingReturnPending, takeBillingReturn,
 } from "#lib/billing";
 import { formatBytes, QUOTA_NAMES, type PostQuota, type QuotaPeriod } from "#lib/post-quota";
-import { billingState } from "#lib/upgrade";
+import { billingState, useBilling } from "#lib/upgrade";
+import { openAccountSheet } from "#lib/backend/account-sheet";
+import { FILE_DELETION, GUEST_PLUS } from "#lib/guest-plus";
+import { leaveForPayment } from "#lib/plus-signup";
 import ActionIcon, { type ActionIconName } from "./ActionIcon";
+import PlansOverview, { type PlansOverviewProps } from "./PlansOverview";
 import "./PlansSettings.css";
 
 export interface PlansNotice { kind: "ok" | "info" | "error"; text: string }
@@ -272,8 +276,42 @@ function BillingNotice({ notice, onRetry }: { notice: PlansNotice; onRetry?: () 
   </div>;
 }
 
+/** Settings → Plan: with the new plans on, whoever pays for nothing sees Guest against Plus. */
+export function PlansPage({ overview }: { overview?: OverviewWays }) {
+  const billing = useBilling();
+  // A return from Checkout is finished by the page that reads it, which also shows the result.
+  const [returning] = useState(billingReturnPending);
+  const plus = billing?.catalog.plans.find(({ id }) => id === "plus");
+  // Unknown until the page below has loaded it: whoever pays must not see the overview first.
+  if (!GUEST_PLUS || !overview || returning || billing?.plan !== "free" || !plus) return <AccountPlansPage />;
+  return <OverviewPage price={plus.price} currency={billing.catalog.currency} {...overview} />;
+}
+
+interface OverviewWays { onBack: () => void; onGuest: () => void }
+
+/** A page of its own over the whole window, as on the boards: Settings' column is too narrow for both plans. */
+function OverviewPage({ price, currency, onBack, onGuest }: Pick<PlansOverviewProps, "price" | "currency"> & OverviewWays) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal(); }, []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const api = backend().billing;
+  return <dialog ref={dialog} className="plans-overview-page" aria-label={t("billing.overviewTitle")}
+    onCancel={(event) => { event.preventDefault(); onBack(); }}><PlansOverview price={price} currency={currency} fileDeletion={FILE_DELETION} busy={busy} error={error}
+    onBack={onBack} onGuest={onGuest}
+    onPlus={() => {
+      if (!api) { openAccountSheet(); return; }
+      setBusy(true);
+      setError(null);
+      api.checkout("plus", "month").then(({ url }) => { leaveForPayment(); window.location.assign(url); }).catch((failure: Error) => {
+        setBusy(false);
+        setError(friendlyError(failure, t("settings.plansError")));
+      });
+    }} /></dialog>;
+}
+
 /** The live page: loads the plan, handles the return from Stripe and opens its pages. */
-export function PlansPage() {
+function AccountPlansPage() {
   const client = backend();
   const api = client.billing;
   const hasBilling = Boolean(api);
