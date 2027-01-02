@@ -29,7 +29,7 @@ test("the cursor is back in the text after every sheet, and the whole text stays
   await back();
   await box.getByRole("button", { name: "Add to your post" }).click();
   await page.getByRole("button", { name: "Later" }).click();
-  await page.getByRole("dialog", { name: "Post later" }).getByRole("button", { name: "Tomorrow" }).click();
+  await page.getByRole("dialog", { name: "Post later" }).getByRole("button", { name: "Tomorrow", exact: true }).click();
   await page.getByRole("button", { name: "Set time" }).click();
   await back();
 });
@@ -58,13 +58,13 @@ test("press and hold on Post opens Post later; the scheduled post then waits und
   const sheet = page.getByRole("dialog", { name: "Post later" });
   await expect(sheet).toBeVisible();
   await page.mouse.up();
-  await sheet.getByRole("button", { name: "Tomorrow" }).click();
+  await sheet.getByRole("button", { name: "Tomorrow", exact: true }).click();
   await sheet.getByRole("button", { name: "Set time" }).click();
   await box.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(field).toHaveValue("");
   await box.getByRole("button", { name: "Add to your post" }).click();
   await page.getByRole("button", { name: "Later" }).click();
-  await sheet.getByRole("button", { name: "Tomorrow" }).click();
+  await sheet.getByRole("button", { name: "Tomorrow", exact: true }).click();
   // The waiting post is listed, and the same minute is pointed out without blocking anything.
   await expect(sheet.locator("[data-schedule]")).toContainText("Goes out tomorrow");
   await expect(sheet.locator("[data-collision=same]")).toContainText("Goes out tomorrow");
