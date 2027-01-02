@@ -1019,6 +1019,10 @@ extension L10n {
         public static var numbersNotePhotos: String { L10n.string("billing.numbersNotePhotos", "* Only public posts have this limit, because each picture is checked before others see it. Posts for people you’ve met have no monthly photo limit. One video counts as 5 photos, whatever its length (up to 3 minutes). Small daily limits keep spam away.") }
         /// In numbers
         public static var numbersTitle: String { L10n.string("billing.numbersTitle", "In numbers") }
+        /// With Plus you can use all of them. Everything you have is still here.
+        public static var oneDeviceNote: String { L10n.string("billing.oneDeviceNote", "With Plus you can use all of them. Everything you have is still here.") }
+        /// Guests use one device
+        public static var oneDeviceTitle: String { L10n.string("billing.oneDeviceTitle", "Guests use one device") }
         /// Free
         public static var overviewFree: String { L10n.string("billing.overviewFree", "Free") }
         /// To start right away

@@ -8929,6 +8929,40 @@
         }
       }
     },
+    "billing.oneDeviceNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With Plus you can use all of them. Everything you have is still here."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Plus kannst du alle nutzen. Alles, was du hast, ist noch da."
+          }
+        }
+      }
+    },
+    "billing.oneDeviceTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guests use one device"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Gast nutzt du ein Gerät"
+          }
+        }
+      }
+    },
     "billing.overviewFree": {
       "extractionState": "manual",
       "localizations": {

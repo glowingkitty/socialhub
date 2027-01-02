@@ -228,7 +228,7 @@ async fn ack(
 /// `GET /me/history-floors`: per chat, the sequence up to which this account deleted it or
 /// anyone cleared it for everyone. Restores and transfers apply these before merging.
 async fn floors(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    let a = security::session(&s, &h).await?;
     let rows: Vec<(String, i32)> = sqlx::query_as(
         "SELECT conversation_id, max(through) FROM (
            SELECT conversation_id, through_sequence AS through FROM chat_deletions WHERE account_id=$1

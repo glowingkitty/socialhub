@@ -5611,7 +5611,7 @@ v2 codes, same server errors). No differences; the views themselves did not chan
   price line until it loads.
 - When Plus ends (2 January 2027), behind the same switch: `PlusEndedSheet` (keep Plus, or go on with one
   device), `DevicePausedView` (a paused device keeps everything), `LiveSession.devicePaused`,
-  `PlusEndedUITests` (screenshots `<device>-<appearance>-plus-ended-{choose,confirm,paused}`).
+  `PlusEndedUITests` (screenshots `<device>-<appearance>-plus-ended-{choose,confirm,never,paused}`).
   Not built on a Mac yet.
 - Signing up for Plus (1 January 2027), behind the same switch: `PlusSignup` (what each answer of the App
   Store leads to), `PlusSignupSheet`, `PlanStore.startSignup`, the account sheet's `plus` form,

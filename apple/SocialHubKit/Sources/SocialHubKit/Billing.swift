@@ -55,6 +55,8 @@ public struct BillingStatus: Equatable, Sendable {
     /// Without a paid plan one device goes on: this one is paused, or one has to be chosen.
     public enum DeviceChoice: String, Sendable { case choose, paused }
     public var deviceChoice: DeviceChoice?
+    /// They had Plus (paid or the free first month); otherwise nothing "ended".
+    public var hadPlus = false
     /// Paid plans are open on this server (the sandbox keys are set).
     public var available: Bool
     public var plan: String
@@ -95,6 +97,7 @@ public struct BillingStatus: Equatable, Sendable {
         promoUntil = json["promo_until"].string.flatMap(LivePosts.date)
         welcome = json["welcome"].bool ?? false
         deviceChoice = json["device_choice"].string.flatMap(DeviceChoice.init)
+        hadPlus = json["subscription"].object != nil || json["offer"].object != nil
         promoEnding = json["promo_ending"].bool ?? false
         source = json["source"].text
         let products = (json["apple"]["products"].array ?? []).compactMap(\.text)

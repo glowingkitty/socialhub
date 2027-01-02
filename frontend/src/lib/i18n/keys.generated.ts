@@ -505,6 +505,8 @@ export interface MessageParams {
   "billing.numbersNoteFilesLimit": undefined;
   "billing.numbersNotePhotos": undefined;
   "billing.numbersTitle": undefined;
+  "billing.oneDeviceNote": undefined;
+  "billing.oneDeviceTitle": undefined;
   "billing.overviewFree": undefined;
   "billing.overviewGuestLead": undefined;
   "billing.overviewLead": undefined;
