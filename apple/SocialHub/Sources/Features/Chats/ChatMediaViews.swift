@@ -625,7 +625,9 @@ struct ChatMediaViewer: View {
         VStack {
             HStack {
                 Button(action: close) {
-                    Text("×").font(.lexend(22)).foregroundStyle(.black).frame(width: 44, height: 44).background(Circle().fill(.white))
+                    // The app's floating-control style, like the post viewer's close (accent on surface).
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.accent)
+                        .frame(width: 44, height: 44).background(theme.surface, in: Circle())
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(L10n.Chats.a11yCloseViewer)
@@ -654,14 +656,14 @@ struct ChatMediaViewer: View {
                     if let exportURL {
                         // The system share sheet: Save Image / Save Video (Photos), Save to Files, AirDrop …
                         ShareLink(item: exportURL) {
-                            Text(L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(.black)
-                                .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
+                            Text(L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(theme.accent)
+                                .padding(.horizontal, 16).frame(minHeight: 42).background(theme.surface, in: Capsule())
                         }
                         .accessibilityIdentifier("chat-media-share")
                     } else {
                         Button { prepareExport(chat, entry) } label: {
-                            Text(busy ? L10n.Chats.preparing : L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(.black)
-                                .padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
+                            Text(busy ? L10n.Chats.preparing : L10n.Chats.mediaSaveShare).font(.lexend(14.4, .medium)).foregroundStyle(theme.accent)
+                                .padding(.horizontal, 16).frame(minHeight: 42).background(theme.surface, in: Capsule())
                         }
                         .buttonStyle(.pressable)
                         .disabled(busy)
@@ -862,14 +864,20 @@ private struct ChatMediaPage: View {
             } else if item?.kind == .video, let player {
                 let playing = current && (!muted || scenePhase == .active)
                 let sound = playing && !muted
-                ZStack {
-                    if let image = PlatformImage.image(preview) {
-                        image.resizable().aspectRatio(contentMode: .fit)
+                GeometryReader { proxy in
+                    ZStack {
+                        if let image = PlatformImage.image(preview) {
+                            image.resizable().aspectRatio(contentMode: .fit)
+                        }
+                        PostVideoSurface(playerLayer: videoLayer)
                     }
-                    PostVideoSurface(playerLayer: videoLayer)
-                }
+                    .scaleEffect(scale * pinch)
+                    .offset(x: offset.width + (scale > 1 ? drag.width : 0), y: offset.height + (scale > 1 ? drag.height : 0))
+                    .frame(width: proxy.size.width, height: proxy.size.height)
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: toggleChrome)
+                    .through { zoomable($0, proxy.size) }
+                }
+                    .accessibilityValue(scale > 1 ? "Zoomed \(String(format: "%.1f", Double(scale)))×" : "")
                     .onDisappear {
                         player.pause()
                         playerChanged(player, false)
@@ -930,27 +938,7 @@ private struct ChatMediaPage: View {
                                             enabled: communityCheck || (protectStrangers && model.isStrangerPhoto(message, index: index)),
                                             data: full ?? preview,
                                             communitySender: communityCheck ? message.authorId : nil)
-                        .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
-                            .onEnded { value in
-                                switch ViewerZoom.afterPinch(current: Double(scale), magnification: Double(value.magnification)) {
-                                case .close: close()
-                                case .zoom(let next):
-                                    scale = CGFloat(next)
-                                    offset = bounded(offset, proxy.size, fitted)
-                                }
-                            })
-                        // Pan only while zoomed (at fit the viewer swipes up and down, or closes).
-                        .simultaneousGesture(DragGesture(minimumDistance: 14).updating($drag) { value, state, _ in
-                            if scale > 1 { state = value.translation }
-                        }.onEnded { value in
-                            guard scale > 1 else { return }
-                            offset = bounded(CGSize(width: offset.width + value.translation.width,
-                                                    height: offset.height + value.translation.height), proxy.size, fitted)
-                        }, including: scale > 1 ? .all : .subviews)
-                        .onTapGesture(count: 2) {
-                            animate(reduced, Motion.small(reduced:)) { scale = CGFloat(ViewerZoom.toggled(Double(scale))); offset = .zero }
-                        }
-                        .onTapGesture(perform: toggleChrome)
+                        .through { zoomable($0, proxy.size) }
                 }
                 .accessibilityLabel(item?.filename.map { L10n.Chats.photoNamed(file: $0) } ?? L10n.Chats.photo)
                 .accessibilityValue(scale > 1 ? "Zoomed \(String(format: "%.1f", Double(scale)))×" : "")
@@ -984,11 +972,40 @@ private struct ChatMediaPage: View {
         }
     }
 
+    /// Pinch (below fit closes), pan while zoomed, double-tap to reset or zoom in, tap for the
+    /// chrome: the same for photos and videos (ViewerZoom, like the post viewer).
+    private func zoomable(_ view: some View, _ viewport: CGSize) -> some View {
+        let fitted = fittedSize(viewport)
+        return view
+            .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
+                .onEnded { value in
+                    switch ViewerZoom.afterPinch(current: Double(scale), magnification: Double(value.magnification)) {
+                    case .close: close()
+                    case .zoom(let next):
+                        scale = CGFloat(next)
+                        offset = bounded(offset, viewport, fitted)
+                    }
+                })
+            // Pan only while zoomed (at fit the viewer swipes up and down, or closes).
+            .simultaneousGesture(DragGesture(minimumDistance: 14).updating($drag) { value, state, _ in
+                if scale > 1 { state = value.translation }
+            }.onEnded { value in
+                guard scale > 1 else { return }
+                offset = bounded(CGSize(width: offset.width + value.translation.width,
+                                        height: offset.height + value.translation.height), viewport, fitted)
+            }, including: scale > 1 ? .all : .subviews)
+            .onTapGesture(count: 2) {
+                animate(reduced, Motion.small(reduced:)) { scale = CGFloat(ViewerZoom.toggled(Double(scale))); offset = .zero }
+            }
+            .onTapGesture(perform: toggleChrome)
+    }
+
     private func fittedSize(_ viewport: CGSize) -> CGSize {
         guard let item, item.width > 0, item.height > 0 else { return viewport }
         let fit = min(viewport.width / CGFloat(item.width), viewport.height / CGFloat(item.height))
         return CGSize(width: CGFloat(item.width) * fit, height: CGFloat(item.height) * fit)
     }
+
     private func bounded(_ position: CGSize, _ viewport: CGSize, _ fitted: CGSize) -> CGSize {
         let b = ViewerZoom.bounded(x: Double(position.width), y: Double(position.height), scale: Double(scale),
                                    viewport: (Double(viewport.width), Double(viewport.height)),
@@ -1033,4 +1050,9 @@ private struct ChatMediaPage: View {
             syncState = ["unavailable", "requested", "tap"].contains(next) ? next : nil
         }
     }
+}
+
+private extension View {
+    /// Feeds the view through a builder, to put a shared gesture block in the middle of a chain.
+    func through<Result: View>(_ build: (Self) -> Result) -> Result { build(self) }
 }
