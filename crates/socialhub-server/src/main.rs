@@ -417,6 +417,9 @@ async fn main() -> anyhow::Result<()> {
         return socialhub_server::audio_moderation::transcribe_child(model);
     }
     let settings = Settings::from_env()?;
+    if let Some(problem) = socialhub_server::email::optional::problem(&settings) {
+        eprintln!("{problem}");
+    }
     // The Stripe catalog needs no database.
     if let Command::BillingSetup {
         dry_run,

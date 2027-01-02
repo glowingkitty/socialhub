@@ -239,3 +239,34 @@ fn write_the_examples() {
         }
     }
 }
+
+#[test]
+fn unsubscribe_links_lead_to_the_servers_own_address() {
+    let with = |own: Option<&str>, development| Settings {
+        email_links_url: own.map(Into::into),
+        development,
+        ..settings()
+    };
+    let s = with(Some("https://api.example.org/api"), false);
+    assert!(optional::problem(&s).is_none());
+    let link = optional::Links::example(&s, optional::Kind::PlanReminders).unsubscribe;
+    assert!(link.starts_with("https://api.example.org/api/email/unsubscribe/plan-reminders/"));
+    // The web app's address would show the app and unsubscribe nobody: nothing is sent instead.
+    for missing in [None, Some(""), Some("/api")] {
+        assert!(optional::problem(&with(missing, false)).is_some());
+        assert!(optional::problem(&with(missing, true)).is_none());
+    }
+}
+
+#[test]
+fn the_free_month_reminder_names_the_price_of_plus() {
+    let mut s = settings();
+    s.billing.prices.plus.month = 350;
+    for (lang, price) in [
+        ("en", "Plus is €3.50 a month."),
+        ("de", "Plus kostet 3,50 € im Monat."),
+    ] {
+        let text = crate::billing::promo_email(lang, &s, chrono::Utc::now()).plain(&s);
+        assert!(text.contains(price), "{text}");
+    }
+}

@@ -2157,6 +2157,7 @@ export interface MessageParams {
   "email.promoEndingButton": undefined;
   "email.promoEndingFooter": undefined;
   "email.promoEndingHeading": { "date": string | number };
+  "email.promoEndingPrice": { "price": string | number };
   "email.promoEndingSubject": { "product": string | number; "date": string | number };
   "email.promoEndingText": undefined;
   "email.securityAlertFooter": undefined;

@@ -482,13 +482,23 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
     .filter(|t| t.contains("\"kind\":\"csam\"") && t.contains(&me))
     .collect();
     assert_eq!(mails.len(), 1);
-    // Every email embeds its font; nothing else in it may be encoded data.
-    let embedded = mails[0].matches("base64").count();
-    assert_eq!(
-        embedded,
-        mails[0].matches("data:font/woff2;base64,").count()
-    );
-    assert!(!mails[0].contains("data:image"));
+    // The design's own font files, byte for byte, are the only embedded data: without them, no
+    // data and no picture at all. Anything else labelled as a font stays in and fails below.
+    let mut mail = mails[0].clone();
+    for font in [
+        &include_bytes!("../assets/email/LexendDeca-Regular.woff2")[..],
+        &include_bytes!("../assets/email/LexendDeca-SemiBold.woff2")[..],
+        &include_bytes!("../assets/email/LexendDeca-Bold.woff2")[..],
+    ] {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        let embedded = format!("url(data:font/woff2;base64,{})", STANDARD.encode(font));
+        assert_eq!(mail.matches(&embedded).count(), 1);
+        mail = mail.replace(&embedded, "");
+    }
+    assert!(mail.contains("URGENT CSAM match"));
+    for bad in ["base64", "data:", "<img", "url("] {
+        assert!(!mail.contains(bad), "{bad}");
+    }
     // The admin tooling lists it and records the filed report.
     let listed = s
         .runtime

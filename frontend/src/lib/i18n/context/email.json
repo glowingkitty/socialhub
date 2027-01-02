@@ -15,5 +15,6 @@
   "noticeDecisionActioned": "Removal request (DSA Art. 16) email. German wording pending legal review.",
   "noticeDecisionDismissed": "Removal request (DSA Art. 16) email. German wording pending legal review.",
   "noticeDecisionWhy": "Removal request (DSA Art. 16) email. German wording pending legal review.",
-  "noticeDecisionNote": "Removal request (DSA Art. 16) email. German wording pending legal review."
+  "noticeDecisionNote": "Removal request (DSA Art. 16) email. German wording pending legal review.",
+  "promoEndingPrice": "Second paragraph of the reminder before a free month of Plus ends. {price} is an amount such as \"€3\"."
 }

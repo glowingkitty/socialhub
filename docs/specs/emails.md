@@ -43,9 +43,10 @@ Design approved by the owner on 24 Dec 2026.
 Not sent by us: receipts, invoices and plan changes (Stripe, the seller of record, or Apple send
 them), news, offers, chat or post notifications (push only), appeal results (shown in the app).
 
-**Doubtful, for the owner:** the free-month reminder. A price or "choose a plan" makes it
-advertising, which needs consent first in Germany (UWG § 7). Recommendation, and what is built: facts
-only (the date, what stays, nothing is charged), sent once, and it can be turned off.
+**Doubtful, for the owner:** the free-month reminder names the price of Plus (decided 14 Dec 2026).
+A price or "choose a plan" can make it advertising, which needs consent first in Germany (UWG § 7).
+Recommendation: leave out `email.promoEndingPrice` and keep the facts (the date, what stays, nothing
+is charged). Asked on 26 Dec 2026; until then the price stays. Sent once, and it can be turned off.
 
 A new kind of news or offer email needs its own setting that is **off** until the person turns it on.
 
@@ -62,8 +63,9 @@ Optional emails carry "Unsubscribe" and "Email settings" in the footer and the h
   `GET|PUT /settings/email`).
 - The token is an HMAC of the account with the server's identifier key. It names no account; the
   database keeps its SHA-256 only (`link_hash`). It can change these switches and nothing else.
-- The links use the web app's host. In production `frontend/vercel.json` passes `/api/email/` on to
-  the API, on staging Caddy does.
+- The links lead straight to the server (`SOCIALHUB_EMAIL_LINKS_URL`, in production the API's own
+  address), so the token doesn't pass through the web app's host. Without a valid address
+  the server logs an error at the start and sends no optional email: nobody could unsubscribe.
 
 ## Pictures and examples
 
