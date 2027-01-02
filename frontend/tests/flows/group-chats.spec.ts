@@ -88,6 +88,8 @@ test('invite people: the 4 most recent chats, a search for more, no relationship
   await page.getByRole('button', { name: new RegExp(`^Open conversation with ${fourth}(,|$)`) }).first().click();
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Picnic on Sunday?');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
+  // Opening the chats loads the page again: the message has to be in the chat, and so stored, before that.
+  await expect(page.getByRole('log', { name: 'Messages' }).getByText('Picnic on Sunday?')).toBeVisible();
   const again = await openNewGroup(page);
   await again.getByLabel('Group name').fill('Picnic');
   await again.getByRole('button', { name: 'Next' }).click();
