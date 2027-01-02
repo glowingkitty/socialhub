@@ -462,6 +462,8 @@ public final class LiveSession {
     /// When each chat's history last came from the server (the offline banner's "as of").
     public internal(set) var chatReadAt: [String: Date] = [:]
     @ObservationIgnored var chatMaintenance: [String: Date] = [:]
+    /// Early looks for missing devices per chat (ChatEnrolment.swift).
+    @ObservationIgnored var earlyLooks: [String: Int] = [:]
     /// Texts sent while this device was still being added to the chat: sent by themselves once
     /// it was added (LiveEnrolment.swift).
     @ObservationIgnored var queuedSends: [String: [QueuedSend]] = [:]
@@ -709,6 +711,7 @@ public final class LiveSession {
         extraHistory = [:]
         chatReadAt = [:]
         chatMaintenance = [:]
+        earlyLooks = [:]
         queuedSends = [:]
         pendingSends = []
         for task in sendTasks.values { task.cancel() }
@@ -1594,7 +1597,8 @@ public final class LiveSession {
 
     @ObservationIgnored private var maintaining = false
     /// Adds this account's and the other person's newly signed-in devices to every chat, not only
-    /// the open one, at most every 10 minutes per chat. A new device can't add itself: until a
+    /// the open one, every 10 minutes per chat and sooner in a chat with new activity
+    /// (ChatEnrolment.swift). A new device can't add itself: until a
     /// device already in the chat does this, it can read but not send (Marco's "Not sent ·
     /// Retry", 5 Dec 2026; server test `a_newly_signed_in_device_…`; web real.ts `maintainAll`).
     func maintainAll(_ ids: [String]) async {
@@ -1604,7 +1608,10 @@ public final class LiveSession {
         _ = try? await call("community_history_sync")
         _ = try? await call("community_history_serve")
         var added = false
-        for id in ids where Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 600 {
+        for id in ids {
+            let activity = chat(id)?.lastActivityAt.flatMap(SharedFormatters.parseISO)
+            guard let due = ChatEnrolment.lookDue(now: Date(), last: chatMaintenance[id], early: earlyLooks[id] ?? 0, activityAt: activity) else { continue }
+            if due == .early { earlyLooks[id, default: 0] += 1 }
             chatMaintenance[id] = Date()
             if let result = try? await call("group_maintain", ["id": .string(id), "limit": 40]), result["changed"].bool == true { added = true }
         }
@@ -2563,6 +2570,7 @@ public final class LiveSession {
         locallyReadChats = []
         extraHistory = [:]
         chatMaintenance = [:]
+        earlyLooks = [:]
         queuedSends = [:]
         pendingSends = []
         for task in sendTasks.values { task.cancel() }
