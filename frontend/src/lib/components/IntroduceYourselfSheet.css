@@ -1,0 +1,34 @@
+/* "Introduce yourself" (owner, 1 Jan 2027): the same warm sheet in both themes. */
+[data-design="refined"] dialog.bottom-sheet.introduce-sheet:modal {
+  --introduce-field: rgb(21 16 13 / .5);
+  --ink: #fff6f0;
+  --muted: #e3c8b9;
+  --accent: #f6b18e;
+  --inverse: #2b1710;
+  color: var(--ink);
+  color-scheme: dark;
+  background: linear-gradient(to bottom, #6b3a28, #3a2219);
+}
+[data-design="refined"] .introduce-sheet .bottom-sheet-x { background: rgb(21 16 13 / .42); color: var(--ink); }
+.introduce-body { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.introduce-picture { position: relative; align-self: center; width: 104px; height: 104px; }
+.introduce-picture > :is(img, .introduce-empty) { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; object-fit: cover; background: var(--introduce-field); color: var(--muted); }
+.introduce-picture > .round-button { position: absolute; right: -6px; bottom: -4px; }
+.introduce-picture[data-checking] > :is(img, .introduce-empty) { opacity: .55; }
+.introduce-name { display: grid; gap: 8px; font-size: 1.0625rem; font-weight: var(--weight-semibold); }
+.introduce-name > input { box-sizing: border-box; width: 100%; height: 54px; padding: 0 18px; border: 0; border-radius: 27px; background: var(--introduce-field); color: var(--ink); font: inherit; font-weight: var(--weight-medium); }
+.introduce-name > input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.introduce-hint { margin: 0; color: var(--muted); font-size: .9375rem; line-height: 1.35; }
+.introduce-hint[role] { color: var(--ink); text-align: center; }
+.introduce-name + .introduce-hint { margin-top: -6px; padding-inline: 4px; }
+.introduce-notes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: .9375rem; line-height: 1.35; }
+.introduce-notes > li { display: flex; gap: 10px; align-items: flex-start; }
+.introduce-notes svg { flex: none; margin-top: 1px; color: var(--accent); }
+.introduce-consent { display: flex; gap: 12px; align-items: flex-start; font-size: .9375rem; line-height: 1.4; }
+.introduce-consent > input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+.introduce-consent a { color: var(--accent); font-weight: var(--weight-semibold); }
+.introduce-body > .main-button[data-component="ActionRow"] { flex: none; align-self: center; min-width: 200px; max-width: 100%; height: 56px; padding-inline: 26px; border-radius: 28px; }
+.introduce-lockdown { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font: inherit; font-size: .9375rem; font-weight: var(--weight-semibold); cursor: pointer; }
+@media (min-width: 700px) {
+  [data-design="refined"] dialog.bottom-sheet.introduce-sheet:modal { width: 520px; margin: auto; }
+}

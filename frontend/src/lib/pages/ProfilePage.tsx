@@ -20,6 +20,8 @@ import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
 import { pollSocial, social } from "#lib/social";
 import { requestChatFor } from "#lib/request-chats";
+import { contactPerson } from "#lib/contact-cards";
+import { connectToCall, scanChatFor, scannedPeerOf } from "#lib/scan-chats";
 import PublicProfileForm from "#lib/components/PublicProfileForm";
 import { draftFromContact } from "#lib/demo";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -59,7 +61,7 @@ import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
 import "#lib/components/ProjectOpen.css";
 import ProjectComposer from "#lib/components/ProjectComposer";
-import type { Project } from "#lib/types";
+import type { Project, Person } from "#lib/types";
 import { goto } from "#lib/router";
 import { fillerPosts } from "#lib/demo-filler";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
@@ -155,7 +157,7 @@ const TAB_GLYPHS: Record<string, ProfileGlyph> = { Posts: "posts", Events: "even
 const tabLabel = (tab: string) => (REFINED && tab === MUTUAL_TAB ? t("people.bothMet") : TAB_LABELS[tab] ? t(TAB_LABELS[tab]) : tab);
 
 export default function ProfilePage({
-  personId = "me",
+  personId: wantedPerson = "me",
   contact,
   onEdit,
   onDelete,
@@ -169,6 +171,18 @@ export default function ProfilePage({
   useStore();
   useLanguage();
   const page = usePage();
+  // Just scanned and not connected yet (owner, 1 Jan 2027): their profile with what everyone may see,
+  // and what their code shared; not an entry to edit, and nobody to invite.
+  const scannedPeer = scannedPeerOf(contact);
+  const personId = scannedPeer ?? wantedPerson;
+  const [scannedDetails, setScannedDetails] = useState<Person>();
+  useEffect(() => {
+    if (!scannedPeer) return;
+    let live = true;
+    const details = { id: scannedPeer } as Person;
+    void loadPublicDetails(details).then(() => { if (live) setScannedDetails(details); });
+    return () => { live = false; };
+  }, [scannedPeer]);
   const state = useMutableState(() => ({
     /** Block and report from the profile (owner, 6 Dec 2026). */
     blockAsk: false,
@@ -199,7 +213,7 @@ export default function ProfilePage({
   const pictureOrigin = useRef<HTMLElement | null>(null);
   const refs = useRef({}).current;
   // The guest preview's sample profiles are demo filler: never shown as connections.
-  let person = guestSample ? { ...personById(personId), dummy: true } : personById(personId),
+  let person = scannedPeer && contact ? { ...contactPerson(contact), ...(scannedDetails?.id === scannedPeer ? scannedDetails : {}), id: scannedPeer, connected: false } as Person : guestSample ? { ...personById(personId), dummy: true } : personById(personId),
     own = personId === "me";
   const metOpening = useMetOpening(contact ? contact.meetingPlace : person && metPlaceOf(person));
   const target = own ? ownPostTarget(page.url) : null;
@@ -268,7 +282,7 @@ export default function ProfilePage({
   }, [own, publicProfile, guestSample]);
   // A listed person's public "about me" and links come with their single profile, not the list.
   useEffect(() => {
-    if (own || guestSample || !person.id.startsWith("acct:")) return;
+    if (own || guestSample || scannedPeer || !person.id.startsWith("acct:")) return;
     const one = REAL_BACKEND && !guestAccount ? backend().directory?.person : undefined;
     void loadPublicDetails(person, one);
   }, [person.id, own, guestSample]);
@@ -291,7 +305,7 @@ export default function ProfilePage({
 
   const contactPhotoInput = useRef<HTMLInputElement>(null);
   const [contactPhotoFile, setContactPhotoFile] = useState<File>();
-  const mediaContact = contact ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
+  const mediaContact = contact && !scannedPeer ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
   // Signed-up accounts (tests may stand in for them: backend/test-profile-media.ts).
   const ownMediaEditable = (REAL_BACKEND || testProfileMediaEnabled()) && own && !publicProfile && !contact && backend().profileImages?.available();
   const shownBackground = backgroundOf(displayPerson);
@@ -430,6 +444,12 @@ export default function ProfilePage({
     if (contact) {
       const peer = contact.accounts?.find(({ kind }) => kind === "socialhub-peer" || kind === "socialhub-profile")?.raw;
       const chats = backend().chats;
+      const justScanned = peer && !demo.people.some(({ id, connected }) => id === peer && connected) ? scanChatFor(peer) : null;
+      if (justScanned) {
+        if (panel) openPanel({ kind: "chat", id: justScanned });
+        else void goto(sectionHref("chats", { query: { panel: `chat:${justScanned}` } }));
+        return;
+      }
       if (peer && chats) {
         void backend().refreshPeople?.().then(() => {
           if (!demo.people.some(({ id, connected }) => id === peer && connected)) {
@@ -580,7 +600,14 @@ export default function ProfilePage({
       <div className={`sc-profilepage page-content narrow ${!contact && section === "Posts" ? "profile-posts-tab" : ""}`}>
         {contact ? (
           section === "About me" ? (
-            <ProfileCards ref={active ? metHere : undefined} contact={contact} onEdit={onEdit} onDelete={onDelete} />
+            <>
+              <ProfileCards ref={active ? metHere : undefined} contact={contact} onEdit={scannedPeer ? undefined : onEdit} onDelete={onDelete} />
+              {scannedPeer ? refinedAbout() : null}
+            </>
+          ) : scannedPeer ? (
+            section === "Posts" ? <ProfilePosts key={scannedPeer} personId={scannedPeer} posts={personPosts} name={person.name} own={false} publicView={false} dummy={false} target={undefined} />
+              : section === "Events" ? <EventsPage profile={{ personId: scannedPeer, items: personEvents, empty: t("profile.eventsEmpty") }} />
+              : <p className="sc-profilepage empty">{t("profile.projectsEmpty")}</p>
           ) : (
             <section className="sc-profilepage panel invite-state" aria-label={t("profile.a11yTabInvite", { tab: tabLabel(section) })}>
               <span className="invite-state-icon" aria-hidden="true"><Glyph name={TAB_GLYPHS[section] ?? "posts"} size={30} /></span>
@@ -827,13 +854,17 @@ export default function ProfilePage({
           hideMeet={!!guestAccount && !linkedChat}
           tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={!guestPerson && !guestAccount && canShareProfile(displayPerson) ? follow : undefined}
-          onAddPhone={contact ? () => {
+          onAddPhone={contact && !scannedPeer ? () => {
             if (state.tab !== "About me") selectTab("About me"); // i18n-ignore: tab id
             window.setTimeout(() => window.dispatchEvent(new CustomEvent("reach-add", { detail: { id: contact.id, field: "phone" } })), 60);
           } : undefined}
           onInvite={contact && canInviteContact(contact) ? () => inviteContact(contact) : undefined}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink && !linkedChat ? undefined : () => message()}
-          onCall={contact ? (contact.phone?.trim() ? () => { window.location.href = `tel:${contact.phone!.replace(/[^\d+]/g, "")}`; } : undefined) : otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
+          onCall={scannedPeer ? () => {
+            void connectToCall(scannedPeer).then((id) => startCall(id), (error: Error) => {
+              if (error.message !== "profile_required") notify(friendlyError(error, t("addContact.connectionOpenFailed")));
+            });
+          } : contact ? (contact.phone?.trim() ? () => { window.location.href = `tel:${contact.phone!.replace(/[^\d+]/g, "")}`; } : undefined) : otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onConfirmMet={incomingMet && backend().connectionCodes ? () => {

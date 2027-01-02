@@ -96,6 +96,7 @@
   "media": "Medien",
   "a11yMessages": "Nachrichten",
   "demoNote": "Demo-Unterhaltung · auf diesem Gerät gespeichert",
+  "justMet": "Ihr habt euch gerade kennengelernt",
   "metRequestSent": "Anfrage gesendet. Wartet darauf, dass {name} bestätigt.",
   "enrolling": "Dieses Gerät wird gerade zu diesem Chat hinzugefügt. Das passiert von selbst, sobald {name} oder eines deiner anderen Geräte SocialHub öffnet. Bis dahin kannst du lesen, aber nicht senden.",
   "disappearingTapToChange": "Zum Ändern tippen.",

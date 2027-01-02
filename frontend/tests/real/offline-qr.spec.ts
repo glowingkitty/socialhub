@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
-import { acceptProfileSheet, account, guestName, opened, showToCamera, signUp, signedIn } from './backend';
+import { acceptProfileSheet, account, guestName, opened, showToCamera, signUp, signedIn, nameGuest } from './backend';
 
 // Marco, 20 Dec 2026 (Congress): showing your connection QR works offline and appears at once.
 // The code is made on the device from its registered QR key every 25 seconds and checked by the
@@ -32,11 +32,11 @@ async function closeShare(page: Page) {
 }
 
 async function scanAndConnect(friend: Page, png: Buffer, friendName: string) {
+  await nameGuest(friend, friendName);
   await friend.goto('/#people');
   await opened(friend);
   await showToCamera(friend, png);
   await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
-  await acceptProfileSheet(friend, friendName);
   await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
   await showToCamera(friend, null);
 }

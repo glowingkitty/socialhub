@@ -36,6 +36,8 @@ const current = () => (held && held.until > Date.now() ? held : null);
 
 /** The `#…` part of the link this tab is still connecting with, if any. */
 export const heldLink = () => current()?.hash || null;
+/** The account this tab holds a ticket for, once the server has answered. */
+export const heldPeer = () => (current()?.answer?.peer.id as string | undefined) ?? null;
 export const holdsClaim = (token: string) => current()?.token === token;
 export function releaseClaim() {
   held = null;

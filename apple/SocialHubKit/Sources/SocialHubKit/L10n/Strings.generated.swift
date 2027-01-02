@@ -1949,6 +1949,8 @@ extension L10n {
         public static var infoTabMedia: String { L10n.string("chats.infoTabMedia", "Media") }
         /// Voice messages
         public static var infoTabVoice: String { L10n.string("chats.infoTabVoice", "Voice messages") }
+        /// You just met
+        public static var justMet: String { L10n.string("chats.justMet", "You just met") }
         /// Keep for {duration} after opening
         public static func keepAfterOpening(duration: String) -> String { L10n.format("chats.keepAfterOpening", "Keep for %1$@ after opening", [L10n.Arg.string(duration)]) }
         /// Keep for 10 seconds after opening
@@ -8273,6 +8275,8 @@ extension L10n {
         public static var locationUseDevice: String { L10n.string("people.locationUseDevice", "Use my location") }
         /// People matching “{query}”
         public static func matching(query: String) -> String { L10n.format("people.matching", "People matching “%1$@”", [L10n.Arg.string(query)]) }
+        /// Message not sent yet
+        public static var messageNotSent: String { L10n.string("people.messageNotSent", "Message not sent yet") }
         /// Message {name} on {platform}
         public static func messageOn(name: String, platform: String) -> String { L10n.format("people.messageOn", "Message %1$@ on %2$@", [L10n.Arg.string(name), L10n.Arg.string(platform)]) }
         /// Met at {place}
@@ -8349,6 +8353,8 @@ extension L10n {
         public static var reachMoveRight: String { L10n.string("people.reachMoveRight", "Move right") }
         /// Drag to reorder. The first one is used when you tap Message.
         public static var reachReorderHint: String { L10n.string("people.reachReorderHint", "Drag to reorder. The first one is used when you tap Message.") }
+        /// You recently met
+        public static var recentlyMet: String { L10n.string("people.recentlyMet", "You recently met") }
         /// Remove address
         public static var removeAddress: String { L10n.string("people.removeAddress", "Remove address") }
         /// Remove {city}
@@ -10216,6 +10222,26 @@ extension L10n {
         public static var guestUsernameNote: String { L10n.string("profile.guestUsernameNote", "You choose a public username when you create an account.") }
         /// Read the community guidelines
         public static var guidelinesLink: String { L10n.string("profile.guidelinesLink", "Read the community guidelines") }
+        /// Call {name}
+        public static func introduceCall(name: String) -> String { L10n.format("profile.introduceCall", "Call %1$@", [L10n.Arg.string(name)]) }
+        /// End-to-end encrypted
+        public static var introduceEncrypted: String { L10n.string("profile.introduceEncrypted", "End-to-end encrypted") }
+        /// No face picture? Use Lockdown mode
+        public static var introduceLockdown: String { L10n.string("profile.introduceLockdown", "No face picture? Use Lockdown mode") }
+        /// What do people call you?
+        public static var introduceName: String { L10n.string("profile.introduceName", "What do people call you?") }
+        /// First name or nickname. Better not your full name.
+        public static var introduceNameHelp: String { L10n.string("profile.introduceNameHelp", "First name or nickname. Better not your full name.") }
+        /// Asked only once.
+        public static var introduceOnce: String { L10n.string("profile.introduceOnce", "Asked only once.") }
+        /// Your picture
+        public static var introducePictureAlt: String { L10n.string("profile.introducePictureAlt", "Your picture") }
+        /// Only seen by people you meet or message.
+        public static var introduceSeen: String { L10n.string("profile.introduceSeen", "Only seen by people you meet or message.") }
+        /// Send to {name}
+        public static func introduceSendTo(name: String) -> String { L10n.format("profile.introduceSendTo", "Send to %1$@", [L10n.Arg.string(name)]) }
+        /// Introduce yourself
+        public static var introduceTitle: String { L10n.string("profile.introduceTitle", "Introduce yourself") }
         /// Invite
         public static var invite: String { L10n.string("profile.invite", "Invite") }
         /// Invite copied, paste it in the chat

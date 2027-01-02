@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { acceptProfileSheet, account, guestName, signUp } from "./backend";
+import { account, guestName, signUp, nameGuest } from "./backend";
 
 test("the locally fetched link preview reaches the recipient inside encrypted chat data", async ({ page, browser }) => {
   const owner = account("linkowner");
@@ -17,8 +17,8 @@ test("the locally fetched link preview reaches the recipient inside encrypted ch
     await page.getByRole("button", { name: "Copy connection link" }).click();
     const qr = await page.locator("html").getAttribute("data-last-copied");
     expect(qr).toMatch(/\/connect#c=v[12]\./); // v2: made on the device (docs/specs/offline-qr.md)
+    await nameGuest(guest, sender);
     await guest.goto(qr!);
-    await acceptProfileSheet(guest, sender);
     await guest.getByRole("dialog", { name: "Where did you meet?" }).getByRole("button", { name: "Skip", exact: true }).click();
     await guest.getByRole("region", { name: "Profile details" }).getByRole("button", { name: "Message", exact: true }).click();
 

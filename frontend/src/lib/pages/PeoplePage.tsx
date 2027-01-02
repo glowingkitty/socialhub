@@ -40,6 +40,7 @@ import "./PeoplePage.css";
 import { captureLayoutMotion } from "#lib/layout-motion";
 import { openPanel } from "#lib/panels";
 import { goto, usePage } from "#lib/router";
+import { scannedPeerOf, unsentTo } from "#lib/scan-chats";
 import { currentSection, sectionHref } from "#lib/navigation";
 import { demoSettings } from "#lib/demo-settings";
 import { isPopulationPersonId } from "#lib/population";
@@ -256,7 +257,9 @@ export default function PeoplePage({
   const contactsShown =
     (activeFilters.relation === "all" || activeFilters.relation === "met" || activeFilters.relation === "connections" || (REAL_BACKEND && activeFilters.relation === "close")) && !activeFilters.interests.length;
   // Private records linked to a SocialHub profile show on that person, not as their own card.
-  const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact, demo.people));
+  const ownContacts = demo.contacts.filter((contact) => scannedPeerOf(contact) || !isProfileLink(contact, demo.people));
+  // Just scanned: their card, with what is still to do, stands for them also when they are listed publicly.
+  const scannedIds = demo.contacts.flatMap((contact) => scannedPeerOf(contact) ?? []);
   const savedContacts = REAL_BACKEND && activeFilters.relation === "close"
     ? ownContacts.filter((contact) => contact.closeFriend)
     : ownContacts;
@@ -284,7 +287,7 @@ export default function PeoplePage({
   // Every signed-up account with a public profile (docs/specs/message-requests.md): after your
   // own circles, nearest city first (the server's order), before any dummy profile.
   const publicProfiles = directoryMode && (activeFilters.relation === "all" || activeFilters.relation === "discover")
-    ? directoryPeople(new Set(own.map(({ id }) => id))).filter((person) => personMatches(person))
+    ? directoryPeople(new Set([...own.map(({ id }) => id), ...scannedIds])).filter((person) => personMatches(person))
     : [];
   const shown = [...own, ...publicProfiles];
   // Dummy profiles come only after every real one: once the directory has no more pages.
@@ -295,8 +298,12 @@ export default function PeoplePage({
   // always after every real group.
   const sort = sortOf("people");
   const byName = (a: Person, b: Person) => a.name.localeCompare(b.name);
+  // Just scanned and not connected yet (owner, 1 Jan 2027): first, until the first message connects you.
+  const scannedOf = (person: Person) => person.id.startsWith(CONTACT_PREFIX)
+    ? scannedPeerOf(demo.contacts.find(({ id }) => person.id === CONTACT_PREFIX + id)) : undefined;
+  const justScanned = searching || filterCount ? [] : shown.filter(scannedOf);
   const nearbyGroups = () => {
-    const groups = groupByCircles("people", shown, (person) => person, context.city).map(translateCircleGroup).map((group) => ({
+    const groups = groupByCircles("people", shown.filter((person) => !justScanned.includes(person)), (person) => person, context.city).map(translateCircleGroup).map((group) => ({
       ...group,
       items: bySharedInterests(group.items, (person) => person.id.startsWith(CONTACT_PREFIX)
         ? Number.MAX_SAFE_INTEGER : sharedCount(person, mine, privateAllowed(person))),
@@ -311,7 +318,7 @@ export default function PeoplePage({
     // (only the new-people sections; stable for the whole visit; lib/people-discovery.ts).
     const fresh = visit && !filterCount ? freshenNewPeople(arranged, (person) => person, visit.log, visit.seed, visit.mix) : null;
     if (visit && fresh) visit.mix = fresh.mix;
-    return [...(fresh?.groups ?? arranged),
+    return [...(justScanned.length ? [{ key: "scanned", heading: { title: t("people.recentlyMet") }, items: justScanned }] : []), ...(fresh?.groups ?? arranged),
       ...fillerGroups(groupByCircles("people", filler, (person) => person, context.city).map(translateCircleGroup))];
   };
   const listGroups: ListGroup<Person>[] = searching
@@ -368,6 +375,8 @@ export default function PeoplePage({
 
   /** Refined design: where someone lives, when that isn't around you (the heading says the rest). */
   const noteOf = (person: Person) => {
+    const scanned = scannedOf(person);
+    if (scanned && unsentTo(scanned)) return t("people.messageNotSent");
     const home = homeOf(person);
     return home && !nearby(home, where.here) ? home : undefined;
   };

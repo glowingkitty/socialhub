@@ -96,6 +96,7 @@
   "media": "Media",
   "a11yMessages": "Messages",
   "demoNote": "Demo conversation · saved on this device",
+  "justMet": "You just met",
   "metRequestSent": "Request sent. Waiting for {name} to confirm.",
   "enrolling": "This device is being added to this chat. It happens by itself when {name} or another of your devices opens SocialHub. Until then you can read but not send.",
   "disappearingTapToChange": "Tap to change.",

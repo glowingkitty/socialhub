@@ -6,6 +6,8 @@
  */
 import { notify } from "#lib/demo";
 import { MESSAGE_REQUEST_CHARS, messageRequestError, sendRequestChat } from "#lib/request-chats";
+import { friendlyError } from "#lib/backend/errors";
+import { sendScanChat } from "#lib/scan-chats";
 import type { Conversation } from "#lib/types";
 import MessageComposer, { type MessageDraft } from "./MessageComposer";
 import "./RequestComposer.css";
@@ -22,6 +24,14 @@ export default function RequestComposer({ chat, draft }: { chat: Conversation; d
       </p>
     );
   }
+  // Just scanned (owner, 1 Jan 2027): an ordinary chat; closing "Introduce yourself" keeps the draft.
+  if (chat.request?.scan) return <div className="request-composer" data-component="RequestComposer">
+    <MessageComposer draft={draft} attachLockedReason={t("chats.attachLockedGuest")}
+      onSend={(text, preview) => sendScanChat(chat, text, preview).catch((error: Error) => {
+        if (error.message !== "profile_required") notify(friendlyError(error, t("addContact.connectionOpenFailed")));
+        throw error;
+      })} />
+  </div>;
   return (
     <div className="request-composer" data-component="RequestComposer">
       <p className="request-composer-note" data-testid="request-chat-hint" data-component="RequestComposer">

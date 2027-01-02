@@ -967,6 +967,7 @@ export interface MessageParams {
   "chats.infoTabLinks": undefined;
   "chats.infoTabMedia": undefined;
   "chats.infoTabVoice": undefined;
+  "chats.justMet": undefined;
   "chats.keepAfterOpening": { "duration": string | number };
   "chats.keepFor10s": undefined;
   "chats.keepFor1d": undefined;
@@ -4127,6 +4128,7 @@ export interface MessageParams {
   "people.locationTitle": undefined;
   "people.locationUseDevice": undefined;
   "people.matching": { "query": string | number };
+  "people.messageNotSent": undefined;
   "people.messageOn": { "name": string | number; "platform": string | number };
   "people.metAt": { "place": string | number };
   "people.metHere": undefined;
@@ -4165,6 +4167,7 @@ export interface MessageParams {
   "people.reachMoveLeft": undefined;
   "people.reachMoveRight": undefined;
   "people.reachReorderHint": undefined;
+  "people.recentlyMet": undefined;
   "people.removeAddress": undefined;
   "people.removeCity": { "city": string | number };
   "people.resultsFor": undefined;
@@ -5091,6 +5094,16 @@ export interface MessageParams {
   "profile.guestTitle": undefined;
   "profile.guestUsernameNote": undefined;
   "profile.guidelinesLink": undefined;
+  "profile.introduceCall": { "name": string | number };
+  "profile.introduceEncrypted": undefined;
+  "profile.introduceLockdown": undefined;
+  "profile.introduceName": undefined;
+  "profile.introduceNameHelp": undefined;
+  "profile.introduceOnce": undefined;
+  "profile.introducePictureAlt": undefined;
+  "profile.introduceSeen": undefined;
+  "profile.introduceSendTo": { "name": string | number };
+  "profile.introduceTitle": undefined;
   "profile.invite": undefined;
   "profile.inviteCopied": undefined;
   "profile.inviteFailed": undefined;

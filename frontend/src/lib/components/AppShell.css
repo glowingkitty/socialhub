@@ -187,6 +187,11 @@
   font-size: 0.8rem;
   box-shadow: var(--shadow);
 }
+/* A notice never covers the field someone writes in: with a chat open it shows below the chat's header. */
+:root:has(.composer-wrap) .toast.sc-appshell {
+  top: calc(84px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+}
 .share-dialog.sc-appshell {
   position: fixed;
   inset: 0;

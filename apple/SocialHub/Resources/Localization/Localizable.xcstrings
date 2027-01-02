@@ -17090,6 +17090,23 @@
       },
       "comment": "Chat info tab"
     },
+    "chats.justMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You just met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihr habt euch gerade kennengelernt"
+          }
+        }
+      }
+    },
     "chats.keepAfterOpening": {
       "extractionState": "manual",
       "localizations": {
@@ -73120,6 +73137,23 @@
       },
       "comment": "List heading while searching; {query} is what the user typed"
     },
+    "people.messageNotSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message not sent yet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachricht noch nicht gesendet"
+          }
+        }
+      }
+    },
     "people.messageOn": {
       "extractionState": "manual",
       "localizations": {
@@ -73799,6 +73833,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zum Sortieren ziehen. Das erste wird verwendet, wenn du auf Nachricht tippst."
+          }
+        }
+      }
+    },
+    "people.recentlyMet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You recently met"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor Kurzem kennengelernt"
           }
         }
       }
@@ -90227,6 +90278,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "Community-Richtlinien lesen"
+          }
+        }
+      }
+    },
+    "profile.introduceCall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ anrufen"
+          }
+        }
+      }
+    },
+    "profile.introduceEncrypted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End-to-end encrypted"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ende-zu-Ende-verschlüsselt"
+          }
+        }
+      }
+    },
+    "profile.introduceLockdown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No face picture? Use Lockdown mode"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Foto mit Gesicht? Nutze den Lockdown-Modus"
+          }
+        }
+      }
+    },
+    "profile.introduceName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What do people call you?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie nennen dich andere?"
+          }
+        }
+      }
+    },
+    "profile.introduceNameHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First name or nickname. Better not your full name."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorname oder Spitzname. Besser nicht dein voller Name."
+          }
+        }
+      }
+    },
+    "profile.introduceOnce": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asked only once."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird nur einmal gefragt."
+          }
+        }
+      }
+    },
+    "profile.introducePictureAlt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your picture"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Bild"
+          }
+        }
+      }
+    },
+    "profile.introduceSeen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only seen by people you meet or message."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur sichtbar für Leute, die du triffst oder denen du schreibst."
+          }
+        }
+      }
+    },
+    "profile.introduceSendTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An %1$@ senden"
+          }
+        }
+      }
+    },
+    "profile.introduceTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Introduce yourself"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stell dich vor"
           }
         }
       }

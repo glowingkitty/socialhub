@@ -5,7 +5,9 @@ import { friendlyError } from "#lib/backend/errors";
 import { releaseClaim } from "#lib/connect-claim";
 import { connectionScan } from "#lib/connection-scan";
 import { demo, draftFromContact, saveDemo } from "#lib/demo";
-import { localProfile } from "#lib/local-profile";
+import { hasLocalProfile, localProfile } from "#lib/local-profile";
+import { rememberScan } from "#lib/scan-chats";
+import { useGuestAccount } from "#lib/backend/guest";
 import { reducedMotion } from "#lib/motion";
 import { sectionHref } from "#lib/navigation";
 import { goto } from "#lib/router";
@@ -35,6 +37,9 @@ export default function ConnectionScanSheet() {
   const [error, setError] = useState("");
   const [closing, setClosing] = useState(false);
   const active = useRef<symbol | null>(null);
+  /** Without an account (read when the code has been opened, not when it was scanned). */
+  const guest = useRef(false);
+  guest.current = !!useGuestAccount();
   // The QR photo from the preview, shown while the connection is made (progressive, Marco 6 Dec 2026).
   const [photoUrl, setPhotoUrl] = useState("");
   useEffect(() => {
@@ -93,6 +98,16 @@ export default function ConnectionScanSheet() {
         kept = saved;
         if (active.current !== operation) return;
         setContact(saved);
+        if (guest.current && !hasLocalProfile()) {
+          // Nobody is asked anything yet: the profile opens, and the first message introduces them
+          // and connects (owner, 1 Jan 2027). The ticket stays with this tab, also over a reload.
+          rememberScan(scanned, code.token);
+          await goto(sectionHref("people", { preservePanel: false, query: { panel: `contact:${saved.id}` } }));
+          connectionScan.code = null;
+          const met = await defaultPlace;
+          if (met && !saved.meetingPlace) await backend().contacts.save({ ...draftFromContact(saved), meetingPlace: { ...linkMeetingPlace(met.place, demo.spaces), date: new Date().toISOString() } }, saved.id).catch(() => {});
+          return;
+        }
         await scan.redeem(scanned.ticket, code.token, scanned.peer);
         releaseClaim();
         if (active.current !== operation) return;

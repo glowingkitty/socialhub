@@ -163,10 +163,8 @@ export async function skipRemainingSignupSteps(page: Page, { dismissGift = true 
   await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('dialog', { name: /^(Add a photo of your face|Add a public photo|Add a background|What are you into\?)$/ })).toHaveCount(0);
 }
-/** Signup step 2: save a generated private photo (the face check is mocked). */
-export async function addPrivatePhoto(page: Page) {
-  const step = page.getByRole('dialog', { name: 'Add a photo of your face' });
-  await mockPrivatePhotoChecker(page.context());
+/** A drawn picture for the mocked face check: nobody's photo. */
+export async function drawnPicture(page: Page) {
   const data = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 640;
@@ -177,10 +175,14 @@ export async function addPrivatePhoto(page: Page) {
     paint.fillRect(160, 160, 320, 320);
     return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
   });
+  return { name: 'signup-fixture.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
+}
+/** Signup step 2: save a generated private photo (the face check is mocked). */
+export async function addPrivatePhoto(page: Page) {
+  const step = page.getByRole('dialog', { name: 'Add a photo of your face' });
+  await mockPrivatePhotoChecker(page.context());
   // The step's own file input (tapping the picture or "Choose a photo" opens it).
-  await step.getByLabel('Add a photo of your face', { exact: true }).setInputFiles({
-    name: 'signup-fixture.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64'),
-  });
+  await step.getByLabel('Add a photo of your face', { exact: true }).setInputFiles(await drawnPicture(page));
   await step.getByRole('button', { name: 'Use this photo' }).click();
   await expect(step.getByRole('button', { name: 'Change photo', exact: true })).toBeVisible({ timeout: 60_000 });
 }
@@ -402,6 +404,33 @@ export async function acceptProfileSheet(page: Page, name: string) {
   await sheet.getByRole('button', { name: 'Continue' }).click();
   await expect(sheet).toHaveCount(0);
 }
+/** Someone without an account who gave their name earlier: scanning connects them at once. */
+export async function nameGuest(page: Page, name: string) {
+  // The start page shows someone new "Log in"; the profile button is on the other sections.
+  await page.goto('/#posts');
+  await opened(page);
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  await acceptProfileSheet(page, name);
+  // Their own profile opens now: leave only after it has, or it lies over the next page.
+  await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
+}
+export const introduceSheet = (page: Page) => page.getByRole('dialog', { name: 'Introduce yourself' });
+/** The "Message" button of a person just scanned. */
+export const scannedMessage = (page: Page) => page.getByRole('region', { name: /details$/ }).getByRole('button', { name: 'Message', exact: true });
+/** From the scanned profile to the sheet their first message opens, filled in; the button that sends is returned. */
+export async function writeFirst(page: Page, name: string, text = 'Hello from the scan') {
+  await mockPrivatePhotoChecker(page.context());
+  await scannedMessage(page).click({ timeout: 60_000 });
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const sheet = introduceSheet(page);
+  await sheet.locator('input[type=file]').setInputFiles(await drawnPicture(page));
+  await expect(sheet.getByRole('img', { name: 'Your picture' })).toBeVisible({ timeout: 60_000 });
+  await sheet.getByLabel('What do people call you?').fill(name);
+  await sheet.getByRole('checkbox').check();
+  return sheet.getByRole('button', { name: /^Send to / });
+}
+export const sentBubble = (page: Page, text = 'Hello from the scan') => page.locator('[data-component=MessageBubble]').filter({ hasText: text }).first();
 /** A guest name unique to this run (names need not be unique; it is also a valid username). */
 export function guestName(label: string) {
   return `${label}_${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 4)}`.slice(0, 40);

@@ -12,6 +12,7 @@
 import { privatePrefs } from "./secure-store";
 import { observable } from "./store";
 import { t } from "./i18n";
+import { lockdownState } from "./lockdown";
 
 /** Bump a version when the document changes; an older stored version asks again. */
 export const LEGAL_VERSIONS = { terms: "2026-12-07-draft", privacy: "2026-12-07-draft" } as const;
@@ -21,6 +22,8 @@ export interface Consent {
   terms: string;
   privacy: string;
 }
+/** The action that waits for the sheet, and for whom. */
+export interface ProfileAction { name: string; action: "send" | "call" }
 export type ProfileReason = "profile" | "share" | "connect" | "chat" | "contact";
 
 const PROFILE_KEY = "socialhub-local-profile";
@@ -73,7 +76,9 @@ export const localProfile = observable({
   username: stored.username,
   consent: typeof localStorage === "undefined" ? null : read<Consent>(CONSENT_KEY),
   /** Set while the name and consent sheet is open. */
-  prompt: null as null | { reason: ProfileReason; renewal: boolean },
+  prompt: null as null | { reason: ProfileReason; renewal: boolean; /** What the button finishes ("Send to Lena"). */ to?: ProfileAction },
+  /** The face picture just given, until the private profile has it; never stored here. */
+  picture: null as Blob | null,
 });
 function save() {
   const record: StoredProfile = { name: localProfile.name };
@@ -96,7 +101,8 @@ export const normalizeUsername = (value: string) =>
 
 export const consentCurrent = (consent = localProfile.consent) =>
   !!consent && consent.terms === LEGAL_VERSIONS.terms && consent.privacy === LEGAL_VERSIONS.privacy;
-export const hasLocalProfile = () => !!localProfile.name.trim() && consentCurrent();
+/** Lockdown mode needs no name (docs/specs/lockdown.md LD-2). */
+export const hasLocalProfile = () => (!!localProfile.name.trim() || lockdownState.on) && consentCurrent();
 
 let waiting: { resolve: () => void; reject: (error: Error) => void }[] = [];
 
@@ -104,16 +110,17 @@ let waiting: { resolve: () => void; reject: (error: Error) => void }[] = [];
  * Resolves once a name exists and the current documents are accepted. Opens the sheet when
  * needed; rejects with `profile_required` if it is dismissed.
  */
-export function requireLocalProfile(reason: ProfileReason): Promise<void> {
+export function requireLocalProfile(reason: ProfileReason, to?: ProfileAction): Promise<void> {
   if (hasLocalProfile()) return Promise.resolve();
-  localProfile.prompt ??= { reason, renewal: !!localProfile.name && !!localProfile.consent };
+  localProfile.prompt ??= { reason, renewal: !!localProfile.name && !!localProfile.consent, to };
   return new Promise((resolve, reject) => waiting.push({ resolve, reject }));
 }
 
-export function acceptLocalProfile(name: string, now = new Date()) {
+export function acceptLocalProfile(name: string, now = new Date(), picture: Blob | null = null) {
   const consent: Consent = { acceptedAt: now.toISOString(), ...LEGAL_VERSIONS };
   localProfile.name = name.trim();
   localProfile.consent = consent;
+  localProfile.picture = picture;
   save();
   write(CONSENT_KEY, consent);
   localProfile.prompt = null;

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { inNewLook } from '../refined';
 import { openSettings } from '../settings';
-import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account } from './backend';
+import { account, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account, nameGuest } from './backend';
 
 // Marco, 28 Nov: chat reminders on every device of an account. Manual reminders sync end-to-end
 // encrypted (set, edit, delete); a reply on one device ends the wait and the manual reminder on
@@ -23,12 +23,11 @@ async function connectByQr(account: Page, friend: Page, friendName: string) {
   const qr = account.getByRole('img', { name: 'Your SocialHub connection QR code' });
   await expect(qr).toBeVisible({ timeout: 30_000 });
   const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  await nameGuest(friend, friendName);
   await friend.goto('/#people');
   await opened(friend);
   await showToCamera(friend, png);
   await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
-
-  await acceptProfileSheet(friend, friendName);
   await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
   await showToCamera(friend, null);
   await account.goto('/#people');

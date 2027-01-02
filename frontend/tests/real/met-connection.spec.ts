@@ -7,7 +7,7 @@
 import { chooseAudience } from '../post-composer';
 import { expect, test, type Page } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, skipPublicPhoto, skipRemainingSignupSteps, startSignUp } from './backend';
+import { account, fillPrivateName, guestName, opened, showToCamera, skipPublicPhoto, skipRemainingSignupSteps, startSignUp, nameGuest } from './backend';
 import { editAbout } from './own-about';
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 import { proofCaptions } from './proof';
@@ -82,12 +82,11 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     await expect(qr).toBeVisible({ timeout: 30_000 });
     const bytes = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
     await a.getByRole('button', { name: 'Close share profile' }).click();
+    await nameGuest(b, scannerName);
     await b.goto('/#people');
     await opened(b);
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
-
-    await acceptProfileSheet(b, scannerName);
     await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible({ timeout: 30_000 });
     const addPlace = b.getByRole('button', { name: /Add where you met/ });
     const place = b.getByRole('textbox', { name: 'Where did you meet?' });

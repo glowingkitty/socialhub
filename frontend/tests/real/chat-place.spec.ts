@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockPlaces } from "../contact-helpers";
-import { acceptProfileSheet, account, guestName, signUp } from "./backend";
+import { account, guestName, signUp, nameGuest } from "./backend";
 
 test("the selected place reaches the other device without plaintext or map requests", async ({ page, browser }) => {
   const owner = account("placeowner");
@@ -17,8 +17,8 @@ test("the selected place reaches the other device without plaintext or map reque
     await page.getByRole("button", { name: "Copy connection link" }).click();
     const invitation = await page.locator("html").getAttribute("data-last-copied");
     expect(invitation).toMatch(/\/connect#c=v[12]\./); // v2: made on the device (docs/specs/offline-qr.md)
+    await nameGuest(guest, sender);
     await guest.goto(invitation!);
-    await acceptProfileSheet(guest, sender);
     await guest.getByRole("dialog", { name: "Where did you meet?" }).getByRole("button", { name: "Skip", exact: true }).click();
     await guest.getByRole("region", { name: "Profile details" }).getByRole("button", { name: "Message", exact: true }).click();
 
