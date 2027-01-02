@@ -425,7 +425,7 @@ fn a_groups_size_follows_the_plan_of_whoever_started_it() {
     alice.publish_device().unwrap();
     let mut bob = member(&s, "bobby", "openmls", &mut alice);
     let carol = member(&s, "carol", "openmls", &mut alice);
-    let dave = member(&s, "david", "openmls", &mut alice);
+    let mut dave = member(&s, "david", "openmls", &mut alice);
     let others = [id(&bob.account), id(&carol.account), id(&dave.account)];
     let alice_id = id(&alice.account);
     let plan = |plan: &str| {
@@ -453,6 +453,8 @@ fn a_groups_size_follows_the_plan_of_whoever_started_it() {
     );
     plan("plus");
     alice.sync_chat(&chat).unwrap();
+    // The refused try used up his key package; his device offers a new one when it syncs.
+    dave.publish_device().unwrap();
     alice.group_add(&chat, &others[2..]).unwrap();
 }
 
