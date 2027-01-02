@@ -901,6 +901,7 @@ struct NewChatChooser: View {
     var body: some View {
         chooser
             .holdsSectionModal()
+            .task { await model.guest.live?.refreshPlanLimits() }
     }
 
     private func communityChooserEntry(_ title: String, icon: ShIcon, action: @escaping () -> Void) -> some View {
@@ -946,7 +947,7 @@ struct NewChatChooser: View {
                     directSearchFocused = true
                 }
             }
-            if let newGroup, model.canCreateGroups, !choosingDirect {
+            if let newGroup, model.canStartGroups, !choosingDirect {
                 Button {
                     Haptics.tap()
                     newGroup()
@@ -969,7 +970,7 @@ struct NewChatChooser: View {
                 .accessibilityLabel(L10n.Groups.newGroup)
                 .accessibilityIdentifier("chooser-new-group")
                 .padding(.bottom, 16)
-            } else if newGroup != nil && !model.canCreateGroups {
+            } else if newGroup != nil && !model.canStartGroups {
                 Text(L10n.Groups.newGroupLocked)
                     .font(.lexend(12)).foregroundStyle(theme.muted)
                     .padding(.bottom, 16)

@@ -247,8 +247,8 @@ public enum GroupInvites {
     public static var approvalNote: String { L10n.Groups.approvalNote }
     public static var declined: String { L10n.Groups.problemDeclined }
     /// The link view of a full group (web `.gl-full`).
-    public static func linkFull(_ members: Int) -> String {
-        L10n.Groups.fullLinkWaits(count: members, max: GroupChats.memberMax)
+    public static func linkFull(_ members: Int, max: Int = GroupChats.memberMax) -> String {
+        L10n.Groups.fullLinkWaits(count: members, max: max)
     }
     /// The join sheet of a full group (web GroupJoinPanel).
     public static func joinFull(_ preview: GroupInvitePreview) -> String {
@@ -266,7 +266,7 @@ public enum GroupInvites {
     /// "<b>Name</b> wants to join via invite link" (a `RichText` message).
     public static func requestLine(_ name: String) -> String { L10n.Groups.wantsToJoin(name: name) }
     public static var requestGuest: String { L10n.Groups.noAccountYet }
-    public static func requestFull(_ members: Int) -> String { L10n.Groups.fullAddedLater(count: members, max: GroupChats.memberMax) }
+    public static func requestFull(_ members: Int, max: Int = GroupChats.memberMax) -> String { L10n.Groups.fullAddedLater(count: members, max: max) }
     public static var off: String { L10n.Groups.linkOff }
     public static var resetConfirm: String { L10n.Groups.resetConfirm }
     public static var revokeConfirm: String { L10n.Groups.revokeConfirm }

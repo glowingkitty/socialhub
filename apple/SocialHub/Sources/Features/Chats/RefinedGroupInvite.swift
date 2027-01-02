@@ -13,6 +13,7 @@ struct RefinedGroupInviteSheet: View {
     @State private var search = ""
     @State private var busy = false
     @State private var error = ""
+    @State private var tooMany = false
     let conversationId: String
     let groupName: String
     /// Members now, you included.
@@ -23,6 +24,7 @@ struct RefinedGroupInviteSheet: View {
     var added: (() -> Void)? = nil
     let close: () -> Void
 
+    private var group: GroupMeta? { model.conversation(conversationId)?.group }
     private var people: [Person] {
         model.groupCandidates(exclude: model.conversation(conversationId)?.personIds ?? [])
     }
@@ -39,6 +41,7 @@ struct RefinedGroupInviteSheet: View {
             }
         }
         .environment(phase)
+        .modifier(GroupLimit(shown: $tooMany))
         .holdsSectionModal()
     }
 
@@ -88,11 +91,14 @@ struct RefinedGroupInviteSheet: View {
 
     private func row(_ person: Person) -> some View {
         let on = picked.contains(person.id)
+        let full = !on && picked.count >= GroupChats.max(group) - members
+        let limited = model.groupIsLimited(group)
         return GroupInviteRow(person: person, on: on) {
             Haptics.tap()
+            if full { tooMany = true; return }
             if on { picked.removeAll { $0 == person.id } } else { picked.append(person.id) }
         }
-        .disabled(busy || (!on && picked.count >= GroupChats.memberMax - members))
+        .disabled(busy || (full && !limited))
     }
 
     // MARK: Adding

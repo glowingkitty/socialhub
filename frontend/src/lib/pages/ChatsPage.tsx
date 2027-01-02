@@ -2156,6 +2156,7 @@ export default function ChatsPage({
         <NewGroupDialog
           max={startGroupMax()}
           limited={!!planLimits.value.free}
+          photos={canCreateGroups()}
           people={groupCandidates("")}
           recent={recentGroupCandidates()}
           onCreate={(name, ids, photo) => groups().create(name, ids, photo)}
