@@ -181,7 +181,7 @@ struct ModerationStatusView: View {
             (Text(ModerationCopy.noticeTitle(notice)).bold() + Text(" · \(ComposerCopy.date(notice.createdAt))"))
                 .font(.lexend(15))
             Text(ModerationCopy.noticeDetail(notice)).font(.lexend(15)).fixedSize(horizontal: false, vertical: true)
-            if !notice.isComment && !notice.isFreeze {
+            if !notice.isComment && !notice.isFreeze && !notice.isMessage {
                 Button {
                     onNavigate()
                     model.openModerationLink(notice.link, notice: notice.seen ? nil : notice.id)

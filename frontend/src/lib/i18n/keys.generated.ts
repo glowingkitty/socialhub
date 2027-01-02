@@ -868,6 +868,8 @@ export interface MessageParams {
   "chats.composerPlaceholder": undefined;
   "chats.composerTo": { "name": string | number };
   "chats.conversationCount": { "count": number };
+  "chats.copiesDiffer": undefined;
+  "chats.copiesDifferShort": undefined;
   "chats.copyError": undefined;
   "chats.couldntLoad": undefined;
   "chats.couldntLoadRetry": undefined;
@@ -1834,6 +1836,11 @@ export interface MessageParams {
   "email.imprint": undefined;
   "email.kindConnectionRequests": undefined;
   "email.kindPlanReminders": undefined;
+  "email.messageStrikeButton": undefined;
+  "email.messageStrikeFooter": undefined;
+  "email.messageStrikeHeading": undefined;
+  "email.messageStrikeSubject": { "product": string | number };
+  "email.messageStrikeText": { "category": string | number };
   "email.noticeDecisionActioned": undefined;
   "email.noticeDecisionDismissed": undefined;
   "email.noticeDecisionFooter": undefined;
@@ -3668,6 +3675,7 @@ export interface MessageParams {
   "moderation.noStrikes": undefined;
   "moderation.noticeCommentHidden": undefined;
   "moderation.noticeFrozen": undefined;
+  "moderation.noticeMessage": undefined;
   "moderation.noticePostHidden": undefined;
   "moderation.noticeReported": { "category": string | number };
   "moderation.personBlocked": { "name": string | number };
@@ -3740,6 +3748,7 @@ export interface MessageParams {
   "moderation.sending": undefined;
   "moderation.sourceAttemptThreat": undefined;
   "moderation.sourceAttempts": { "count": number };
+  "moderation.sourceMessage": undefined;
   "moderation.sourceReport": undefined;
   "moderation.sourceTag": undefined;
   "moderation.statusLoadError": undefined;
@@ -3868,6 +3877,7 @@ export interface MessageParams {
   "notifications.moderationCommentHidden": undefined;
   "notifications.moderationFrozen": undefined;
   "notifications.moderationFrozenBody": undefined;
+  "notifications.moderationMessage": undefined;
   "notifications.moderationPostHidden": undefined;
   "notifications.newMessage": undefined;
   "notifications.newMessageGroup": undefined;

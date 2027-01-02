@@ -1132,23 +1132,28 @@ fn validate_chat_packet<'a>(
     d: &'a ChatWrite,
 ) -> Result<&'a str> {
     let m = &d.packet.message;
-    if !exact(
-        m,
-        &[
-            "v",
-            "purpose",
-            "message_id",
-            "conversation_id",
-            "sender_id",
-            "sender_device_id",
-            "destination_device_id",
-            "kind",
-            "epoch_id",
-            "destination_id",
-            "mls_message",
-            "archive",
-        ],
-    ) || m["v"] != 1
+    // The sender's commitment to what both encrypted copies say (franking.rs), signed with the
+    // packet; none from older apps.
+    let commitment = m.get("commitment");
+    let mut fields = vec![
+        "v",
+        "purpose",
+        "message_id",
+        "conversation_id",
+        "sender_id",
+        "sender_device_id",
+        "destination_device_id",
+        "kind",
+        "epoch_id",
+        "destination_id",
+        "mls_message",
+        "archive",
+    ];
+    if commitment.is_some() {
+        fields.push("commitment");
+    }
+    if !exact(m, &fields)
+        || m["v"] != 1
         || m["purpose"] != "chat-message"
         || m["conversation_id"] != chat
         || m["sender_id"] != a.id
@@ -1161,6 +1166,11 @@ fn validate_chat_packet<'a>(
     }
     if d.expires_in.is_some() && m["kind"] != "application" {
         return Err(ApiError::invalid("invalid_expiry"));
+    }
+    if commitment.is_some_and(|c| {
+        m["kind"] != "application" || !c.as_str().is_some_and(crate::franking::valid_commitment)
+    }) {
+        return Err(ApiError::invalid("invalid_commitment"));
     }
     let message_id = opaque_id(string(m, "message_id")?)?;
     opaque_id(string(m, "sender_device_id")?)?;
@@ -1522,7 +1532,18 @@ async fn chat_send(
             return Err(ApiError::new(409, "stale_archive_epoch"));
         }
         let epoch_id = opaque_id(string(ep, "id")?)?;
-        let expected = json!({"purpose":"chat-archive-epoch","conversation_id":c.id,"epoch_id":epoch_id,"previous_epoch_id":c.epoch_id,"author_id":a.id});
+        let mut expected = json!({"purpose":"chat-archive-epoch","conversation_id":c.id,"epoch_id":epoch_id,"previous_epoch_id":c.epoch_id,"author_id":a.id});
+        // The check of the epoch's one key, so no member can be given another (apps from before
+        // January 2027 send none).
+        if let Some(check) = ep["manifest"].get("key_check") {
+            if !check
+                .as_str()
+                .is_some_and(|k| k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit()))
+            {
+                return Err(ApiError::invalid("invalid_key_check"));
+            }
+            expected["key_check"] = check.clone();
+        }
         if ep["manifest"] != expected {
             return Err(ApiError::invalid("invalid_epoch_manifest"));
         }
@@ -1961,7 +1982,16 @@ async fn chat_messages(
             continue;
         }
         let sender = person(&mut conn, &row.get::<String, _>("sender_id")).await?;
-        out.push(json!({"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":packet,"sender":public(&sender),"scheduled":row.get::<bool,_>("scheduled")}));
+        let tag = packet["message"]["commitment"].as_str().map(|commitment| {
+            crate::franking::tag(
+                commitment,
+                &id,
+                &sender.id,
+                &row.get::<String, _>("id"),
+                row.get("created_at"),
+            )
+        });
+        out.push(json!({"tag":tag,"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":packet,"sender":public(&sender),"scheduled":row.get::<bool,_>("scheduled")}));
     }
     // The sealed receipts of the chat's current members (one per device; opened on devices only).
     let receipts: Vec<(String, String, String, Value, DateTime<Utc>)> = sqlx::query_as(

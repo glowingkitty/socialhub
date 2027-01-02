@@ -84,6 +84,19 @@ final class ChatMessageControlsTests: XCTestCase {
         XCTAssertEqual(chat.messages.first?.mayForward, false)
     }
 
+    /// Report is in the menu of other people's messages only (docs/specs/report-evidence.md "Chats").
+    func testOnlyOtherPeoplesMessagesCanBeReported() {
+        XCTAssertFalse(Message(id: "a", authorId: "me", text: "Hi", time: "14:00").mayReport)
+        var other = Message(id: "b", authorId: "bob", text: "Hi", time: "14:00")
+        XCTAssertTrue(other.mayReport)
+        other.details = ChatMessageDetails(wire: ["deleted": true]) { $0 }
+        XCTAssertFalse(other.mayReport)
+        // A notice for copies that don't match has nothing to forward, but can be reported.
+        other.details = ChatMessageDetails(wire: ["deleted": true, "copies_differ": true]) { $0 }
+        XCTAssertTrue(other.mayReport)
+        XCTAssertFalse(other.mayForward)
+    }
+
     func testChangingYourReactionKeepsOtherPeople() {
         let details = ChatMessageDetails(wire: [
             "reactions": [["emoji": "❤️", "mine": true, "people": [["id": "bob", "name": "Bob"], ["id": "me", "name": "You"]]]],

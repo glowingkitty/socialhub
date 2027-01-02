@@ -15300,6 +15300,40 @@
       },
       "comment": "English keeps the plural form for one (existing text); translate the singular normally"
     },
+    "chats.copiesDiffer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This message can't be shown, because its two copies don't match."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Nachricht kann nicht angezeigt werden, weil ihre beiden Kopien nicht übereinstimmen."
+          }
+        }
+      }
+    },
+    "chats.copiesDifferShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message can't be shown"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachricht kann nicht angezeigt werden"
+          }
+        }
+      }
+    },
     "chats.copyError": {
       "extractionState": "manual",
       "localizations": {
@@ -41360,13 +41394,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not what you write. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it."
+            "value": "Not what you write, unless someone in the chat reports a message: then we get that message. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicht, was du schreibst. Er sieht aber, wer wann eine wie große Nachricht an welchen Chat geschickt hat, wer in welchem Chat ist und wann jedes Gerät sie empfangen hat."
+            "value": "Nicht, was du schreibst, außer jemand im Chat meldet eine Nachricht: Dann bekommen wir diese Nachricht. Er sieht aber, wer wann eine wie große Nachricht an welchen Chat geschickt hat, wer in welchem Chat ist und wann jedes Gerät sie empfangen hat."
           }
         }
       }
@@ -62275,13 +62309,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This message is end-to-end encrypted. To report it, your device sends this message’s text and photos to SocialHub so they can be checked automatically and by a person. Nothing else is shared."
+            "value": "This message is end-to-end encrypted. To report it, your device sends this message to SocialHub, with its photos and files and its first version if it was edited, so it can be checked automatically and by a person. Nothing else from this chat is shared."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Diese Nachricht ist Ende-zu-Ende-verschlüsselt. Um sie zu melden, sendet dein Gerät Text und Fotos dieser Nachricht an SocialHub, damit sie automatisch und von einer Person geprüft werden können. Sonst wird nichts geteilt."
+            "value": "Diese Nachricht ist Ende-zu-Ende-verschlüsselt. Um sie zu melden, sendet dein Gerät diese Nachricht an SocialHub, mit ihren Fotos und Dateien und der ersten Fassung, falls sie bearbeitet wurde. So kann sie automatisch und von einer Person geprüft werden. Sonst wird nichts aus diesem Chat geteilt."
           }
         }
       },
@@ -63153,6 +63187,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dein Konto wurde eingefroren"
+          }
+        }
+      }
+    },
+    "moderation.noticeMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A message of yours breaks the guidelines"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Nachricht von dir verstößt gegen die Richtlinien"
           }
         }
       }
@@ -64443,6 +64494,23 @@
         }
       },
       "comment": "moderation/legal wording"
+    },
+    "moderation.sourceMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A message of yours was reported and breaks the guidelines."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Nachricht von dir wurde gemeldet und verstößt gegen die Richtlinien."
+          }
+        }
+      }
     },
     "moderation.sourceReport": {
       "extractionState": "manual",
@@ -66897,6 +66965,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sieh dir den Grund an und was du tun kannst."
+          }
+        }
+      }
+    },
+    "notifications.moderationMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One of your messages breaks the guidelines"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine deiner Nachrichten verstößt gegen die Richtlinien"
           }
         }
       }

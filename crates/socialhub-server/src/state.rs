@@ -42,6 +42,9 @@ pub struct Settings {
     /// followers (`SOCIALHUB_IDENTIFIER_KEY`, from Vault; at least 32 characters). Without it a
     /// database copy could be matched against known emails or ids by hashing them.
     pub identifier_key: Option<String>,
+    /// Keys for the tags that make chat reports provable (`SOCIALHUB_FRANKING_KEYS`,
+    /// `id:secret` pairs, franking.rs). Unset: one derived from the identifier key.
+    pub franking_keys: Option<String>,
     /// Dedicated private Discord webhook for content-free problem-report alerts.
     pub diagnostic_discord_webhook: Option<String>,
     pub catalog_removal_discord_webhook: Option<String>,
@@ -155,6 +158,7 @@ impl Default for Settings {
             signup_cap: None,
             authenticator_key: None,
             identifier_key: None,
+            franking_keys: None,
             diagnostic_discord_webhook: None,
             catalog_removal_discord_webhook: None,
             contact_discovery_seed: None,
@@ -459,6 +463,9 @@ impl AppState {
     pub async fn connect(mut settings: Settings) -> anyhow::Result<Self> {
         settings.validate()?;
         crate::security::set_identifier_key(settings.identifier_key.as_deref());
+        crate::franking::set_keys(crate::franking::parse_keys(
+            settings.franking_keys.as_deref().unwrap_or(""),
+        )?);
         let pool = PgPoolOptions::new()
             .max_connections(20)
             .connect(&settings.database_url)

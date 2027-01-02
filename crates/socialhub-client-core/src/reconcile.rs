@@ -4,7 +4,7 @@
 //! ids and sequences only), compares them with the local history and fetches what is missing from
 //! the signed archive copy (no MLS state needed), so a device that sees 40 and then 47 ends with
 //! 41 to 46 too. Anything older than the relay window comes from another device or a backup.
-use crate::{array, decode_json, number, purpose, text, verify_packet, Client, Transport};
+use crate::{array, number, verify_packet, Client, Transport};
 use anyhow::Result;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
@@ -135,21 +135,10 @@ impl<T: Transport> Client<T> {
         let sender = self.pin(&item["sender"])?;
         verify_packet(&sender, &item["packet"])?;
         anyhow::ensure!(m["conversation_id"] == chat_id, "wrong_conversation");
-        let epoch_id = text(&m["epoch_id"])?;
-        let key = self.archive_key(chat_id, epoch_id)?;
-        let context = purpose(
-            "chat-archive-message",
-            json!({"conversation_id":chat_id,"message_id":m["message_id"],"epoch_id":epoch_id,"sender_id":m["sender_id"]}),
-        );
-        let body = decode_json(
-            &crate::crypto(
-                json!({"key":key,"envelope":m["archive"],"context":context}),
-                "open",
-            )?["plaintext"],
-        )?;
+        let body = self.archived_message(chat_id, m)?;
         self.remember_message(
             chat_id,
-            json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":crate::message_summaries::localize(body)}),
+            json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"tag":item["tag"],"body":crate::message_summaries::localize(body)}),
         )?;
         self.note_stored(&item["id"]);
         Ok(true)

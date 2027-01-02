@@ -1315,7 +1315,7 @@ type ChatMessage = {
   expires_at?: string | null;
   /** A reply to a profile picture: its owner's account id and the picture id. */
   picture_reply?: { owner: string; picture: string } | null;
-  sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
+  sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; copies_differ?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
   place?: import("../chat-place").ChatPlace | null;
   /** A shared post, event, space or project (core snapshot, snake_case). */
@@ -1617,6 +1617,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     edited: message.edited ?? undefined,
     editedAt: message.edited_at ?? undefined,
     deleted: message.deleted ?? undefined,
+    copiesDiffer: message.copies_differ ?? undefined,
     pinnedAt: message.pinned_at ?? undefined,
     canEdit: message.can_edit ?? undefined,
     canDelete: message.can_delete ?? undefined,

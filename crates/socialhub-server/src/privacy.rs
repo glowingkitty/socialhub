@@ -187,7 +187,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("email_settings", "SELECT connection_requests, message_requests, plan_reminders, updated_at FROM email_settings WHERE account_id=$1"),
         // Message requests: the sealed text stays sealed (only your devices can open it); a
         // request you sent that was declined reads as pending, as it does in the app.
-        ("message_requests", "SELECT id, sender_id, recipient_id, CASE WHEN state='declined' AND sender_id=$1 THEN 'pending' ELSE state END AS state, chat_id, created_at, CASE WHEN state='declined' AND sender_id=$1 THEN NULL ELSE decided_at END AS decided_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction, CASE WHEN sender_id=$1 THEN sender_copy ELSE message END AS sealed_message FROM message_requests WHERE sender_id=$1 OR recipient_id=$1"),
+        ("message_requests", "SELECT id, sender_id, recipient_id, intro IS NOT NULL AS with_private_name_and_picture, CASE WHEN state='declined' AND sender_id=$1 THEN 'pending' ELSE state END AS state, chat_id, created_at, CASE WHEN state='declined' AND sender_id=$1 THEN NULL ELSE decided_at END AS decided_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction, CASE WHEN sender_id=$1 THEN sender_copy ELSE message END AS sealed_message FROM message_requests WHERE sender_id=$1 OR recipient_id=$1"),
         ("blocks", "SELECT blocked_id, created_at FROM account_blocks WHERE blocker_id=$1"),
         ("chat_messages_on_server", "SELECT conversation_id, kind, created_at, expires_at, length(packet::text) AS bytes FROM chat_messages WHERE sender_id=$1 ORDER BY created_at"),
         // Device-owned history (docs/specs/chat-history.md): metadata only; backups stay sealed.
@@ -198,7 +198,7 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("history_transfers", "SELECT id, platform, status, created_at, expires_at FROM history_transfers WHERE account_id=$1"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, category, note, status, decision, review_requested_at, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
-        ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, created_at, decided_at FROM reports WHERE subject_id=$1"),
+        ("reports_about_you", "SELECT id, target_kind, target_id, reason, status, decision, decided_at FROM reports WHERE subject_id=$1 AND decided_at IS NOT NULL AND target_kind IN ('post','profile')"),
         ("daily_usage", "SELECT day, connections, profile_views FROM anonymous_daily_usage WHERE device_id=$1"),
     ];
     for (name, sql) in sections {
@@ -1236,6 +1236,8 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         // F10: declined requests after 30 days, unanswered ones after 90 days.
         ("connection_requests_declined", format!("DELETE FROM connection_requests r WHERE r.state='declined' AND coalesce(r.decided_at, r.created_at) < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id) AND r.sender_id NOT IN ({H}) AND r.recipient_id NOT IN ({H})")),
         ("connection_requests_pending", format!("DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '90 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id) AND r.sender_id NOT IN ({H}) AND r.recipient_id NOT IN ({H})")),
+        // The private name and picture of a declined message request, after 30 days.
+        ("message_request_intros", format!("UPDATE message_requests SET intro=NULL WHERE intro IS NOT NULL AND state='declined' AND coalesce(decided_at, created_at) < now() - interval '30 days' AND sender_id NOT IN ({H}) AND recipient_id NOT IN ({H})")),
         // F12: metadata of expired files, 30 days after expiry.
         ("attachments", "DELETE FROM attachments WHERE status='expired' AND expires_at < now() - interval '30 days'".into()),
         ("media_objects", "DELETE FROM media_objects m WHERE m.status='expired' AND m.expires_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id)".into()),

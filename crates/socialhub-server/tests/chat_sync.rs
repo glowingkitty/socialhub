@@ -16,6 +16,8 @@ fn system(early: bool) -> System {
         // Whole histories are written in one go; a fast machine ran into the limit per minute (1 Jan 2027).
         s.limits.account.messages = socialhub_server::limits::Window::default();
         s.chat_relay_early_delete = early;
+        // Long histories are seeded in one go: a fast machine would hit the per-minute limit.
+        s.limits.account.messages = socialhub_server::limits::Window::new(None, None, None);
     })
 }
 

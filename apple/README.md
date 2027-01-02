@@ -5600,3 +5600,13 @@ v2 codes, same server errors). No differences; the views themselves did not chan
   post viewer the "…" (report, hide) sits top right, drawn like the close button; like, comment and
   share stay in the side stack. `ViewControlsPlacementUITests` is written and unrun (screenshots
   `posts-view-controls-bottom-left`, `viewer-options-top-right`).
+
+- Provable reports of chat messages (1 Jan 2027, docs/specs/report-evidence.md "Chats"): "Report message" in
+  the message menu for other people's messages, the same dialog, thank-you toast and disclosure as the web
+  (`ReportPostDialog`, `AppModel.reportMessage`); the shared core adds the proof. The notice for a strike from a
+  message has its own title in the banner and in Moderation status. Kit:
+  `testOnlyOtherPeoplesMessagesCanBeReported`, `testHiddenPostHeadingAndNotices`. No parity differences.
+
+- The same message for everyone (1 Jan 2027, docs/specs/chat-same-message.md): the notice "This message can't be
+  shown, because its two copies don't match" in the chat, the chat list and on the Watch, drawn like a deleted
+  message and reportable, as on the web. Kit: `testOnlyOtherPeoplesMessagesCanBeReported`. No parity differences.

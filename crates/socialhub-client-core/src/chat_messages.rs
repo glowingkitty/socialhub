@@ -141,7 +141,11 @@ fn project<'a>(
         if body["control"].is_null() {
             if let Some(id) = event["id"].as_str() {
                 indexes.insert(id, messages.len());
-                messages.push((event, body.clone(), MessageState::default()));
+                messages.push((
+                    event,
+                    crate::franking::without_key(body),
+                    MessageState::default(),
+                ));
             }
             continue;
         }
@@ -205,6 +209,7 @@ fn project<'a>(
         match action {
             MessageAction::Edit { text, .. }
                 if owns
+                    && !crate::copies::is_notice(&original["body"])
                     && within_window(original, at)
                     && editable(original)
                     && !text.trim().is_empty() =>
@@ -344,6 +349,13 @@ fn project<'a>(
                 );
                 message["can_delete"] =
                     json!(original["sender_id"] == account && within_window(original, now));
+            }
+            // Shown like a deleted message, with its own words: nothing to quote, edit, copy or
+            // react to. It can still be reported.
+            if crate::copies::is_notice(&body) {
+                message["deleted"] = json!(true);
+                message["copies_differ"] = json!(true);
+                message["can_edit"] = json!(false);
             }
             message["body"] = body;
             Some(message)

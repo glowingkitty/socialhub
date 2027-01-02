@@ -75,6 +75,7 @@ public struct ChatListSnapshot: Codable, Equatable, Sendable {
         public var stickerId: String?
         public var call: CallRecord?
         public var deleted: Bool?
+        public var copiesDiffer: Bool?
         /// Disappearing messages: a cached preview vanishes on time too (docs/specs/disappearing-messages.md).
         public var expiresAt: String?
     }
@@ -137,7 +138,7 @@ extension LiveSession {
                 }
                 return ChatListSnapshot.CachedMessage(id: message.id, authorId: message.authorId, sender: message.sender, text: message.text,
                                                       createdAt: message.createdAt, attachment: message.attachment, system: message.system,
-                                                      media: media, stickerId: message.stickerId, call: message.call, deleted: message.details?.deleted,
+                                                      media: media, stickerId: message.stickerId, call: message.call, deleted: message.details?.deleted, copiesDiffer: message.details?.copiesDiffer,
                                                       expiresAt: message.expiresAt)
             }
             var group = chat.group
@@ -181,6 +182,7 @@ extension LiveSession {
                 if $0.deleted == true {
                     var details = ChatMessageDetails()
                     details.deleted = true
+                    details.copiesDiffer = $0.copiesDiffer
                     message.details = details
                 }
                 return message

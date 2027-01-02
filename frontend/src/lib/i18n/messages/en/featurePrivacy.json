@@ -57,7 +57,7 @@
   "dataChatsTitle": "Chats",
   "dataChatsWho": "The people in the chat.",
   "dataChatsWhere": "On your devices. Our server keeps the encrypted messages and attachments for up to 30 days, so all your devices can fetch them, then deletes them. Encryption: MLS; new chats use an experimental post-quantum hybrid.",
-  "dataChatsServer": "Not what you write. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it.",
+  "dataChatsServer": "Not what you write, unless someone in the chat reports a message: then we get that message. It does see who sent a message to which chat, when, and how big it is; who is in each chat; and when each device received it.",
   "dataCallsTitle": "Calls",
   "dataCallsWho": "The people in the call.",
   "dataCallsWhere": "Not recorded. Audio and video are end-to-end encrypted on top of the usual call encryption.",

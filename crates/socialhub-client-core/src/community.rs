@@ -623,7 +623,11 @@ impl<T: Transport> Client<T> {
             ) else {
                 continue;
             };
-            let body = decode_json(&opened["plaintext"])?;
+            // Another member hands this over: only what the sender's signed packet commits to.
+            let body = decode_json(&opened["plaintext"])
+                .ok()
+                .filter(|b| crate::franking::matches(b, &m["commitment"], &chat, &m["sender_id"]))
+                .unwrap_or_else(crate::copies::notice);
             self.remember_message(
                 &chat,
                 json!({"id":id,"sequence":sequence,"sender":sender["username"],

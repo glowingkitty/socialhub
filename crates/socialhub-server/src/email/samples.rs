@@ -118,6 +118,18 @@ pub fn people(
             ),
         ),
         (
+            "message-strike",
+            crate::strikes::notice_email(
+                lang,
+                s,
+                ID,
+                "message_strike",
+                ID,
+                "harassment",
+                &step("server.nextStepFirst"),
+            ),
+        ),
+        (
             "account-frozen",
             crate::strikes::notice_email(
                 lang,

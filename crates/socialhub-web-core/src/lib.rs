@@ -1267,9 +1267,11 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.set_discovery_settings(body.clone()))?
             }
             "message_request_send" => self.authed(|c| {
-                c.send_message_request_with(arg(args, "recipient_id")?, arg(args, "text")?, &args["picture_reply"])
+                c.send_message_request_introduced(arg(args, "recipient_id")?, arg(args, "text")?, &args["picture_reply"], args["introduce"] == true)
             })?,
             "message_requests" => self.authed(|c| c.message_requests(args["declined"] == true))?,
+            // The sender's private name and picture (base64 JPEG) that came with a request.
+            "message_request_intro" => self.authed(|c| c.message_request_intro(arg(args, "id")?))?,
             "message_request_accept" => self.authed(|c| c.accept_message_request(arg(args, "id")?))?,
             "message_request_decline" => self.authed(|c| c.decline_message_request(arg(args, "id")?))?,
             "message_request_restore" => self.authed(|c| c.restore_message_request(arg(args, "id")?))?,
@@ -3161,7 +3163,13 @@ impl<T: Transport + Clone> Session<T> {
                         .unwrap_or_default();
                     let evidence =
                         json!({"text":args["text"],"chat_id":args["chat_id"],"images":images});
-                    self.authed(|c| c.report(kind, id, reason, note, evidence.clone()))?
+                    // What this device can prove (message franking) is added here.
+                    self.authed(|c| match kind {
+                        "message" | "message_request" => {
+                            c.report_message(kind, id, reason, note, evidence.clone())
+                        }
+                        _ => c.report(kind, id, reason, note, evidence.clone()),
+                    })?
                 }
             }
             "post_hide" => {

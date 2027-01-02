@@ -69,6 +69,7 @@ export const MODERATION_RULES: PlainKey[] = [
 /** Where a strike came from, in plain words. */
 export function strikeSource(source: string | undefined, attempts?: number) {
   if (source === "report") return t("moderation.sourceReport");
+  if (source === "message") return t("moderation.sourceMessage");
   if (source === "tag") return t("moderation.sourceTag");
   if (source === "attempt") return attempts && attempts > 1 ? t("moderation.sourceAttempts", { count: attempts }) : t("moderation.sourceAttemptThreat");
   return "";

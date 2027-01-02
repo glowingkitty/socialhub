@@ -44,8 +44,12 @@ pub fn plaintext(text: &str) -> Result<Vec<u8>> {
 }
 /// A request that replies to a profile picture carries its reference (`{owner, picture}`).
 pub fn plaintext_with(text: &str, picture_reply: &Value) -> Result<Vec<u8>> {
+    padded(content(text, picture_reply)?)
+}
+/// What a request says, without key and padding: what its commitment covers.
+fn content(text: &str, picture_reply: &Value) -> Result<Value> {
     let text = checked_text(text)?;
-    let mut body = json!({"v":1,"text":text,"pad":""});
+    let mut body = json!({"v":1,"text":text});
     if !picture_reply.is_null() {
         let r = crate::profile_pictures::picture_reference(
             picture_reply["owner"].as_str().unwrap_or(""),
@@ -54,6 +58,29 @@ pub fn plaintext_with(text: &str, picture_reply: &Value) -> Result<Vec<u8>> {
         .context("invalid_picture_reply")?;
         body["picture_reply"] = r;
     }
+    Ok(body)
+}
+/// The plaintext with its franking key (`crate::franking`), and the commitment for the server.
+fn franked_plaintext(
+    text: &str,
+    picture_reply: &Value,
+    request_id: &str,
+    sender: &str,
+) -> Result<(Vec<u8>, String)> {
+    let (body, commitment) =
+        crate::franking::seal(&content(text, picture_reply)?, request_id, sender)?;
+    Ok((padded(body)?, commitment))
+}
+/// What the commitment covers, from an opened plaintext, with the key.
+fn opened_body(plain: &[u8]) -> Value {
+    let mut body: Value = serde_json::from_slice(plain).unwrap_or_default();
+    if let Some(fields) = body.as_object_mut() {
+        fields.remove("pad");
+    }
+    body
+}
+fn padded(mut body: Value) -> Result<Vec<u8>> {
+    body["pad"] = json!("");
     let size = serde_json::to_vec(&body)?.len();
     let padded = size.div_ceil(BLOCK).max(1) * BLOCK;
     body["pad"] = json!(" ".repeat(padded - size));
@@ -120,9 +147,72 @@ impl<T: Transport> Client<T> {
     fn seal_request(&self, person: &Value, plain: &[u8], ctx: &Value) -> Result<Value> {
         self.wrap_for(person, &json!(encoded(plain)), ctx)
     }
-    fn open_request(&self, sealed: &Value, ctx: &Value) -> Result<(String, Value)> {
+    fn open_request(
+        &self,
+        sealed: &Value,
+        ctx: &Value,
+        commitment: &Value,
+    ) -> Result<(String, Value)> {
         let plain = decoded(&self.open_grant(sealed, ctx)?)?;
+        ensure!(
+            crate::franking::matches(
+                &opened_body(&plain),
+                commitment,
+                text(&ctx["request_id"])?,
+                &ctx["sender_id"],
+            ),
+            "invalid_message_request"
+        );
         Ok((parse(&plain)?, parse_picture(&plain)))
+    }
+    /// The proof for reporting an incoming request: what it says and its key. None for one from
+    /// an older app.
+    fn request_evidence(&mut self, request_id: &str) -> Result<Option<Value>> {
+        let response = self.get("/message-requests")?;
+        let declined = self.query("/message-requests", "declined", "true")?;
+        let Some(row) = [&response["incoming"], &declined["incoming"]]
+            .into_iter()
+            .flat_map(|rows| rows.as_array().into_iter().flatten())
+            .find(|row| row["id"] == request_id)
+        else {
+            return Ok(None);
+        };
+        let ctx = context(request_id, &row["sender"]["id"], &self.account["id"]);
+        let body = opened_body(&decoded(&self.open_grant(&row["message"], &ctx)?)?);
+        let key = &body[crate::franking::FIELD]["key"];
+        Ok(key
+            .is_string()
+            .then(|| json!({"key":key,"body":crate::franking::without_key(&body)})))
+    }
+    /// Report a chat message or a message request with everything this device can prove about it;
+    /// what it can't prove goes along as before, unverified (docs/specs/report-evidence.md).
+    pub fn report_message(
+        &mut self,
+        kind: &str,
+        id: &str,
+        reason: &str,
+        note: &str,
+        mut evidence: Value,
+    ) -> Result<Value> {
+        if kind == "message" {
+            if let Some(chat) = evidence["chat_id"].as_str().map(str::to_owned) {
+                // A notice has no text to send along: that the copies differ is the report.
+                let differs = self.state["history"][&chat].as_array().is_some_and(|rows| {
+                    rows.iter()
+                        .any(|row| row["id"] == id && crate::copies::is_notice(&row["body"]))
+                });
+                if differs {
+                    evidence["copies_differ"] = json!(true);
+                }
+                let proof = crate::franking::report_evidence(&self.state["history"][&chat], id);
+                if !proof.is_empty() {
+                    evidence["messages"] = json!(proof);
+                }
+            }
+        } else if let Some(proof) = self.request_evidence(id)? {
+            evidence["request"] = proof;
+        }
+        self.report(kind, id, reason, note, evidence)
     }
 
     /// Send a first message to someone from the directory. Returns `{"id","state"}`; sending
@@ -138,8 +228,19 @@ impl<T: Transport> Client<T> {
         message: &str,
         picture_reply: &Value,
     ) -> Result<Value> {
+        self.send_message_request_introduced(recipient_id, message, picture_reply, false)
+    }
+
+    /// The same with `introduce`: the sender's private name and picture travel along, sealed to
+    /// the recipient (`crate::request_intro`). The apps ask for it once their screens say so.
+    pub fn send_message_request_introduced(
+        &mut self,
+        recipient_id: &str,
+        message: &str,
+        picture_reply: &Value,
+        introduce: bool,
+    ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "signup_required");
-        let plain = plaintext_with(message, picture_reply)?;
         // Lockdown (docs/specs/lockdown.md LD-24): a request shows its sender's username. Every
         // sender reads the encrypted setting first; a refusal sends nothing.
         ensure!(!self.lockdown_certain()?, "lockdown_message_request");
@@ -149,12 +250,15 @@ impl<T: Transport> Client<T> {
         ensure!(peer["receiving_public_key"].is_string(), "unavailable");
         let id = uid();
         let ctx = context(&id, &self.account["id"], &peer["id"]);
+        let (plain, commitment) =
+            franked_plaintext(message, picture_reply, &id, text(&self.account["id"])?)?;
         let sealed = self.seal_request(&peer, &plain, &ctx)?;
         let copy = self.seal_request(&self.account.clone(), &plain, &ctx)?;
-        self.post_json(
-            "/message-requests",
-            json!({"id":id,"recipient_id":recipient_id,"message":sealed,"sender_copy":copy}),
-        )
+        let mut body = json!({"id":id,"recipient_id":recipient_id,"message":sealed,"sender_copy":copy,"commitment":commitment});
+        if introduce {
+            body["intro"] = self.seal_request_intro(&id, &peer)?;
+        }
+        self.post_json("/message-requests", body)
     }
 
     /// Requests with their text opened on this device: `{"incoming":[…],"outgoing":[…]}`;
@@ -191,15 +295,15 @@ impl<T: Transport> Client<T> {
                 } else {
                     &row["sender_copy"]
                 };
-                let (opened, picture) =
-                    match self.open_request(sealed, &context(id, sender, recipient)) {
-                        Ok((text, picture)) => (Some(text), picture),
-                        Err(_) => (None, Value::Null),
-                    };
+                let ctx = context(id, sender, recipient);
+                let (opened, picture) = match self.open_request(sealed, &ctx, &row["commitment"]) {
+                    Ok((text, picture)) => (Some(text), picture),
+                    Err(_) => (None, Value::Null),
+                };
                 let view = json!({
                     "id": id, "state": row["state"], "chat_id": row["chat_id"],
                     "created_at": row["created_at"], "text": opened, "unreadable": opened.is_none(),
-                    "picture_reply": picture,
+                    "picture_reply": picture, "intro": row["intro"] == true,
                     "person": {"id": person["id"], "username": person["username"], "name": person["name"],
                                "city": person["city"], "photo_version": person["photo_version"]},
                 });

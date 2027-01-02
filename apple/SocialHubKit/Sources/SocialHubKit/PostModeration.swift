@@ -50,7 +50,7 @@ public struct ModerationStrike: Codable, Hashable, Sendable {
 /// names who reported it (web `ModerationNotice`).
 public struct ModerationNotice: Codable, Hashable, Sendable, Identifiable {
     public var id: String
-    /// `post_hidden`, `comment_hidden` or `account_frozen`.
+    /// `post_hidden`, `comment_hidden`, `message_strike` or `account_frozen`.
     public var kind: String
     public var postId: String
     public var category: String
@@ -75,6 +75,7 @@ public struct ModerationNotice: Codable, Hashable, Sendable, Identifiable {
     }
 
     public var isComment: Bool { kind == "comment_hidden" }
+    public var isMessage: Bool { kind == "message_strike" }
     public var isFreeze: Bool { kind == "account_frozen" }
 }
 

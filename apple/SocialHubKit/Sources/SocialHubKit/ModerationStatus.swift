@@ -145,6 +145,7 @@ public enum ModerationCopy {
     public static func source(_ source: String?, attempts: Int?) -> String {
         switch source {
         case "report": return L10n.Moderation.sourceReport
+        case "message": return L10n.Moderation.sourceMessage
         case "tag": return L10n.Moderation.sourceTag
         case "attempt":
             if let attempts, attempts > 1 { return L10n.Moderation.sourceAttempts(count: attempts) }
@@ -183,6 +184,7 @@ public enum ModerationCopy {
     /// A notice's bold line ("A post of yours was hidden").
     public static func noticeTitle(_ notice: ModerationNotice) -> String {
         if notice.isFreeze { return L10n.Moderation.noticeFrozen }
+        if notice.isMessage { return L10n.Moderation.noticeMessage }
         return notice.isComment ? L10n.Moderation.noticeCommentHidden : L10n.Moderation.noticePostHidden
     }
 
@@ -194,6 +196,7 @@ public enum ModerationCopy {
     /// The in-app banner's title.
     public static func bannerTitle(_ notice: ModerationNotice) -> String {
         if notice.isFreeze { return L10n.Notifications.moderationFrozen }
+        if notice.isMessage { return L10n.Notifications.moderationMessage }
         return notice.isComment ? L10n.Moderation.bannerCommentHidden : L10n.Moderation.bannerPostHidden
     }
 

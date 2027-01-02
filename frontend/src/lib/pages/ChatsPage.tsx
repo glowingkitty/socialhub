@@ -136,6 +136,7 @@ import { dismissKeepNote, keepNote, mediaSync, showsAvailability } from "#lib/me
 import MediaKeepNote from "#lib/components/MediaKeepNote";
 import { reducedMotion } from "#lib/motion";
 import { t, useLanguage } from "#lib/i18n";
+import ReportDialog from "#lib/components/ReportDialog";
 import { formatTime } from "#lib/i18n/format";
 import { senderColorSlots } from "#lib/message-presentation";
 import { chatCandidates } from "#lib/chat-candidates";
@@ -236,6 +237,7 @@ export default function ChatsPage({
     textSelection: null as string | null,
     reactions: [] as { token: symbol; chatId: string; action: ReactionAction }[],
     pinnedIndex: 0,
+    reporting: null as null | { chatId: string; message: Message },
     messageDialog: null as null | {
       kind: "edit" | "forward" | "delete" | "clear" | "reaction";
       messages: Message[];
@@ -1836,6 +1838,7 @@ export default function ChatsPage({
                       onReply={() => { state.reply = message; refs.messagesElement?.parentElement?.querySelector<HTMLTextAreaElement>("textarea[data-composer-input]")?.focus(); }}
                       onCopy={() => void copyMessages([message])}
                       onSpeak={!selected.request && canSpeakMessage(message) ? () => speak(selected, message) : undefined}
+                      onReport={!selected.request && backend().posts?.report ? () => { state.reporting = { chatId: selected.id, message }; } : undefined}
                       onPin={() => messageAction({ kind: "pin", message: message.id, pinned: !message.pinnedAt })}
                       onReact={(emoji) => messageAction({ kind: "react", message: message.id, emoji, active: !message.reactions?.some((reaction) => reaction.emoji === emoji && reaction.mine) })}
                       onDialog={(kind, emoji) => (state.messageDialog = { kind, messages: [message], emoji })}>
@@ -2169,6 +2172,12 @@ export default function ChatsPage({
       {selected && state.viewer ? (
         <ChatMediaViewer chat={remoteChats?.page ? { ...selected, messages: state.viewer.gallery ?? timeline.rows } : selected} messageId={state.viewer.messageId} index={state.viewer.index} onClose={closeMedia} />
       ) : null}
+      {state.reporting && <ReportDialog kind="message" encrypted onClose={() => (state.reporting = null)}
+        onSend={async (reason, note) => {
+          const { chatId, message } = state.reporting!;
+          await backend().posts!.report!({ kind: "message", id: message.id, reason, note, text: message.text, chatId });
+          notify(t("requests.reported"));
+        }} />}
       {selected && state.messageDialog && <ChatMessageDialog
         kind={state.messageDialog.kind}
         messages={state.messageDialog.messages.map((message) => timeline.rows.find(({ id }) => id === message.id) ?? message)}

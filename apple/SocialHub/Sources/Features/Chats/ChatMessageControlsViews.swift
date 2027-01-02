@@ -114,6 +114,7 @@ struct ChatMessageControlSheet: View {
     let reply: (Message) -> Void
     let select: (Message) -> Void
     let selectText: (Message) -> Void
+    let report: (Message) -> Void
     let react: (Message, String, Bool) -> Void
     let submit: (ChatMessageAction) async throws -> Void
     let forward: ([Message], Set<String>) async throws -> Void
@@ -421,6 +422,9 @@ struct ChatMessageControlSheet: View {
             }
             if message.mayForward { actionRow(L10n.Chats.forward, icon: .forward) { show(.forward([message.id])) } }
             actionRow(L10n.Common.delete, icon: .delete, danger: true) { show(.delete([message.id])) }
+            if chat.request == nil, message.mayReport {
+                actionRow(L10n.Moderation.reportMessage, icon: .report, danger: true) { report(message); close() }
+            }
             if !message.isUnsent {
                 let hasBody = message.sticker == nil && message.callTranscript == nil && message.callSummary == nil
                     && !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

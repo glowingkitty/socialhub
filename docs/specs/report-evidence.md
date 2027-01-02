@@ -12,7 +12,8 @@ content. A modified reporter client must not be able to frame anyone. Code: `rep
 | --- | --- | --- | --- |
 | Public post or comment | the plaintext the server stores | yes | removal, strike, CSAM suspension of the author |
 | Met / close-friends post or comment, private event or project | the reporter discloses that one post's content key; the server checks it against the author's key commitment, then opens its own stored, author-signed ciphertext and media | yes | removal or strike based on verified evidence after review of private media |
-| Chat message, profile, message request | text and up to four pictures the reporter's device decrypted | no | an answer and a person's review only (never a strike, removal or suspension) |
+| Chat message, message request | the message with its key and tag (message franking, below) | yes | like a reported post: strike, notice, appeal; a threat freezes |
+| Profile; a message that can't be proven (older app) | text and up to four pictures the reporter's device decrypted | no | an answer and a person's review only (never a strike, removal or suspension) |
 
 - A **post report carries nothing else**: text or pictures sent with it are refused
   (`evidence_not_accepted`), before any check runs. Supplied content can never be mixed into an
@@ -60,46 +61,47 @@ Reports about intimate images shared without consent, threats to share them (sex
 AI images, impersonation and child safety are priority reports (6 Dec 2026; threats and hate since
 1 Jan 2027,
 `docs/specs/removal-requests.md`). The evidence rules above do not change: a priority report on a
-chat, profile or message request is still unverified and never leads to a strike, a removal or a
+profile or an unproven message is still unverified and never leads to a strike, a removal or a
 suspension by itself. What changes is the queue: the model never dismisses a priority report
 (only a verified post can still be removed at once), it goes to the top of the human queue, and
 the admin gets an email with ids only.
 
-## Chats: plan (not built yet)
+## Chats: message franking (1 Jan 2027, TASK-9117)
 
 Chat messages are MLS ciphertext that the server deletes after 30 days (or the chat's timer), so a
 report needs proof that outlives the stored row. This is Facebook Messenger's message franking.
-It is a larger job than posts, so it comes next.
+The server still can't read a chat: it learns a message only when someone in the chat reports it.
 
-1. **Sender (core).**
-   - Each application message body gets a random 32-byte franking key `fk` inside the MLS
-     plaintext.
-   - The core computes `c = HMAC-SHA256(fk, "socialhub/message-franking/v1\0" ‖ chat_id ‖
-     sender_id ‖ canonical(body))` and sends `c` next to the MLS packet.
-   - Chat media manifests in the body already carry each object's key; add the SHA-256 of the
-     plaintext bytes.
-2. **Server.**
-   - Stores `c` with the message.
-   - Issues a franking tag `t = HMAC(server franking key, c ‖ chat_id ‖ sender_id ‖ message_id ‖
-     created_at)` and delivers it with the message.
-   - The key is a new server secret (Vault), with a key id for rotation.
-3. **Recipient (core).**
-   - After MLS decryption, recompute `c` from the body and `fk`. A mismatch drops the message as
-     invalid, so a sender can't evade.
-   - Keep `fk`, `c` and `t` with the local message while it is kept.
-4. **Report.**
-   - The reporter sends the body, `fk`, `c`, `t` and the message metadata. The server recomputes
-     `t` (this commitment came from that sender, in that chat, at that time) and `c` (this is the
-     content).
-   - Pictures are checked against the manifest hashes, or opened from the stored object while it
-     exists.
-   - Only then is the report verified, so a strike or removal becomes possible.
-5. **Compatibility.**
-   - The message format gets a version; older messages stay unverified.
-   - Web and Apple both get this through the shared core.
-   - Disappearing messages keep their tag on the device only as long as the message is shown.
-6. **Tests.** Forged body, forged `fk`, swapped tag, replay into another chat, sender with a wrong
-   `c` (dropped by recipients), groups, media.
+1. **Sender (core, `franking.rs`).** Each message and each edit carries a random 32-byte key `fk`
+   inside the encrypted body. The packet carries the commitment
+   `c = HMAC-SHA256(fk, "socialhub/message-franking/v1\0" ‖ chat ‖ "\0" ‖ sender ‖ "\0" ‖ canonical(body))`.
+   The commitment is part of the signed packet and covers both encrypted copies in it
+   (chat-same-message.md). Every kind of message has one; only texts, media and edits are evidence.
+2. **Server (`franking.rs`).** Delivers the message with the tag
+   `t = HMAC(server key, c, chat, sender, message id, time)`, computed on reading, so nothing else is
+   stored. `SOCIALHUB_FRANKING_KEYS` (`id:secret` pairs, the first signs, the others verify) allows
+   rotation; without it the key `i1` is derived from the identifier key.
+3. **Recipient (core).** Recomputes `c` after decrypting. A message whose body carries a key but whose
+   commitment is missing or different becomes a notice (chat-same-message.md).
+4. **Report.** Sends the message, its key and tag, and its newest edit if it was edited. The server
+   checks that the reporter is or was in the chat, that the message is someone else's, and both
+   MACs. Anything that doesn't add up is refused (`evidence_does_not_match`). Then it is verified:
+   the text comes from the message, not from the reporter. Text alone is checked by the model;
+   pictures, videos, files and stickers go to a person, with the media descriptions (and keys).
+5. **What follows.** A proven message that breaks the guidelines gives its author one strike
+   (`source = message`), a notice and an email, with the usual appeal; a threat freezes the account
+   at once. The same when a person decides it. The message stays on the devices it reached. The
+   author is never told which message it was, and gets a made-up id for it (app, push, export, appeal):
+   in a chat of two the real one names the reporter. It gives
+   one strike however often it is edited and reported.
+6. **Message requests.** The same with the request id as scope, checked against the commitment
+   stored with the request (no tag needed).
+7. **Not proven** are messages without a key (sent by an older app, or by a changed one that leaves the
+   key out), and messages whose tag key was retired. Those reports stay unverified: an answer and a
+   person, never a strike, a removal or a freeze, also not by a person's decision. Once every
+   supported app sends keys, messages without one can be refused.
 
-Estimate: about 1–2 weeks (core message format, server column and secret, report verification,
-tests).
+"Report message" is in the message menu on the web, iPhone, iPad and Mac, for other people's messages,
+view-once media included.
+
+Tests: `crates/socialhub-server/tests/message_franking.rs` and the unit tests beside the code.

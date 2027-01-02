@@ -130,6 +130,7 @@ public enum GroupChats {
     /// (`TranscriptLookup`; the one inside the message wins).
     public static func preview(_ message: Message, name: (String) -> String, transcript: String? = nil) -> String {
         if let system = message.system { return systemText(system, authorId: message.authorId, name: name) }
+        if message.details?.copiesDiffer == true { return "⚠️ " + L10n.Chats.copiesDifferShort }
         if message.details?.deleted == true { return "🗑 " + L10n.Chats.messageDeleted }
         if let place = message.chatPlace { return place.name }
         // A shared post, event, space or project (docs/specs/chat-shared-items.md): never the bare

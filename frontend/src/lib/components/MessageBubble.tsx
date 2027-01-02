@@ -156,7 +156,7 @@ export default function MessageBubble(props: Props) {
           {!message.deleted && media}
           {/* A call transcript's text is its title, which the transcript item already shows. */}
           {message.deleted ? (
-            <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> {t("chats.thisMessageDeleted")}</p>
+            <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">{message.copiesDiffer ? "⚠️" : "🗑"}</span> {t(message.copiesDiffer ? "chats.copiesDiffer" : "chats.thisMessageDeleted")}</p>
           ) : projects.length && !runs.length ? null : media && (!message.text || message.callTranscript || message.callSummary) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} coverImported={props.coverImportedSticker} />
           ) : props.selectingText ? messageBody() : place ? (
