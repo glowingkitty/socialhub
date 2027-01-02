@@ -533,8 +533,9 @@ impl Default for Limits {
                 projects: Window::new(None, None, Some(0)),
                 item_edits: Window::new(None, None, Some(0)),
                 rsvps: Window::new(Some(10), Some(60), Some(200)),
-                groups: Window::new(None, None, Some(0)),
-                group_checks: Window::new(None, None, Some(0)),
+                // Only while `group_members_by_plan` is on; refused before that.
+                groups: Window::new(Some(2), Some(5), Some(10)),
+                group_checks: Window::new(Some(5), Some(20), Some(40)),
                 scheduled_posts: Window::new(None, None, Some(0)),
             },
             account: Tier {
