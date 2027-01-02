@@ -29,7 +29,7 @@ test("the cursor is back in the text after every sheet, and the whole text stays
   await back();
   await box.getByRole("button", { name: "Add to your post" }).click();
   await page.getByRole("button", { name: "Later" }).click();
-  await page.getByRole("dialog", { name: "Post later" }).getByRole("button", { name: "Tomorrow" }).click();
+  await page.getByRole("dialog", { name: "Post later" }).getByRole("button", { name: "Tomorrow", exact: true }).click();
   await page.getByRole("button", { name: "Set time" }).click();
   await back();
 });
