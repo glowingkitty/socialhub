@@ -25,7 +25,10 @@ extension AppModel {
         // Just scanned: the name and picture their code shared.
         if conversation.request?.scan == true, let id = conversation.personIds.first,
            let contact = PrivateMessengers.record(for: id, in: state.contacts) { return ContactBook.person(contact) }
-        return conversationPartner(conversation)
+        if let person = conversationPartner(conversation) { return person }
+        // Connected a moment ago, not in People yet: what their code shared, so the picture doesn't disappear.
+        return conversation.personIds.count == 1
+            ? PrivateMessengers.record(for: conversation.personIds[0], in: state.contacts).map(ContactBook.person) : nil
     }
 
     private func conversationPartner(_ conversation: Conversation) -> Person? {
