@@ -28,7 +28,11 @@ All endpoints take the device's bearer token (guest device or account).
 
 ### Server export sections
 
-`identity` (kind, id, email, username, created_at, plan, profile_status, public_profile, share_met_history, public_keys, key_bundle), `sessions`, `passkeys`, `authenticator`, `devices`, `key_releases`, `encrypted_records`, `connections`, `connection_requests`, `connection_codes`, `peer_removals`, `peer_cards_sent`, `peer_cards_received`, `following`, `followers_count`, `audiences`, `posts` (with `media` object ids and the moderation verdict), `likes`, `hidden_posts`, `events`, `event_attendance`, `spaces`, `space_saves`, `communities_owned`, `community_memberships` (with the hidden choice), `community_join_requests` (with your answers), `media`, `attachments`, `conversations`, `chat_messages_on_server` (metadata of own queued messages), `chat_send_log`, `chat_deliveries_pending`, `chat_backup`, `chat_backup_local_confirmation`, `history_transfers` (device-owned history metadata, [chat-history.md](chat-history.md)), `reports_filed`, `reports_about_you` (never the reporter or their note, Art. 15(4)), `daily_usage`, `profile_link`, `link_chats_started`, `link_chats_received`, `signup_allowlist`, `metadata_kept` (plain-language list), and, when the moderation tables exist, `strikes`, `restrictions`, `rejected_posts`, `profile_images`, `image_checks`, `quota_usage`, `launch_promo`.
+`identity` (kind, id, email, username, created_at, plan, profile_status, public_profile, share_met_history, public_keys, key_bundle), `sessions`, `passkeys`, `authenticator`, `devices`, `key_releases`, `encrypted_records`, `connections`, `connection_requests`, `connection_codes`, `peer_removals`, `peer_cards_sent`, `peer_cards_received`, `following`, `followers_count`, `audiences`, `posts` (with `media` object ids and the moderation verdict), `likes`, `hidden_posts`, `events`, `event_attendance`, `spaces`, `space_saves`, `communities_owned`, `community_memberships` (with the hidden choice), `community_join_requests` (with your answers), `media`, `attachments`, `conversations`, `chat_messages_on_server` (metadata of own queued messages), `chat_send_log`, `chat_deliveries_pending`, `chat_backup`, `chat_backup_local_confirmation`, `history_transfers` (device-owned history metadata, [chat-history.md](chat-history.md)), `reports_filed`, `reports_about_you` (decided ones about a post or the profile; never the reporter, their note or the time of the report, Art. 15(4)), `daily_usage`, `account_details`, `former_usernames`, `former_emails` (when last used; only a keyed hash is stored), `new_device_protection`, `backup_codes` (count), `subscriptions`, `stripe_customer`, `payment_references`, `crossposts`, `scheduled_messages` (text sealed for the sender), `scheduled_post_allowance`, `scheduled_post_charges`, `quota_charged_ahead`, `contact_invites`, `event_invites_sent`, `event_settings`, `private_post_links`, `short_links`, `private_post_audience_links`, `call_participation`, `ai_checks`, `photo_questions_answered`, `community_rules_set`, `community_chats_joining`, `community_history_requests`, `community_media_sent`, `moderation_log` (decisions and their time), `profile_link`, `link_chats_started`, `link_chats_received`, `signup_approved`, `metadata_kept` (plain-language list), `left_out` (what is missing on purpose and why, the same for everyone), and, when the moderation tables exist, `strikes`, `restrictions`, `rejected_posts`, `profile_images`, `image_checks`, `quota_usage`, `launch_promo`.
+
+`tests/privacy.rs` lists every table: `EXPORTED` (with its section) or `NOT_EXPORTED` (with the reason), and every column that names a person: `IDENTITY_COLUMNS` (empty after a deletion) or `KEPT_COLUMNS` (with the reason). A new table or column in neither list fails the test.
+
+The web app asks its core whether a server identity exists right before an export or a deletion (`checkServerIdentity`) and shows an error when the core can't answer, for example because the app is open in another tab. It never falls back to the device alone without saying so.
 
 ## Erasure (`privacy::erase`)
 
@@ -36,9 +40,9 @@ One transaction, idempotent (an absent identity returns `{kind: "absent"}`):
 
 1. Queue storage objects in `object_deletions`: own media chunks (`media-<id>-<index>`), own attachments, everything in conversations the identity created, public profile images.
 2. Conversations the identity created close: their archive grants, messages, media, attachments, members, epochs.
-3. Elsewhere: its queued messages (`sender_id`), welcomes to it, its memberships and archive grants, its group join requests ([group invite links](group-invite-links.md)); group invite links it made stay for the group with `created_by = NULL`; its profile link code and every profile link chat row it is part of ([profile links](profile-links.md)).
+3. Elsewhere: its place in other people's calls (`call_participants`, `calls.answered_by`), its scheduled messages, short links to its profile and spaces, its queued messages (`sender_id`), welcomes to it, its memberships and archive grants, its group join requests ([group invite links](group-invite-links.md)); group invite links it made stay for the group with `created_by = NULL`; its profile link code and every profile link chat row it is part of ([profile links](profile-links.md)).
 4. Devices and keys: key packages, pairings, challenges, sessions (hashes kept in `revoked_sessions` until they expire), passkeys, authenticator, key-release log.
-5. Posts: others' replies keep existing with `parent_id = NULL`; own posts, their media links, likes and hides go; then own media objects (chunks cascade).
+5. Posts go with their comments, likes, hides, short links and check results (`purge_posts`); then own media objects (chunks cascade). Cross-post records cascade; what was already published on another network stays there.
 6. Audiences: own epochs and all grants to or from the identity.
 7. Encrypted records and record sync.
 8. Social graph: `peer_removals` rows for every connected person, then connections, requests, codes, peer cards, follows.
@@ -48,7 +52,7 @@ One transaction, idempotent (an absent identity returns `{kind: "absent"}`):
 
 After commit the endpoint deletes queued objects at once; the worker retries leftovers every run (`drain_objects`, a row is removed only after its object is gone). A confirmation email goes to an account's address (in development: `.local/development-mailbox/deleted-<uuid>`).
 
-Kept on purpose: reports about the person (`subject_id`) and CSAM reports (no foreign key), each under their own retention.
+Kept on purpose, each under its own retention: reports about the person (`subject_id`), CSAM reports, the moderator audit log, active legal holds, the tombstone, `peer_removals` and a moderation hold (keyed hash of the email). Running Stripe subscriptions are queued for cancellation (`billing_cancellations`, the subscription id only); a plan bought through Apple can only be cancelled by its buyer. We hold no invoices: Stripe and Apple are the sellers.
 
 Legal hold (`legal.rs`, owner decision 7 Dec 2026; only on a valid order, docs/legal/data-requests.md): before step 1, if the identity is under an active hold, its export document (the same rows as `GET /me/export`) is copied to `legal_hold_preserved`, and the storage objects this erasure queues are listed in `legal_hold_objects`, which `drain_objects` skips. The erasure itself runs unchanged (the person, their devices and contacts see a normal deletion). When the hold ends, maintenance deletes the copy and releases the objects to the deletion queue. While a hold is active, the retention jobs (`privacy::retention`, chat-message expiry, rejected-post and report-evidence expiry) skip the account's rows, guest expiry skips it, and deleting a post only hides it (`status='deleted'`) until the hold ends. Moderator actions on the account are in `moderator_audit` (`audit.rs`), kept at least a year.
 
@@ -84,7 +88,7 @@ Legal hold (`legal.rs`, owner decision 7 Dec 2026; only on a valid order, docs/l
   },
   "server": null | {
     "server": <GET /me/export>,
-    "decrypted": {"contacts": [...], "peer_names": {...}, "posts": [... + "media_files"], "chats": {chat_id: [messages]}},
+    "decrypted": {"contacts": [...], "peer_names": {...}, "posts": [... + "media_files"], "scheduled_messages": [...], "scheduled_posts": [... without media files], "chats": {chat_id: [messages]}},
     "deleted_peers": {...}
   },
   "files": [{"path", "kind", "of", "mime", "bytes"}]

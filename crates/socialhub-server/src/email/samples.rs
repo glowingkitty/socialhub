@@ -34,6 +34,10 @@ pub fn people(
             code(lang, product, Code::LegacyLogin, "482916"),
         ),
         (
+            "code-new-email",
+            code(lang, product, Code::NewEmail, "482916"),
+        ),
+        (
             "code-recovery",
             code(lang, product, Code::Recovery, "482916"),
         ),
@@ -75,6 +79,7 @@ pub fn people(
             "alert-second-factor-changed",
             alert(Alert::SecondFactorChanged, None),
         ),
+        ("alert-email-changed", alert(Alert::EmailChanged, None)),
         (
             "alert-second-factor-off",
             alert(Alert::SecondFactorOff, None),
@@ -149,6 +154,10 @@ pub fn people(
             "notice-decision",
             crate::notices::decision_email(lang, product, ID, true, "Example note."),
         ),
+        (
+            "data-request-answer",
+            crate::data_requests::answer_email(lang, product, ID, "Example answer."),
+        ),
     ]
 }
 
@@ -172,6 +181,10 @@ pub fn admin(s: &Settings) -> Vec<(&'static str, Email)> {
         (
             "admin-removal-request",
             crate::notices::admin_text(product, ID, "privacy"),
+        ),
+        (
+            "admin-data-request",
+            crate::data_requests::admin_text(product, ID, "question"),
         ),
         (
             "admin-suspension",

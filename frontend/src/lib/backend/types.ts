@@ -911,6 +911,8 @@ export interface Backend {
   privacy?: PrivacyBackend;
   /** Settings → Security: devices, re-authentication, password and recovery key (docs/specs/account-security.md). */
   security?: SecurityBackend;
+  /** Settings → Account: username, email and requests about one's data. */
+  account?: AccountBackend;
   /** Device-owned chat history: backups, restores and new-device transfers (docs/specs/chat-history.md). */
   history?: HistoryBackend;
   /** The app-lock PIN check value (real build: the core's Argon2id; demo: WebCrypto). */
@@ -1104,11 +1106,28 @@ export type DeleteReauth =
 export interface PrivacyBackend {
   /** `null` when there is no server identity on this device (a guest who never went online). */
   hasServerIdentity(): boolean;
+  /** The same, asked of the core now: export and deletion must never skip the server because the
+   * remembered state is missing or old. Throws when the core can't answer (open in another tab). */
+  checkServerIdentity(): Promise<boolean>;
   server: import("../privacy/export").ServerSource;
   deleteOptions(): Promise<DeleteOptions>;
   sendDeleteCode(): Promise<{ verification_id: string }>;
   /** Delete on the server (when there is a server identity), then stop the core; the caller wipes the device. */
   deleteAccount(reauth: DeleteReauth | null): Promise<void>;
+}
+
+export type DataRequestKind = "object" | "pause" | "correct" | "question";
+/** Settings → Account (docs/specs/account-changes.md, data-requests-in-app.md). */
+export interface AccountBackend {
+  email(): Promise<string | null>;
+  checkUsername(name: string): Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
+  /** Once every 30 days; the old name stays locked for 90. */
+  changeUsername(username: string): Promise<void>;
+  /** Both may fail with `reauthentication_required`: confirm it's the person, then again. */
+  sendEmailCode(email: string): Promise<{ verification_id: string }>;
+  changeEmail(email: string, verificationId: string, code: string): Promise<void>;
+  /** `email` only for guests: an account is answered at its own address. */
+  ask(request: { kind: DataRequestKind; message: string; email?: string }): Promise<{ id: string }>;
 }
 
 /** A device signed in to the account (`security_devices`). Times are ISO 8601. */

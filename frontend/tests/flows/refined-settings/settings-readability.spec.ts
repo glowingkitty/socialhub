@@ -70,13 +70,20 @@ for (const lang of ['en', 'de']) {
     const ids = await menu.locator('[data-settings-group]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-settings-group')!));
     expect(ids.length).toBeGreaterThan(10);
     for (const id of ids) {
-      // Delete account acts at once. Prices, plan texts and fees change only with the owner's own yes.
+      // Prices, plan texts and fees change only with the owner's own yes.
       // "More about SocialHub" closes Settings and opens the explainer (tests: learn-more.spec.ts).
-      if (id === 'delete' || id === 'plan' || id === 'learn-more') continue;
+      if (id === 'plan' || id === 'learn-more') continue;
       await menu.locator(`[data-settings-group="${id}"] button`).click();
       const pageBody = menu.locator(`[data-settings-page="${id}"]`);
       await expect(pageBody).toBeVisible();
       await checkPage(menu, `${lang}: ${id}`);
+      // Account's own pages, one step further in. "Your name" opens the profile.
+      if (id === 'account') for (const inner of ['username', 'email', 'download', 'keep', 'allowed', 'ask', 'delete']) {
+        await menu.locator(`[data-settings-group="${inner}"] button`).click();
+        await expect(menu.locator(`[data-settings-page="${inner}"]`)).toBeVisible();
+        await checkPage(menu, `${lang}: account/${inner}`);
+        await menu.locator('.settings-back').click();
+      }
       await menu.locator('.settings-back').click();
     }
   });

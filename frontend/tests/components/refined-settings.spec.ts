@@ -43,7 +43,7 @@ test("opening settings with a tap shows no keyboard ring", async ({ page }) => {
 
 test("settings without a row on the board stay one tap further inside", async ({ page }) => {
   const menu = await openSettings(page);
-  for (const [parent, child, title] of [["storage", "data", "Export and import"], ["legal", "removal", "Request removal"], ["legal", "about", "About"]]) {
+  for (const [parent, child, title] of [["storage", "data", "Contacts"], ["legal", "removal", "Request removal"], ["legal", "about", "About"]]) {
     await opener(page, parent).click();
     await opener(page, child).click();
     await expect(menu.getByRole("heading", { name: title, level: 2 })).toBeVisible();
@@ -53,7 +53,7 @@ test("settings without a row on the board stay one tap further inside", async ({
     await expect(menu.locator("[data-settings-page]")).toHaveCount(0);
   }
   await opener(page, "account").click();
-  await expect(opener(page, "delete")).toHaveText("Delete account");
+  await expect(opener(page, "delete")).toContainText("Delete account");
 });
 
 test("privacy: who can reach you and what others see, as on the board", async ({ page }) => {

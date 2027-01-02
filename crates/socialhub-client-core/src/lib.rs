@@ -746,7 +746,8 @@ impl<T: Transport> Client<T> {
         self.token = result["token"].clone();
         self.account = result["account"].clone();
         self.revision = result["revision"].clone();
-        self.email = json!(email);
+        // The server names the current address: another device may have changed it.
+        self.email = json!(result["email"].as_str().unwrap_or(email));
         self.sync_profile_with_account();
         // Accounts from before PQ identities get theirs now. Never block a sign-in on it: a
         // failure (offline, a race) is retried at the next sign-in.

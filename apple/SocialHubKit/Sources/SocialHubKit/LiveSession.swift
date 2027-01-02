@@ -38,6 +38,9 @@ public struct CoreStatus: Equatable, Sendable {
         email = json["email"].text
         deviceId = json["device_id"].text
     }
+
+    /// An account, or a guest that went online.
+    public var hasServerIdentity: Bool { signedIn && (!anonymous || guestOnline) }
 }
 
 /// Why and how the username and consent sheet is open.
@@ -2526,6 +2529,15 @@ public final class LiveSession {
         let result = try await call("username_check", ["username": .string(name)])
         return UsernameCheck(valid: result["valid"].bool ?? false, available: result["available"].bool ?? false,
                              suggestions: (result["suggestions"].array ?? []).compactMap(\.text))
+    }
+
+    /// Username, email or server identity changed: take over what the core says now.
+    @discardableResult
+    func refreshStatus() async throws -> CoreStatus {
+        let next = CoreStatus(try await call("status"))
+        status = next
+        if let name = next.accountUsername { setUsername(name) }
+        return next
     }
 
     /// Emails a 6-digit code; returns the verification id for `signUp`.

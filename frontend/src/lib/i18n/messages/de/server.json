@@ -22,6 +22,7 @@
   "securityRecoveryKeyUsed": "Mit deinem Wiederherstellungsschlüssel wurde eine Anmeldung durchgeführt: {device}, {time}. Der alte Schlüssel funktioniert nicht mehr. Warst du das nicht? Öffne Einstellungen > Sicherheit.",
   "securitySecondFactorChanged": "Dein Anmeldeschutz auf neuen Geräten wurde geändert: {device}, {time}. Warst du das nicht? Öffne Einstellungen > Sicherheit.",
   "securitySecondFactorOff": "Der Anmeldeschutz auf neuen Geräten wurde ausgeschaltet, dein Passwort allein reicht jetzt zum Anmelden: {device}, {time}. Warst du das nicht? Öffne Einstellungen > Sicherheit.",
+  "securityEmailChanged": "Die E-Mail-Adresse deines Kontos wurde geändert: {device}, {time}. Warst du das nicht? Öffne Einstellungen > Sicherheit.",
   "deviceCli": "Kommandozeile",
   "deviceTui": "Terminal-App",
   "deviceBrowserIos": "Browser auf iPhone oder iPad",

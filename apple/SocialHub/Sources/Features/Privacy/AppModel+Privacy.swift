@@ -29,7 +29,7 @@ extension AppModel {
         let media = own.map { post in (post: post.id, urls: (post.attachments ?? []).compactMap { postMedia.exportCopy($0, into: work) }) }
         var server: JSONValue?
         var serverMedia: [(post: String, index: Int, url: URL)] = []
-        if let live = guest.live, live.hasServerIdentity {
+        if let live = guest.live, await live.checkServerIdentity() {
             progress(0.15, L10n.Privacy.progressServer)
             let fetched = try await live.exportServer()
             server = fetched

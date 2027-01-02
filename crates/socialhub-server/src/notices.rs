@@ -354,7 +354,7 @@ pub fn decision_email(
         .small(m("noticeDecisionNote", &[]))
 }
 
-async fn send(s: &AppState, to: &str, message: &crate::email::Email, extra: Value) {
+pub(crate) async fn send(s: &AppState, to: &str, message: &crate::email::Email, extra: Value) {
     if let Err(e) =
         crate::email::deliver(s, to, message, &uuid::Uuid::new_v4().to_string(), extra).await
     {

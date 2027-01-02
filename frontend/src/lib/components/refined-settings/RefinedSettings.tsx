@@ -31,7 +31,7 @@ import CalendarSetting from "./CalendarSetting";
 import { prefersAppleMaps } from "#lib/chat-place";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import SettingsGlyph from "../SettingsGlyph";
-import { SettingsInfoRow, SettingsLinkRow, SettingsNotice, SettingsRow, SettingsSection, SettingsValueRow, SettingsSheetRow } from "../SettingsRow";
+import { SettingsLinkRow, SettingsNotice, SettingsRow, SettingsSection, SettingsValueRow, SettingsSheetRow } from "../SettingsRow";
 import MessageRequestSettings, { DeclinedMessageRequests } from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
 import LastSeenSettings from "./LastSeenSettings";
@@ -54,7 +54,8 @@ import { backend, REAL_BACKEND } from "#lib/backend";
 import { mediaOff, PROOF_GALLERY } from "#lib/media";
 import type { useGuestAccount } from "#lib/backend/guest";
 import { usePage } from "#lib/router";
-import RefinedSettingsMenu from "../RefinedSettingsMenu";
+import RefinedSettingsMenu, { type RefinedSettingsGroup } from "../RefinedSettingsMenu";
+import { AccountPage, AllowedPage, AskPage, DeletePage, DownloadPage, EmailPage, KeepPage, UsernamePage } from "./AccountPages";
 import type { LegalDoc } from "#lib/legal/LegalDocument";
 
 export interface RefinedSettingsProps {
@@ -72,7 +73,7 @@ export interface RefinedSettingsProps {
   onProfile: () => void;
   onPalette: (id: string) => void;
   onLegal: (doc: LegalDoc) => void;
-  onPrivacyDialog: (dialog: "export" | "delete") => void;
+  onPrivacyDialog: (dialog: "delete-confirmed") => void;
 }
 
 /** A username shown with its @ (data, not UI text). */
@@ -80,6 +81,8 @@ const atHandle = (handle: string) => (handle.startsWith("@") ? handle : "@" + ha
 
 export default function RefinedSettings({ signedIn, guestAccount, avatar, initialOpen, moderation, onModerationShown, onClose, onSearch, onProfile, onPalette: palette, onLegal: setLegalDoc, onPrivacyDialog: setPrivacyDialog }: RefinedSettingsProps) {
   const page = usePage();
+  // The demo stands for an account: its username and email change only this page.
+  const named = signedIn || !REAL_BACKEND;
   // What everyone sees; nothing while an account's public profile isn't known yet.
   const shownCity = signedIn && REAL_BACKEND ? ownShownCity() : demo.me.homeCity;
   const shownIn = shownCity || (signedIn && REAL_BACKEND && !ownPublic.loaded ? undefined : t("settings.psNone"));
@@ -108,32 +111,27 @@ export default function RefinedSettings({ signedIn, guestAccount, avatar, initia
     {
       id: "account", label: t("settings.refinedAccount"),
       value: signedIn && demo.me.handle ? (demo.me.handle.startsWith("@") ? demo.me.handle : `@${demo.me.handle}`) : undefined,
-      content: <SettingsSubpage initial={moderation} onShown={onModerationShown}>{(moderationOpen, setModeration) => moderationOpen
+      content: ({ open }) => <SettingsSubpage initial={moderation} onShown={onModerationShown}>{(moderationOpen, setModeration) => moderationOpen
         ? <div className="sc-appshell moderation-page" role="group" aria-label={t("settings.moderationStatus")} data-settings-subpage="moderation">
           <button type="button" className="sc-appshell menu-item" onClick={() => setModeration(false)}>{t("settings.backToAccount")}</button>
           <h3 className="sc-appshell">{t("settings.moderationStatus")}</h3>
           <ModerationStatus onNavigate={() => { onClose(); }} />
-        </div> : <>
-        <SettingsSection icon="person" title={t("settings.psProfile")} testId="account-profile">
-          {guestAccount ? <SettingsRow icon={<SettingsGlyph name="signOut" />} label={t("settings.logIn")} testId="menu-log-in"
-            onClick={() => { onClose(); guestAccount("login"); }} /> : null}
-          <SettingsRow icon={<SettingsGlyph name="edit" />} label={t("settings.editProfile")} testId="menu-edit-profile"
-            onClick={() => { onClose(); onProfile(); }} />
-          {/* The username lives here; the profile is edited in place (owner request, 5 Dec 2026). */}
-          {signedIn && demo.me.handle ? <SettingsInfoRow icon={<SettingsGlyph name="person" />} testId="settings-username"
-            label={atHandle(demo.me.handle)} detail={t("settings.psUsernameDetail")} /> : null}
-        </SettingsSection>
-        {signedIn || (!guestAccount && backend().posts.moderation) ? <SettingsSection icon="key" title={t("settings.psAccountSection")} testId="account-account">
-          {signedIn ? <SettingsRow icon={<SettingsGlyph name="device" />} label={t("settings.accountSyncLogout")} testId="account-sheet"
-            onClick={() => { onClose(); openAccountSheet(); }} /> : null}
-          {/* Strikes are private: only here, never on posts, the profile or the composer. */}
-          {!guestAccount && backend().posts.moderation ? <SettingsRow icon={<SettingsGlyph name="flag" />} label={t("settings.moderationStatus")}
-            testId="moderation-status" onClick={() => setModeration(true)} /> : null}
-        </SettingsSection> : null}
-      </>}</SettingsSubpage>,
+        </div>
+        : <AccountPage account={named} open={open} onName={() => { onClose(); onProfile(); }}
+          onLogIn={guestAccount ? () => { onClose(); guestAccount("login"); } : undefined}
+          onDevices={signedIn ? () => { onClose(); openAccountSheet(); } : undefined}
+          onModeration={!guestAccount && backend().posts.moderation ? () => setModeration(true) : undefined} />}</SettingsSubpage>,
     },
-    // Billing (docs/specs/subscriptions.md "Payments"): accounts only. The id stays
-    // `plan`: Stripe's return URLs open `?settings=plan`.
+    ...(named ? [
+      { id: "username", inside: "account", label: t("account.username"), content: ({ back }) => <UsernamePage onDone={back} /> },
+      { id: "email", inside: "account", label: t("account.email"), content: ({ back }) => <EmailPage onDone={back} /> },
+    ] satisfies RefinedSettingsGroup[] : []),
+    { id: "download", inside: "account", label: t("account.download"), content: <DownloadPage /> },
+    { id: "keep", inside: "account", label: t("account.keepTitle"), content: <KeepPage account={named} onPolicy={() => setLegalDoc("privacy")} /> },
+    { id: "allowed", inside: "account", label: t("account.allowed"), content: <AllowedPage account={signedIn} /> },
+    { id: "ask", inside: "account", label: t("account.ask"), content: <AskPage account={named} /> },
+    { id: "delete", inside: "account", label: t("settings.groupDelete"),
+      content: ({ open }) => <DeletePage account={signedIn} onDownload={() => open("download")} onDelete={() => setPrivacyDialog("delete-confirmed")} /> },
     ...(backend().billing ? [{
       id: "plan", label: t("settings.refinedPlan"),
       content: <PlansPage />,
@@ -257,12 +255,8 @@ export default function RefinedSettings({ signedIn, guestAccount, avatar, initia
       content: <ChatHistorySettings history={backend().history} />,
     },
     {
-      id: "data", label: t("settings.refinedData"),
+      id: "data", label: t("settings.psContacts"),
       content: <>
-        <SettingsSection icon="export" title={t("settings.psYourData")} testId="data-export">
-          <SettingsRow icon={<SettingsGlyph name="export" />} label={t("settings.exportMyData")} detail={t("settings.psExportDetail")} testId="menu-export-data"
-            onClick={() => { onClose(); setPrivacyDialog("export"); }} />
-        </SettingsSection>
         <SettingsSection icon="contacts" title={t("settings.psContacts")} testId="data-contacts">
           <SettingsLinkRow icon={<SettingsGlyph name="plus" />} label={t("settings.addContact")} testId="menu-add-contact"
             href={sectionHref("add_contact", { palette: ui.palette, url: page.url, preservePanel: false })}
@@ -310,6 +304,5 @@ export default function RefinedSettings({ signedIn, guestAccount, avatar, initia
         </SettingsSection> : null}
       </>,
     },
-    { id: "delete", label: t("settings.groupDelete"), danger: true, onSelect: () => { onClose(); setPrivacyDialog("delete"); } },
     ]} />;
 }

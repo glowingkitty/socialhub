@@ -92,7 +92,8 @@ Boards: `R2Settings`, `PadSettings`, `MacSettings`, `WSettings`, `R2Privacy`, `P
 - It fills the screen; from 700 px one 560 px column; from 900 px, with a page open, the list with the
   tab bar on the left and the page in a rounded pane on the right.
 - A setting without a row on the boards is a row at the end of the page it belongs to (`INSIDE`):
-  Export and import in Storage and data, Request removal and About in Legal, Delete account in Account.
+  Contacts in Storage and data, Request removal and About in Legal. Account lists its own pages
+  (`inside: "account"`, [account-page.md](account-page.md)).
 - Values come from real state (`settings-values.tsx`). Unknown shows nothing.
 - Social networks are shown in one colour.
 - Prices, plan texts and fees change only with the owner's own yes.

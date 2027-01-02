@@ -4543,6 +4543,12 @@ proof (`frontend/tests/real/post-drafts.spec.ts`) covers the shared core path.
 
 ## Pending web changes
 
+- Settings → Account (1 January 2027, docs/specs/account-page.md): the page and its seven subpages (`RefinedAccountPages.swift`,
+  `RefinedAllowedPage.swift`, `AppModel+Account.swift`, kit `LiveAccount.swift`, `KeptData.swift`). Guests get no username and email.
+  Differences to the web, all allowed:
+  - Native: a Contacts row in "What you've allowed" (browsers have no such permission), and a second tap opens the system's settings.
+  - Platform convention: signing out and linking a device are two rows; the web has one that opens its account sheet.
+  - The saved file goes to the share sheet (Finder on the Mac) instead of the browser's downloads.
 - Refined post box (25 Dec 2026, behind `-SHLook refined`): text field with the mark for too much text, lines for
   place, time and linked items, network row, tool row, and the sheets "Add to your post", "Who can see it?", "Post
   later" and the place picker (`Features/Posts/PostBox*.swift`, `PostLaterSheet.swift`, `Common/PlaceChooser.swift`).

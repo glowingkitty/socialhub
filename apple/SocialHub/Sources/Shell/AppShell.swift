@@ -1056,8 +1056,8 @@ private struct ShellDialogLayers: View {
                     switch sheet {
                     case .export(let auto):
                         ExportSheet(auto: auto, close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } })
-                    case .delete:
-                        DeleteAccountSheet(close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } },
+                    case .delete(let confirmed):
+                        DeleteAccountSheet(confirmed: confirmed, close: { withAnimation(Motion.fade) { model.guest.privacySheet = nil } },
                                            exportFirst: { model.guest.privacySheet = .export(auto: true) })
                     }
                 }

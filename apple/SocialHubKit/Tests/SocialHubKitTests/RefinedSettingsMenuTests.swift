@@ -25,6 +25,10 @@ final class RefinedSettingsMenuTests: XCTestCase {
 
     func testPagesInsideOthersKeepTheirColourAndOrder() {
         XCTAssertEqual(RefinedSettingsMenu.inside(.account), [.delete])
+        // Account shows Delete account itself, under "Leave".
+        XCTAssertEqual(RefinedSettingsMenu.rows(.account), [])
+        XCTAssertTrue(AccountPage.allCases.contains(.delete))
+        XCTAssertEqual(RefinedSettingsMenu.rows(.legal), [.removal, .about])
         XCTAssertEqual(RefinedSettingsMenu.inside(.storage), [.data])
         XCTAssertEqual(RefinedSettingsMenu.inside(.legal), [.removal, .about])
         XCTAssertEqual(RefinedSettingsMenu.section(of: .delete), .you)

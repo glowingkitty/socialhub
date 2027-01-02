@@ -1259,6 +1259,7 @@ STATES.push(
 // GDPR (28 Nov 2026): the imprint page, the settings menu with the four legal links and "Your
 // data", and the export and delete dialogs. Native: PrivacyUITests (same state names).
 const openSettings = { click: 'button[aria-label="Open menu"]:visible, button[aria-label="Open settings"]:visible', waitFor: ".settings-groups" };
+const openRefinedSettings = { ...openSettings, waitFor: "[data-settings-group]" };
 const settingsGroup = (id, waitFor) => ({ click: `[data-settings-group="${id}"]`, waitFor: waitFor ?? `[data-settings-page="${id}"]` });
 STATES.push(
   { id: "legal-imprint", path: "/legal/imprint", devices: guestSocialDevices, explicit: true,
@@ -1281,6 +1282,12 @@ STATES.push(
     measure: [".settings-groups", ".settings-row", ".settings-row .settings-icon"] },
   { id: "settings-legal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("legal")],
     measure: [".settings-back", ".settings-title", ".menu-legal a"] },
+  // Settings → Account in the refined design (docs/specs/account-page.md; native RefinedAccountUITests).
+  { id: "refined-account", path: "/", query: { design: "refined" }, hash: "people", devices: composerDevices, fresh: true, explicit: true,
+    steps: [openRefinedSettings, settingsGroup("account")], measure: ["[data-account-section]", ".settings-row"] },
+  ...["username", "email", "download", "keep", "allowed", "ask", "delete"].map((page) => (
+    { id: `refined-account-${page}`, path: "/", query: { design: "refined" }, hash: "people", devices: composerDevices, fresh: true, explicit: true,
+      steps: [openRefinedSettings, settingsGroup("account"), settingsGroup(page)], measure: [".account-page", ".account-main", ".account-input"] })),
   // Settings → Billing (14 Dec 2026; the group id stays `plan` for Stripe's return URLs): the
   // demo's Plus on the launch promo, Free, the promo's last week, usage and the App Store case
   // (native PlansUITests); compare the current-plan card, usage and the tier limits.

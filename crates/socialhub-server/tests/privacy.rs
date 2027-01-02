@@ -7,8 +7,8 @@ use common::*;
 use serde_json::{json, Value};
 use socialhub_client_core::{contact_model::Edit, media::MemorySource, uid};
 
-/// Every (table, column) that can point at an identity. A new table that references
-/// `accounts` must be added here (the test fails if the schema has one that is not listed).
+/// Every (table, column) that can point at an identity and is empty after a deletion. A new
+/// column that names a person must be added here or, with a reason, to [`KEPT_COLUMNS`].
 const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("accounts", "id"),
     ("profile_pictures", "account_id"),
@@ -39,6 +39,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("events", "owner_id"),
     ("follow_edges", "peer_id"),
     ("login_sessions", "account_id"),
+    ("data_requests", "account_id"),
     ("passkeys", "account_id"),
     ("attachments", "owner_id"),
     ("connections", "owner_id"),
@@ -147,6 +148,300 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("community_history_grants", "account_id"),
     ("community_history_grants", "holder_account_id"),
     ("community_media_sends", "account_id"),
+    // No foreign key to accounts: nothing but `erase` removes these.
+    ("call_participants", "account_id"),
+    ("calls", "answered_by"),
+    ("chat_send_log", "destination_id"),
+    ("connection_scan_tickets", "issuer_id"),
+    ("media_ai_checks", "owner_id"),
+    ("scheduled_post_charges", "account_id"),
+    ("short_links", "target_id"),
+    ("username_holds", "account_id"),
+    ("former_emails", "account_id"),
+];
+
+/// Columns that can still name a person after their account is deleted, and why.
+const KEPT_COLUMNS: &[(&str, &str, &str)] = &[
+    (
+        "csam_reports",
+        "account_id",
+        "duty to report (Art. 18 DSA); until retain_until",
+    ),
+    ("csam_reports", "related_account_id", "as above"),
+    ("legal_holds", "account_id", "a valid order, until it ends"),
+    (
+        "legal_hold_preserved",
+        "account_id",
+        "a valid order, until it ends",
+    ),
+    (
+        "legal_hold_objects",
+        "account_id",
+        "a valid order, until it ends",
+    ),
+    (
+        "legal_holds",
+        "set_by",
+        "the operator, not a person using the app",
+    ),
+    (
+        "moderator_audit",
+        "account_id",
+        "who decided what and why, for complaints; at least a year",
+    ),
+    (
+        "reports",
+        "subject_id",
+        "reports about the person, until six months after the decision",
+    ),
+    (
+        "peer_removals",
+        "peer_id",
+        "tells connected people that the account is gone; 90 days",
+    ),
+    (
+        "email_verifications",
+        "email",
+        "erase deletes it by address; else gone after 10 minutes",
+    ),
+    ("accounts", "email", "goes with the row"),
+    ("data_requests", "email", "goes with the row"),
+    (
+        "former_emails",
+        "email_key",
+        "keyed hash; goes with the account",
+    ),
+    (
+        "removal_notices",
+        "email",
+        "a legal notice by anyone, not tied to an account; six months",
+    ),
+    (
+        "signup_allowed",
+        "email_key",
+        "keyed hash; erase deletes it by address",
+    ),
+    (
+        "moderation_holds",
+        "email_hash",
+        "keyed hash while a suspension runs",
+    ),
+];
+
+/// Every table with personal data and the export section that shows it.
+const EXPORTED: &[(&str, &str)] = &[
+    ("account_authenticators", "authenticator"),
+    ("account_backup_codes", "backup_codes"),
+    ("account_blocks", "blocks"),
+    ("account_device_gate", "new_device_protection"),
+    ("account_devices", "signed_in_devices"),
+    ("account_restrictions", "restrictions"),
+    ("accounts", "identity"),
+    ("alert_tokens", "alert_tokens"),
+    ("anonymous_daily_usage", "daily_usage"),
+    ("appeals", "appeals"),
+    ("attachments", "attachments"),
+    ("audience_epochs", "audiences"),
+    ("audience_links", "private_post_audience_links"),
+    ("billing_customers", "stripe_customer"),
+    ("billing_refs", "payment_references"),
+    ("billing_subscriptions", "subscriptions"),
+    ("call_participants", "call_participation"),
+    ("calls", "calls"),
+    ("chat_backup_coverage", "chat_backup_local_confirmation"),
+    ("chat_backups", "chat_backup"),
+    ("chat_blobs", "chat_backup"),
+    ("chat_deletions", "chat_deletions"),
+    ("chat_deliveries", "chat_deliveries_pending"),
+    ("chat_messages", "chat_messages_on_server"),
+    ("chat_mutes", "chat_mutes"),
+    ("chat_receipts", "chat_receipts"),
+    ("chat_send_log", "chat_send_log"),
+    ("communities", "communities_owned"),
+    ("community_channel_adds", "community_chats_joining"),
+    ("community_history_grants", "community_history_requests"),
+    ("community_join_requests", "community_join_requests"),
+    ("community_media_sends", "community_media_sent"),
+    ("community_members", "community_memberships"),
+    ("community_moderation_policies", "community_rules_set"),
+    ("connection_codes", "connection_codes"),
+    ("connection_requests", "connection_requests"),
+    ("connections", "connections"),
+    ("contact_invites", "contact_invites"),
+    ("conversation_members", "conversations"),
+    ("conversations", "conversations"),
+    ("crossposts", "crossposts"),
+    ("data_requests", "data_requests"),
+    ("device_packages", "devices"),
+    ("email_settings", "email_settings"),
+    ("encrypted_records", "encrypted_records"),
+    ("event_attendance", "event_attendance"),
+    ("event_checkins", "event_checkins"),
+    ("event_rsvps", "event_rsvps"),
+    ("event_settings", "event_settings"),
+    ("events", "events"),
+    ("follow_edges", "following"),
+    ("former_emails", "former_emails"),
+    ("group_invite_links", "group_invite_links_created"),
+    ("group_join_requests", "group_join_requests"),
+    ("history_transfers", "history_transfers"),
+    ("image_checks", "image_checks"),
+    ("interest_checks", "interest_checks"),
+    ("invite_links", "profile_link"),
+    ("item_notices", "item_notices"),
+    ("key_material_audit", "key_releases"),
+    ("link_chats", "link_chats_started"),
+    ("login_sessions", "sessions"),
+    ("media_acks", "media_acks"),
+    ("media_ai_checks", "ai_checks"),
+    ("media_devices", "media_devices"),
+    ("media_objects", "media"),
+    ("message_requests", "message_requests"),
+    ("moderation_notices", "moderation_notices"),
+    ("moderator_audit", "moderation_log"),
+    ("notification_keys", "notification_keys"),
+    ("notification_settings", "notification_settings"),
+    ("passkeys", "passkeys"),
+    ("peer_cards", "peer_cards_sent"),
+    ("peer_removals", "peer_removals"),
+    ("post_edit_history", "post_edit_history"),
+    ("post_hides", "hidden_posts"),
+    ("post_invites", "event_invites_received"),
+    ("post_likes", "likes"),
+    ("post_media", "posts"),
+    ("post_poll_votes", "poll_votes"),
+    ("post_share_links", "private_post_links"),
+    ("posts", "posts"),
+    ("previous_private_images", "previous_private_image"),
+    ("private_profiles", "private_profile"),
+    ("profile_images", "profile_images"),
+    ("profile_photo_questions", "photo_questions_answered"),
+    ("profile_picture_likes", "profile_picture_likes"),
+    ("profile_pictures", "profile_pictures"),
+    ("profile_verifications", "profile_verification"),
+    ("promo_grants", "launch_promo"),
+    ("push_subscriptions", "push_subscriptions"),
+    ("qr_redemptions", "qr_redemptions"),
+    ("qr_signing_keys", "qr_signing_keys"),
+    ("quota_prepaid", "quota_charged_ahead"),
+    ("quota_usage", "quota_usage"),
+    ("rejected_attempts", "rejected_attempts"),
+    ("rejected_posts", "rejected_posts"),
+    ("reminder_wakes", "reminder_wakes"),
+    ("reply_reminder_settings", "reply_reminders"),
+    ("reply_reminder_state", "reply_reminder_state"),
+    ("reports", "reports_filed"),
+    ("scheduled_messages", "scheduled_messages"),
+    ("scheduled_post_charges", "scheduled_post_charges"),
+    ("scheduled_post_creations", "scheduled_post_allowance"),
+    ("security_events", "security_alerts"),
+    ("short_links", "short_links"),
+    ("signup_allowed", "signup_approved"),
+    ("space_saves", "space_saves"),
+    ("spaces", "spaces"),
+    ("strikes", "strikes"),
+    ("username_holds", "former_usernames"),
+    ("voip_tokens", "voip_tokens"),
+];
+
+/// Every other table, and why it is not in the export. Say what it holds: "no personal data",
+/// or the reason (also give people the reason in `privacy::LEFT_OUT` when it is about them).
+const NOT_EXPORTED: &[(&str, &str)] = &[
+    // Keys and short-lived sign-in state.
+    (
+        "archive_grants",
+        "sealed chat keys; the chats are in 'decrypted'",
+    ),
+    (
+        "audience_grants",
+        "sealed post keys; the posts are in 'decrypted'",
+    ),
+    ("auth_throttle", "failed sign-ins behind a hash, one day"),
+    ("challenges", "sign-in challenges, minutes"),
+    ("connection_scan_tickets", "a scanned code, minutes"),
+    ("device_pairs", "pairing a device, 5 minutes"),
+    ("email_verifications", "login codes, 10 minutes"),
+    ("login_tickets", "second sign-in step, minutes"),
+    ("private_photo_attest_challenges", "app check, minutes"),
+    (
+        "private_photo_attest_keys",
+        "app check key; a copy would help fake it",
+    ),
+    ("revoked_sessions", "token hashes of deleted accounts"),
+    // Delivery state.
+    ("call_signals", "sealed call set-up, 2 minutes"),
+    (
+        "chat_media_retirement_recipients",
+        "which devices still fetch a file",
+    ),
+    ("chat_media_retirements", "files being removed"),
+    (
+        "like_pushes",
+        "sealed notification previews of a pending push",
+    ),
+    ("record_sync", "a counter for encrypted_records"),
+    // Safety and the law (LEFT_OUT).
+    ("csam_reports", "the law can forbid telling"),
+    (
+        "expired_post_report_receipts",
+        "keyed per reporter and post; no account in it",
+    ),
+    ("legal_hold_objects", "the law can forbid telling"),
+    ("legal_hold_preserved", "the law can forbid telling"),
+    ("legal_holds", "the law can forbid telling"),
+    ("moderation_holds", "only after an account is deleted"),
+    ("removal_notices", "the email address is not verified"),
+    ("diagnostic_reports", "stored without an account"),
+    // Parts of a row that is exported, or opaque ids without an account.
+    (
+        "ai_recheck_queue",
+        "a post waiting for its AI check, 7 days",
+    ),
+    (
+        "audio_moderation",
+        "the check of a public clip; its result is in posts.moderation",
+    ),
+    ("beta_csam_rechecks", "post id and hash for the abuse check"),
+    ("chat_blob_chunks", "chunk numbers of chat_blobs"),
+    ("chat_clears", "per chat, no person"),
+    ("chat_epochs", "chat keys' member list; see conversations"),
+    (
+        "chat_media_retirement_objects",
+        "ids of files being removed",
+    ),
+    ("community_meeting_places", "the address in spaces"),
+    ("event_index", "search copy of posts"),
+    ("media_chunks", "chunks of media_objects"),
+    ("object_deletions", "storage keys about to be deleted"),
+    ("post_tombstones", "deleted post ids, 30 days"),
+    (
+        "post_version_checks",
+        "check result per post version, in posts.moderation",
+    ),
+    ("project_index", "search copy of posts"),
+    // After a deletion.
+    ("account_tombstones", "ids of deleted accounts, 90 days"),
+    (
+        "billing_cancellations",
+        "subscription ids of deleted accounts until cancelled",
+    ),
+    ("deletion_log", "counts only"),
+    // No personal data.
+    ("billing_events", "ids of handled payment events"),
+    ("billing_sync", "no personal data"),
+    ("catalog_map_images", "no personal data"),
+    ("community_cloud_cost", "costs per community"),
+    ("community_cloud_quota", "counts per community"),
+    ("community_events", "public listings from other sites"),
+    ("community_spaces", "which place belongs to which community"),
+    ("conference_feeds", "no personal data"),
+    ("conferences", "no personal data"),
+    ("outbox", "ids of changed items, one day"),
+    ("promo_counters", "no personal data"),
+    ("provider_status", "no personal data"),
+    ("push_server_key", "the server's own key"),
+    ("space_photos", "licensed photos with their credits"),
+    ("transparency_counts", "yearly numbers"),
 ];
 
 fn table_exists(s: &System, table: &str) -> bool {
@@ -180,27 +475,67 @@ fn remaining(s: &System, id: &str) -> Vec<(String, i64)> {
     out
 }
 
-/// Every foreign key to `accounts` in the schema is covered by `IDENTITY_COLUMNS`.
-fn assert_inventory_complete(s: &System) {
-    let fks: Value = s.json(
-        "SELECT coalesce(json_agg(json_build_array(c.conrelid::regclass::text, a.attname)),'[]'::json)
-           FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
-          WHERE c.contype='f' AND c.confrelid='accounts'::regclass",
-    );
-    let mut missing = Vec::new();
-    for fk in fks.as_array().unwrap() {
-        let (table, column) = (fk[0].as_str().unwrap(), fk[1].as_str().unwrap());
-        let table = table.rsplit('.').next().unwrap();
-        if !IDENTITY_COLUMNS.contains(&(table, column)) {
-            missing.push(format!("{table}.{column}"));
+/// Every table is in the export or has a written reason why not, and every column that can name
+/// a person is emptied by a deletion or has a written reason why it stays.
+fn assert_inventory_complete(s: &System, server_export: &Value) {
+    let mut problems = Vec::new();
+    let tables: Vec<String> = serde_json::from_value(s.json(
+        "SELECT json_agg(tablename) FROM pg_tables WHERE schemaname=current_schema() AND tablename NOT LIKE '\\_sqlx%'",
+    ))
+    .unwrap();
+    for table in &tables {
+        let section = EXPORTED.iter().find(|(t, _)| t == table).map(|e| e.1);
+        let reason = NOT_EXPORTED.iter().find(|(t, _)| t == table).map(|e| e.1);
+        match (section, reason) {
+            (Some(name), None) if server_export.get(name).is_some() => {}
+            (Some(name), None) => problems.push(format!("{table}: no export section '{name}'")),
+            (None, Some(why)) if !why.is_empty() => {}
+            _ => problems.push(format!(
+                "{table}: add it to the export (EXPORTED) or say why not (NOT_EXPORTED)"
+            )),
         }
     }
-    missing.sort_unstable();
-    assert!(
-        missing.is_empty(),
-        "account references missing from the deletion test: {}",
-        missing.join(", ")
-    );
+    let columns: Vec<(String, String)> = serde_json::from_value(s.json(
+        "SELECT json_agg(json_build_array(table_name, column_name)) FROM (
+           SELECT c.table_name, c.column_name FROM information_schema.columns c
+             JOIN pg_tables t ON t.schemaname=c.table_schema AND t.tablename=c.table_name
+            WHERE c.table_schema=current_schema() AND c.column_name ~
+              '^(.*_?(account|owner|author|sender|recipient|destination|caller|issuer|subject|voter|reporter|holder|peer|blocker|blocked)_id|(set|ended|decided|created|answered)_by|email|email_(key|hash))$'
+           UNION
+           SELECT c.conrelid::regclass::text, a.attname::text FROM pg_constraint c
+             JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=ANY(c.conkey)
+            WHERE c.contype='f' AND c.confrelid='accounts'::regclass) x",
+    ))
+    .unwrap();
+    for (table, column) in &columns {
+        let table = table.rsplit('.').next().unwrap();
+        if !IDENTITY_COLUMNS.contains(&(table, column))
+            && !KEPT_COLUMNS.iter().any(|k| (k.0, k.1) == (table, column))
+        {
+            problems.push(format!(
+                "{table}.{column}: delete it in privacy::erase (IDENTITY_COLUMNS) or say why it stays (KEPT_COLUMNS)"
+            ));
+        }
+    }
+    problems.sort_unstable();
+    problems.dedup();
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// Tables that still contain `needle` anywhere in a row.
+fn tables_containing(s: &System, needle: &str) -> Vec<String> {
+    let tables: Vec<String> = serde_json::from_value(
+        s.json("SELECT json_agg(tablename ORDER BY tablename) FROM pg_tables WHERE schemaname=current_schema()"),
+    )
+    .unwrap();
+    tables
+        .into_iter()
+        .filter(|t| {
+            s.count(&format!(
+                "SELECT count(*) FROM {t} x WHERE strpos(x::text, '{needle}') > 0"
+            )) > 0
+        })
+        .collect()
 }
 
 fn mailbox_dir() -> std::path::PathBuf {
@@ -252,7 +587,6 @@ fn fails(r: anyhow::Result<Value>, detail: &str) {
 fn account_export_reauthenticated_deletion_and_what_others_keep() {
     let s = System::new();
     s.seed_space();
-    assert_inventory_complete(&s);
     let mut alice = s.user("alice", true);
     let mut bob = s.user("bob", true);
     let alice_id = id(&alice.account);
@@ -374,6 +708,46 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         )
         .unwrap();
 
+    // What only the server writes, or what has no foreign key: a plan, cross-posts, scheduled
+    // items, an invite, a group call of Bob's, short links and entries of the moderation log.
+    alice
+        .prepare_message_schedule(
+            &json!({"chat_id":bobs_chat,"text":"See you tomorrow","due_at":chrono::Utc::now()+chrono::Duration::hours(1)}),
+        )
+        .and_then(|p| alice.commit_message_schedule(p["id"].as_str().unwrap()))
+        .unwrap();
+    let planned = id(&alice.post("planned for later", "public", None).unwrap());
+    let (public_id, call, request) = (id(&public_post), uid(), uid());
+    let media_id = &media_ids[0];
+    s.sql(&format!(
+        "UPDATE posts SET status='scheduled', scheduled_at=now()+interval '3 days' WHERE id='{planned}';
+         INSERT INTO billing_customers(account_id,customer_id) VALUES('{alice_id}','cus_test');
+         INSERT INTO billing_refs(account_id,billing_ref) VALUES('{alice_id}','ref_test');
+         INSERT INTO billing_subscriptions(subscription_id,account_id,customer_id,source,plan,billing_interval,status,anchor,current_period_start,current_period_end)
+           VALUES('sub_test','{alice_id}','cus_test','stripe','plus','month','active',now(),now(),now()+interval '30 days'),
+                 ('apple_test','{alice_id}','','apple','plus','month','active',now(),now(),now()+interval '30 days');
+         INSERT INTO crossposts(post_id,author_id,channel_id,organization_id,service,label,mode,status,remote_url)
+           VALUES('{public_id}','{alice_id}','ch','org','mastodon','My channel','now','sent','https://example.org/1');
+         INSERT INTO username_holds(username,account_id,held_until) VALUES('alice_before','{alice_id}',now()+interval '90 days');
+         INSERT INTO former_emails(account_id,email_key) VALUES('{alice_id}','former-hash');
+         INSERT INTO contact_invites(token_hash,owner_id,expires_at) VALUES('secret-token-hash','{alice_id}',now()+interval '1 day');
+         INSERT INTO calls(id,conversation_id,caller_id,media,created_at,answered_at,answered_by) VALUES('{call}','{bobs_chat}','{bob_id}','audio',now(),now(),'{alice_id}');
+         INSERT INTO call_participants(call_id,account_id,participant,joined_at,seen_at) VALUES('{call}','{alice_id}','p1',now(),now());
+         INSERT INTO short_links(code,kind,target_id) VALUES('alicecode','profile','{alice_id}'),('seed-swap','event','{event}'),('garden','space','{space}');
+         INSERT INTO audio_moderation(object_id,post_ids) VALUES('{media_id}',ARRAY['{public_id}']);
+         INSERT INTO account_restrictions(account_id,note) VALUES('{alice_id}','internal note');
+         INSERT INTO moderator_audit(operator,action,target_kind,target_id,account_id,reason) VALUES
+           ('Operator Name','decide','post','{public_id}','{alice_id}','internal reason'),
+           ('Operator Name','decide','report','{request}','{alice_id}','internal reason'),
+           ('Operator Name','read_account','account','{alice_id}','{alice_id}',''),
+           ('Operator Name','legal_hold_set','account','{alice_id}','{alice_id}','order 1');
+         INSERT INTO reports(id,reporter_id,target_kind,target_id,subject_id,reason,evidence,status,decided_at) VALUES
+           ('{}','{bob_id}','post','{public_id}','{alice_id}','spam','{{}}','dismissed',now()),
+           ('{}','{bob_id}','profile','{alice_id}','{alice_id}','impersonation','{{}}','open',NULL),
+           ('{}','{bob_id}','message_request','{request}','{alice_id}','harassment','{{}}','dismissed',now());",
+        uid(), uid(), uid()
+    ));
+
     // Export: every category, decrypted where Alice holds the keys.
     let export = alice.export_server().unwrap();
     let server = &export["server"];
@@ -404,12 +778,40 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         "reports_filed",
         "reports_about_you",
         "metadata_kept",
+        "left_out",
     ] {
         assert!(server[section].is_array(), "export misses {section}");
     }
     assert_eq!(server["connections"][0]["peer_id"], bob_id);
-    // Three posts and the event (events are typed posts).
-    assert_eq!(server["posts"].as_array().unwrap().len(), 4);
+    assert_inventory_complete(&s, server);
+    assert_eq!(server["subscriptions"].as_array().unwrap().len(), 2);
+    assert_eq!(server["crossposts"][0]["channel"], "My channel");
+    assert_eq!(server["scheduled_messages"][0]["status"], "scheduled");
+    assert_eq!(server["contact_invites"][0]["used"], false);
+    assert_eq!(server["call_participation"][0]["call_id"], call);
+    // The moderation log shows the decision; reports only what can't name the reporter.
+    assert_eq!(server["moderation_log"].as_array().unwrap().len(), 1);
+    assert_eq!(server["moderation_log"][0]["action"], "decide");
+    assert_eq!(server["reports_about_you"].as_array().unwrap().len(), 1);
+    assert_eq!(server["reports_about_you"][0]["reason"], "spam");
+    for hidden in [
+        "Operator Name",
+        "internal reason",
+        "internal note",
+        "legal_hold_set",
+        "read_account",
+        "harassment",
+        "impersonation",
+        "secret-token-hash",
+        request.as_str(),
+    ] {
+        assert!(
+            !server.to_string().contains(hidden),
+            "the export shows {hidden}"
+        );
+    }
+    // Four posts and the event (events are typed posts).
+    assert_eq!(server["posts"].as_array().unwrap().len(), 5);
     assert!(server["posts"]
         .as_array()
         .unwrap()
@@ -421,6 +823,12 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
     assert!(decrypted["contacts"]
         .to_string()
         .contains("Dana from the garden"));
+    assert!(decrypted["scheduled_messages"]
+        .to_string()
+        .contains("See you tomorrow"));
+    assert!(decrypted["scheduled_posts"]
+        .to_string()
+        .contains("planned for later"));
     let texts = decrypted["posts"].to_string();
     for text in ["garden photos", "hello everyone", "only for people I met"] {
         assert!(texts.contains(text), "export misses post {text}");
@@ -482,12 +890,27 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
 
     // Every row, every object.
     assert_eq!(remaining(&s, &alice_id), Vec::<(String, i64)>::new());
+    assert_eq!(tables_containing(&s, &alice_email), Vec::<String>::new());
+    // Names she gave up are free again at once.
+    assert_eq!(tables_containing(&s, "alice_before"), Vec::<String>::new());
+    // Her id is left only where a reason is written down (KEPT_COLUMNS, docs/specs/privacy.md).
     assert_eq!(
-        s.count(&format!(
-            "SELECT count(*) FROM email_verifications WHERE email='{alice_email}'"
-        )),
-        0
+        tables_containing(&s, &alice_id),
+        [
+            "account_tombstones",
+            "moderator_audit",
+            "outbox",
+            "peer_removals",
+            "reports"
+        ]
     );
+    // Stripe is told to cancel; a plan bought from Apple can only be cancelled by its buyer.
+    assert_eq!(
+        s.json("SELECT json_agg(subscription_id) FROM billing_cancellations"),
+        json!(["sub_test"])
+    );
+    assert_eq!(s.count("SELECT count(*) FROM short_links"), 0);
+    assert_eq!(s.count("SELECT count(*) FROM audio_moderation"), 0);
     assert_eq!(
         s.count(&format!(
             "SELECT count(*) FROM media_chunks WHERE object_id IN ('{}')",
@@ -559,8 +982,6 @@ fn account_export_reauthenticated_deletion_and_what_others_keep() {
         )),
         1
     );
-    let _ = public_post;
-
     // Idempotent: running it again changes nothing and does not fail.
     let again = s
         .runtime
@@ -599,6 +1020,10 @@ fn guest_deletion_removes_the_device_identity() {
     let token = guest.token.as_str().unwrap().to_owned();
     guest.delete_account(&json!({})).unwrap();
     assert_eq!(remaining(&s, &guest_id), Vec::<(String, i64)>::new());
+    assert_eq!(
+        tables_containing(&s, &guest_id),
+        ["account_tombstones", "outbox", "peer_removals"]
+    );
     assert_eq!(
         s.request("GET", "/me", Some(&token), json!({})).status(),
         410
@@ -860,4 +1285,82 @@ fn approved_retention_limits_and_inactive_guests() {
         )),
         1
     );
+}
+
+/// Settings → Account → "Object, pause or ask" (docs/specs/data-requests-in-app.md): a person
+/// answers by email; the question is in the export and goes with the account.
+#[test]
+fn a_question_about_the_data_reaches_a_person_and_goes_with_the_account() {
+    let s = System::new();
+    let mut alice = s.user("alice_asks", true);
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("cli").unwrap();
+    let ask = |client: &mut Sdk, body: Value| {
+        client.call(
+            "POST",
+            "/me/data-requests",
+            Some(body),
+            std::collections::BTreeMap::new(),
+        )
+    };
+    let pause = json!({"kind":"pause","message":"Please pause suggestions."});
+    fail(
+        ask(&mut alice, json!({"kind":"shout","message":"Hello"})),
+        "invalid_data_request",
+    );
+    fail(
+        ask(&mut alice, json!({"kind":"pause","message":"  "})),
+        "invalid_data_request",
+    );
+    // A guest has no address with us, so the answer needs one.
+    fail(ask(&mut guest, pause.clone()), "invalid_email");
+    let request = id(&ask(&mut alice, pause.clone()).unwrap());
+    let reply_to = email(&s, "guest_reply");
+    ask(
+        &mut guest,
+        json!({"kind":"question","message":"What is stored?","email":reply_to}),
+    )
+    .unwrap();
+
+    let queue = s
+        .runtime
+        .block_on(socialhub_server::reports::queue(&s.state))
+        .unwrap();
+    let open: Vec<&Value> = queue
+        .iter()
+        .filter(|q| q["kind"] == "data_request")
+        .collect();
+    assert_eq!(open.len(), 2, "{queue:?}");
+    assert_eq!(open[0]["id"], request.as_str());
+    assert!(!open[0]["due_at"].is_null());
+    let decide = |id: &str, note: &str| {
+        s.runtime.block_on(socialhub_server::reports::decide(
+            &s.state, id, "allow", note,
+        ))
+    };
+    assert!(decide(&request, "").is_err(), "an answer needs words");
+    let note = format!("We paused suggestions for you ({request}).");
+    decide(&request, &note).unwrap();
+    let address = email(&s, "alice_asks");
+    let mails: Vec<Value> = std::fs::read_dir(mailbox_dir())
+        .unwrap()
+        .flatten()
+        .filter_map(|f| serde_json::from_slice(&std::fs::read(f.path()).ok()?).ok())
+        .filter(|m: &Value| m["body"].as_str().is_some_and(|b| b.contains(&note)))
+        .collect();
+    assert_eq!(mails.len(), 1);
+    assert_eq!(mails[0]["email"], address);
+
+    // Six months after the answer it is gone; an open one stays.
+    s.sql("UPDATE data_requests SET answered_at=now()-interval '184 days' WHERE status='answered'");
+    s.maintain();
+    assert_eq!(s.count("SELECT count(*) FROM data_requests"), 1);
+    s.runtime
+        .block_on(socialhub_server::privacy::erase(
+            &s.state,
+            &id(&guest.account),
+        ))
+        .unwrap();
+    assert_eq!(s.count("SELECT count(*) FROM data_requests"), 0);
 }

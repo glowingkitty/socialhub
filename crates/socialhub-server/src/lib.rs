@@ -1,4 +1,5 @@
 pub mod about_story;
+pub mod account_changes;
 pub mod account_security;
 pub mod ai_detect;
 pub mod ai_recheck;
@@ -26,6 +27,7 @@ mod contact_discovery;
 pub mod crosspost;
 pub mod csam;
 mod csam_video;
+pub mod data_requests;
 pub mod diagnostic_reports;
 pub mod directory;
 pub mod email;
@@ -135,6 +137,7 @@ pub fn app(state: AppState) -> Router {
         .merge(catalog_map_images::router())
         .merge(reports::router())
         .merge(notices::router())
+        .merge(data_requests::router())
         .merge(strikes::router())
         .merge(quota::router())
         .merge(profile_images::router())
@@ -157,6 +160,7 @@ pub fn app(state: AppState) -> Router {
         .merge(login::router())
         .merge(privacy::router())
         .merge(account_security::router())
+        .merge(account_changes::router())
         .merge(i18n::router())
         .merge(email::optional::router())
         .fallback_service(

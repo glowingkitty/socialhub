@@ -188,6 +188,21 @@ final class LivePrivacyTests: XCTestCase {
         XCTAssertNil(LocalProfileStore(defaults: defaults).consent)
     }
 
+    /// A guest's server identity is made in the background: the export and the deletion ask the core.
+    func testAGuestOnlineSinceTheLastLookIsDeletedOnTheServerToo() async throws {
+        let bridge = FakeBridge(), journal = MemoryJournalStore(), keys = MemoryMasterKeyStore()
+        let defaults = UserDefaults(suiteName: "privacy-\(UUID().uuidString)")!
+        let live = session(bridge, journal: journal, keys: keys, defaults: defaults)
+        live.adopt(CoreStatus(["signed_in": true, "anonymous": true, "guest_online": false]))
+        await live.finishBackgroundWork()
+        XCTAssertFalse(live.hasServerIdentity)
+        bridge.stubs["status"] = ["signed_in": true, "anonymous": true, "guest_online": true]
+        let online = await live.checkServerIdentity()
+        XCTAssertTrue(online)
+        try await live.deleteAccount(nil)
+        XCTAssertNotNil(bridge.args(of: "delete_account"))
+    }
+
     func testDeletedElsewhereTellsTheAppToWipe() async throws {
         let bridge = FakeBridge(), journal = MemoryJournalStore(), keys = MemoryMasterKeyStore()
         let defaults = UserDefaults(suiteName: "privacy-\(UUID().uuidString)")!

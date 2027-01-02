@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { knowButton, removeChoice } from '../person';
 import { MAILBOX, account, cliDevice, dismissPlanWelcomeWhenShown, fillPrivateName, logIn, opened, signUp, signedInMarker, startSignUp } from './backend';
-import { openDeleteAccount } from '../settings';
+import { confirmDeletion } from '../settings';
 import { editAbout } from './own-about';
 import { mockPrivatePhotoChecker } from './profile-photo-fixture';
 
@@ -439,10 +439,8 @@ test('their account deleted: nothing private of theirs is left @phone', async ({
   test.setTimeout(480_000);
   const { friend, context, places, privateIn, other } = await twoWhoMet(page, browser, true);
   try {
-    await openDeleteAccount(friend);
+    await confirmDeletion(friend, 'account');
     const dialog = friend.getByRole('dialog', { name: 'Delete account' });
-    await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
-    await dialog.getByRole('button', { name: 'Continue' }).click();
     await dialog.getByRole('radio', { name: 'Code by email' }).check();
     await dialog.getByRole('button', { name: /Send a code to/ }).click();
     const code = () => readdirSync(MAILBOX).filter((file) => file.startsWith('delete-code-'))

@@ -390,6 +390,7 @@ pub enum Code {
     Recovery,
     Security,
     Delete,
+    NewEmail,
 }
 
 /// The 6-digit code emails (10 minutes, single use).
@@ -401,6 +402,7 @@ pub fn code(lang: &str, product: &str, kind: Code, code: &str) -> Email {
         Code::Recovery => ("codeRecovery", "email.footerIgnore"),
         Code::Security => ("codeSecurity", "email.codeSecurityFooter"),
         Code::Delete => ("codeDelete", "email.codeDeleteFooter"),
+        Code::NewEmail => ("codeNewEmail", "email.footerIgnore"),
     };
     let args = [("product", product)];
     let m = |part: &str| t(lang, &format!("email.{name}{part}"), &args);

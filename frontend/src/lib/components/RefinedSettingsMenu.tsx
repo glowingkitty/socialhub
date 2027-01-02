@@ -17,8 +17,10 @@ import "./RefinedSettingsMenu.css";
 export interface RefinedSettingsGroup {
   id: string;
   label: string;
-  /** The group's page. */
-  content?: ReactNode;
+  /** The group's page; a function gets `open` for the pages inside it, and `back`. */
+  content?: ReactNode | ((go: { open: (page: string) => void; back: () => void }) => ReactNode);
+  /** A page opened from this group's own rows; it has no row of its own here. */
+  inside?: string;
   /** A row that acts at once instead of opening a page (Learn more, Delete account). */
   onSelect?: () => void;
   danger?: boolean;
@@ -35,14 +37,14 @@ const SECTIONS: { id: Section; title: () => string; groups: string[] }[] = [
   { id: "help", title: () => t("settings.refinedHelp"), groups: ["learn-more", "report-problem", "legal"] },
 ];
 /** Not on the boards: a row at the end of this group's page. */
-export const INSIDE: Record<string, string> = { delete: "account", data: "storage", removal: "legal", about: "legal" };
+export const INSIDE: Record<string, string> = { data: "storage", removal: "legal", about: "legal" };
 const ICONS: Record<string, LucideName> = {
   account: "user-round", plan: "credit-card", connected: "share-2", privacy: "lock", security: "shield-check", notifications: "bell",
   appearance: "palette", ai: "sparkles", storage: "hard-drive", backups: "archive-restore", "report-problem": "life-buoy", legal: "scale", "learn-more": "circle-help",
-  delete: "trash-2", data: "arrow-up-down", removal: "flag", about: "circle-help",
+  delete: "trash-2", data: "contact", removal: "flag", about: "circle-help",
 };
-const parentOf = (id: string) => INSIDE[id];
-const sectionOf = (id: string): Section => SECTIONS.find(({ groups }) => groups.includes(parentOf(id) ?? id))?.id ?? "help";
+const parentOf = (group: RefinedSettingsGroup) => group.inside ?? INSIDE[group.id];
+const sectionOf = (id: string): Section => SECTIONS.find(({ groups }) => groups.includes(id))?.id ?? "help";
 const hue = (section: Section) => ({ "--settings-hue": `var(--settings-${section})` }) as CSSProperties;
 
 export default function RefinedSettingsMenu({ groups, onClose, className = "", initialOpen = null, me }: {
@@ -51,7 +53,7 @@ export default function RefinedSettingsMenu({ groups, onClose, className = "", i
   const [open, setOpen] = useState<string | null>(initialOpen);
   const values = useSettingsValues();
   const current = groups.find((group) => group.id === open && group.content);
-  const parent = current && groups.find((group) => group.id === parentOf(current.id));
+  const parent = current && groups.find((group) => group.id === parentOf(current));
   const root = useRef<HTMLDivElement>(null), page = useRef<HTMLDivElement>(null);
   const lastRow = useRef<string | null>(null);
   const back = () => { lastRow.current = open; setOpen(parent?.id ?? null); };
@@ -73,7 +75,7 @@ export default function RefinedSettingsMenu({ groups, onClose, className = "", i
         onClick={() => { if (group.onSelect) group.onSelect(); else setOpen(group.id); }} />
     </li>)}
   </ul>;
-  const nested = current ? groups.filter((group) => parentOf(group.id) === current.id) : [];
+  const nested = current ? groups.filter((group) => !group.inside && parentOf(group) === current.id) : [];
 
   return (
     <div ref={root} className={`settings-menu refined-settings ${className}`} role="dialog" aria-label={t("settings.title")}
@@ -109,7 +111,7 @@ export default function RefinedSettingsMenu({ groups, onClose, className = "", i
           })}
         </div>
       </div>
-      {current ? <div ref={page} className="refined-settings-pane" style={hue(sectionOf(current.id))}>
+      {current ? <div ref={page} className="refined-settings-pane" style={hue(sectionOf((parent ?? current).id))}>
         <div className="refined-settings-column">
           <div className="refined-settings-head">
             <RoundButton icon="chevron-left" size={48} iconSize={24} className="settings-back" onClick={back}
@@ -117,7 +119,7 @@ export default function RefinedSettingsMenu({ groups, onClose, className = "", i
             <h2>{current.label}</h2>
           </div>
           <div className="settings-page" role="group" aria-label={current.label} data-settings-page={current.id} data-component="SettingsMenu">
-            {current.content}
+            {typeof current.content === "function" ? current.content({ open: setOpen, back }) : current.content}
             {nested.length ? rows(nested) : null}
           </div>
         </div>

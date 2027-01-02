@@ -42,7 +42,15 @@ public enum DeleteReauth: Sendable, Equatable {
 
 extension LiveSession {
     /// A server identity exists on this device (an account, or a guest that went online).
-    public var hasServerIdentity: Bool { status?.signedIn == true && (status?.anonymous == false || status?.guestOnline == true) }
+    /// The last known answer, for texts; ask `checkServerIdentity` before acting on it.
+    public var hasServerIdentity: Bool { status?.hasServerIdentity == true }
+
+    /// Asks the core: a guest gets a server identity in the background, and an export or a deletion
+    /// that trusted the older answer would leave out what the server holds.
+    public func checkServerIdentity() async -> Bool {
+        guard status?.signedIn == true else { return false }
+        return (try? await refreshStatus())?.hasServerIdentity ?? hasServerIdentity
+    }
 
     /// What the server holds, decrypted here (`{server, decrypted, deleted_peers}`).
     public func exportServer() async throws -> JSONValue { try await call("export_server") }
@@ -53,7 +61,7 @@ extension LiveSession {
     }
 
     public func deleteOptions() async throws -> DeleteOptions {
-        guard hasServerIdentity else { return .guestOnly }
+        guard await checkServerIdentity() else { return .guestOnly }
         return DeleteOptions(try await call("delete_options"))
     }
 
@@ -65,7 +73,7 @@ extension LiveSession {
     /// Deletes the identity on the server (accounts re-authenticate) and forgets it here. The app
     /// then wipes the device's files, settings and keychain item.
     public func deleteAccount(_ reauth: DeleteReauth?) async throws {
-        if hasServerIdentity {
+        if await checkServerIdentity() {
             try await call("delete_account", reauth?.json ?? [:])
         } else if status?.signedIn == true {
             // A guest that never went online: drop its journal and keychain key (sign_out does).
