@@ -91,7 +91,7 @@ final class ScanChatsTests: XCTestCase {
         XCTAssertEqual(ScanChats.load(prefs, now: now.addingTimeInterval(601))["acct:p9"]?.text, "Hello")
         XCTAssertTrue(ScanChats.load(prefs, now: now.addingTimeInterval(31 * 86_400)).isEmpty)
 
-        let code = try XCTUnwrap(ConnectionQR.parse("https://example.org/connect#c=" + "v2.1." + String(repeating: "a", count: 150)))
+        let code = try XCTUnwrap(ConnectionQR.parse("v2.1." + String(repeating: "a", count: 150)))
         let again = ScannedConnection(code: code, ticket: "new-ticket", peer: ["id": "p9"], hasSharedProfile: false, personId: "acct:p9",
                                       prefill: .init(personId: "acct:p9", name: "Lena", draft: ContactDraft()))
         ScanChats.remember(again, in: &waiting, now: now)
