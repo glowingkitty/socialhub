@@ -114,5 +114,6 @@
   "subscriptionOfAnotherAccount": "Dieses App-Store-Abo gehört zu einem anderen Konto.",
   "invalidBackupCode": "Dieser Ersatzcode ist ungültig oder wurde schon verwendet.",
   "resetExpired": "Das Zurücksetzen ist abgelaufen oder deine Sicherheitseinstellungen wurden geändert. Fordere einen neuen E-Mail-Code an.",
-  "noRecoveryPasskey": "Dieses Konto hat keinen Passkey für die Wiederherstellung. Versuche es mit einem Wiederherstellungsschlüssel oder Ersatzcode."
+  "noRecoveryPasskey": "Dieses Konto hat keinen Passkey für die Wiederherstellung. Versuche es mit einem Wiederherstellungsschlüssel oder Ersatzcode.",
+  "dailyFilesLimit": "Für heute ist Schluss: Gäste senden bis zu 100 MB Dateien am Tag. Morgen kannst du wieder welche senden."
 }

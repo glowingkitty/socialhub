@@ -110,7 +110,7 @@ import LinkChatTop from "#lib/components/LinkChatTop";
 import { askedToMeet, incomingMetRequest } from "#lib/link-chats";
 import { pollSocial } from "#lib/social";
 import { useGuestAccount } from "#lib/backend/guest";
-import { loadPlanLimits, planLimits } from "#lib/plan-limits";
+import { loadPlanLimits, planLimits, sendsFilesAsGuest } from "#lib/plan-limits";
 import { GroupInvite } from "#lib/components/GroupInviteLink";
 import { canCreateGroups, canStartGroups, groupMax, startGroupMax, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
@@ -118,6 +118,8 @@ import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { makeDocumentPreview } from "#lib/document-preview";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
+import { fitToPlan } from "#lib/file-limit";
+import { VideoCanceled } from "#lib/post-video";
 import { transcribeHere } from "#lib/voice-transcripts";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
@@ -202,7 +204,7 @@ export default function ChatsPage({
   const guestAccount = useGuestAccount();
   // What the plan allows, before somebody starts or fills a group.
   useEffect(() => { void loadPlanLimits(); }, [guestAccount]);
-  const signupForFiles = guestAccount ? () => guestAccount("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
+  const signupForFiles = guestAccount && !sendsFilesAsGuest() ? () => guestAccount("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
   const [joinedCommunities, setJoinedCommunities] = useState<{ id: string; title: string }[]>([]);
@@ -641,12 +643,11 @@ export default function ChatsPage({
         const result = await makeDocumentPreview(item.file, item.filename, item.mime, true).catch(() => undefined);
         if (result) Object.assign(item, result);
       }
-      items = [...visual, ...fileItems];
+      items = await fitToPlan([...visual, ...fileItems]);
     } catch (error) {
       if (!chat.messages.some(({ id }) => id === pending.id)) return;
       removePending(chat, pending);
-
-      notify(friendlyError(error, t("chats.mediaPrepareError")));
+      if (!(error instanceof VideoCanceled)) notify(friendlyError(error, t("chats.mediaPrepareError")));
       throw error;
     }
     if (!chat.messages.some(({ id }) => id === pending.id)) return;

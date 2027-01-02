@@ -14,8 +14,14 @@ export interface PlanLimits {
   groupMembers?: number;
   /** The same with Plus. */
   plusGroupMembers?: number;
+  /** Largest file they may send in a chat; without it guests send none. */
+  fileBytes?: number;
+  plusFileBytes?: number;
 }
 export const planLimits = observable<{ value: PlanLimits }>({ value: {} });
+
+/** Guests send files where the plans allow it. */
+export const sendsFilesAsGuest = () => !!planLimits.value.fileBytes;
 
 export async function loadPlanLimits() {
   if (!GUEST_PLUS) return;

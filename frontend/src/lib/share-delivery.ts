@@ -1,3 +1,4 @@
+import { fitToPlan } from "./file-limit";
 import { backend, REAL_BACKEND } from "./backend";
 import { prepareChatFile, type PreparedChatFile } from "./chat-files";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem } from "./chat-media";
@@ -14,9 +15,9 @@ export function createShareDelivery(share: IncomingShare) {
   let prepared: ChatItem[] | undefined;
   const remaining = new Map<string, Part[]>();
 
-  return async (chat: Conversation, message: string, voice: PreparedChatFile | undefined, guest: boolean) => {
+  return async (chat: Conversation, message: string, voice: PreparedChatFile | undefined, filesLocked: boolean) => {
     if (!demo.conversations.includes(chat) || chat.archived || chat.request || chat.enrolling || chat.group?.pending) throw new Error("chat_unavailable");
-    if (guest && (share.files.length || voice)) throw new Error("guest_text_only");
+    if (filesLocked && (share.files.length || voice)) throw new Error("guest_text_only");
     const remote = backend().chats;
     if (REAL_BACKEND && !remote) throw new Error("chat_unavailable");
 
@@ -29,7 +30,7 @@ export function createShareDelivery(share: IncomingShare) {
           const preview = await makeDocumentPreview(item.file, item.filename, item.mime, true).catch(() => undefined);
           if (preview) Object.assign(item, preview);
         }
-        prepared = [...await prepareChatMedia(files.filter(isChatMediaFile)), ...attachments];
+        prepared = await fitToPlan([...await prepareChatMedia(files.filter(isChatMediaFile)), ...attachments]);
       }
       const { text, link } = chatShareParts(share, message, prepared.length > 0);
       parts = [];

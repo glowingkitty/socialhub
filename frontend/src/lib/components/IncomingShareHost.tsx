@@ -1,3 +1,4 @@
+import { loadPlanLimits, sendsFilesAsGuest } from "#lib/plan-limits";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { chatActivity } from "#lib/chat-actions";
 import { groupAvatar } from "#lib/group-chats";
@@ -55,6 +56,7 @@ export default function IncomingShareHost() {
       if (!found) notify(t("shareIn.expired"));
       else if (isEmptyShare(found)) notify(t("shareIn.unsupported"));
       else {
+        void loadPlanLimits();
         setShare(found);
         setStep("choose");
       }
@@ -89,12 +91,12 @@ export default function IncomingShareHost() {
   return (
     <ShareIncomingSheet share={share} targets={targets} onClose={close}
       onPost={() => { if (!needsUpgrade("post")) setStep("post"); }} onEvent={() => setStep("event")}
-      guest={guest} onChat={async (chatIds, message, voice) => {
+      guest={guest} filesLocked={guest && !sendsFilesAsGuest()} onChat={async (chatIds, message, voice) => {
         const failed = await deliverToChats(chatIds, {
           find: (chatId) => demo.conversations.find(({ id }) => id === chatId),
           ready: async (chat) => await backend().chats?.ready?.(chat.id) ?? true,
           deliver: async (chat) => {
-            await delivery(chat, message, voice, guest);
+            await delivery(chat, message, voice, guest && !sendsFilesAsGuest());
             notify(t("shareIn.sentTo", { name: chat.title }));
           },
         });

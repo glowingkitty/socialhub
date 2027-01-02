@@ -1,3 +1,4 @@
+import { sendsFilesAsGuest } from "../plan-limits";
 import { lookDue } from "../chat-enrolment";
 import { windowOf, type CheckinAudience, type CheckinSettings, type PeerSpaceCheckin, type SpaceCheckin } from "../checkins";
 import { devicePause, isDevicePaused, setDevicePaused } from "../device-pause";
@@ -3220,12 +3221,13 @@ const realBackend: Backend = {
   ensureIdentity: ensureGuestIdentity,
   readAiProvenance: (file, signal) =>
     core<import("./media-provenance").AiProvenance | undefined>("media_provenance", { file }, undefined, { signal }),
-  canAttachFiles: () => session.phase === "signed_in",
+  canAttachFiles: () => session.phase === "signed_in" || (withCore() && sendsFilesAsGuest()),
   canCreateGroups: () => session.phase === "signed_in",
   async planLimits() {
     if (!withCore()) return {};
-    const limits = await core<{ free?: boolean; group_members?: number; plus?: { group_members?: number } }>("my_limits");
-    return { free: limits.free, groupMembers: limits.group_members, plusGroupMembers: limits.plus?.group_members };
+    const limits = await core<{ free?: boolean; group_members?: number; file_bytes?: number; plus?: { group_members?: number; file_bytes?: number } }>("my_limits");
+    return { free: limits.free, groupMembers: limits.group_members, plusGroupMembers: limits.plus?.group_members,
+      fileBytes: limits.file_bytes, plusFileBytes: limits.plus?.file_bytes };
   },
   profileImages,
   profilePictures,

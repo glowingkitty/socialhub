@@ -27,6 +27,8 @@ interface Props {
   /** Send to a chat with the optional message and voice message. */
   onChat: (chatIds: string[], message: string, voice?: PreparedChatFile) => string[] | void | Promise<string[] | void>;
   guest?: boolean;
+  /** Guests send files only where the plans allow it. */
+  filesLocked?: boolean;
   onPost: () => void;
   onEvent: () => void;
 }
@@ -88,7 +90,7 @@ function ShareFilePreview({ entry }: { entry: IncomingShare["files"][number] }) 
  * Send stay at the bottom), a new post, or a new event from a link
  * (docs/specs/share-extension.md). Apple: apple/SocialHub/Sources/Features/Share/ShareSheetView.swift.
  */
-export default function ShareIncomingSheet({ share, targets, suggestedChat, onClose, onChat, onPost, onEvent, guest }: Props) {
+export default function ShareIncomingSheet({ share, targets, suggestedChat, onClose, onChat, onPost, onEvent, guest, filesLocked }: Props) {
   const canCreateEvent = !guest && allowsEvent(share);
   const eventPage = canCreateEvent && isEventPage(share.url);
   const [query, setQuery] = useState("");
@@ -99,7 +101,7 @@ export default function ShareIncomingSheet({ share, targets, suggestedChat, onCl
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const blocked = share.files.map(shareFileError).find(Boolean)
-    ?? (guest && share.files.length ? t("chats.attachLockedGuest") : undefined);
+    ?? (filesLocked && share.files.length ? t("chats.attachLockedGuest") : undefined);
   const list = shareList(targets, query);
   const voices = useVoice();
   const recording = voiceRecordingFromSheet.current && voices.live?.chatId === chosen[0] ? voices.live : undefined;

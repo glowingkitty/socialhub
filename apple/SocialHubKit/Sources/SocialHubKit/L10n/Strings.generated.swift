@@ -2107,6 +2107,8 @@ extension L10n {
         public static func fileGone(file: String) -> String { L10n.format("chats.fileGone", "“%1$@” isn’t on the server any more. Open it on your phone.", [L10n.Arg.string(file)]) }
         /// File: {file}
         public static func fileNamed(file: String) -> String { L10n.format("chats.fileNamed", "File: %1$@", [L10n.Arg.string(file)]) }
+        /// This file is {size}. You can send files of up to {max}.
+        public static func fileOverLimit(size: String, max: String) -> String { L10n.format("chats.fileOverLimit", "This file is %1$@. You can send files of up to %2$@.", [L10n.Arg.string(size), L10n.Arg.string(max)]) }
         /// Requested “{file}” from your other device. Try again once it’s there.
         public static func fileRequested(file: String) -> String { L10n.format("chats.fileRequested", "Requested “%1$@” from your other device. Try again once it’s there.", [L10n.Arg.string(file)]) }
         /// “{file}” is {size}. Files can be up to 100 MB.
@@ -2181,6 +2183,22 @@ extension L10n {
         public static var keepFor1m: String { L10n.string("chats.keepFor1m", "Keep for 1 minute after opening") }
         /// Kept in the chat
         public static var keptInChat: String { L10n.string("chats.keptInChat", "Kept in the chat") }
+        /// Don’t send it
+        public static var limitFileLeave: String { L10n.string("chats.limitFileLeave", "Don’t send it") }
+        /// It has {size}. Guests send up to {max}.
+        public static func limitFileNote(size: String, max: String) -> String { L10n.format("chats.limitFileNote", "It has %1$@. Guests send up to %2$@.", [L10n.Arg.string(size), L10n.Arg.string(max)]) }
+        /// Up to {max} with Plus
+        public static func limitFilePlus(max: String) -> String { L10n.format("chats.limitFilePlus", "Up to %1$@ with Plus", [L10n.Arg.string(max)]) }
+        /// Each photo, video or file.
+        public static var limitFilePlusNote: String { L10n.string("chats.limitFilePlusNote", "Each photo, video or file.") }
+        /// This file is too big
+        public static var limitFileTitle: String { L10n.string("chats.limitFileTitle", "This file is too big") }
+        /// Send a smaller version
+        public static var limitSmaller: String { L10n.string("chats.limitSmaller", "Send a smaller version") }
+        /// About {size}, still sharp on most screens.
+        public static func limitSmallerNote(size: String) -> String { L10n.format("chats.limitSmallerNote", "About %1$@, still sharp on most screens.", [L10n.Arg.string(size)]) }
+        /// This video is too big
+        public static var limitVideoTitle: String { L10n.string("chats.limitVideoTitle", "This video is too big") }
         /// Add link preview
         public static var linkPreviewAdd: String { L10n.string("chats.linkPreviewAdd", "Add link preview") }
         /// Loading link preview…
@@ -3840,6 +3858,8 @@ extension L10n {
         public static var creatorStaysAdmin: String { L10n.string("errors.creatorStaysAdmin", "The person who created the group stays an admin.") }
         /// You’ve made a lot of new connections today. Try again tomorrow.
         public static var dailyConnectionLimit: String { L10n.string("errors.dailyConnectionLimit", "You’ve made a lot of new connections today. Try again tomorrow.") }
+        /// That’s all for today: guests send up to 100 MB of files a day. You can send more tomorrow.
+        public static var dailyFilesLimit: String { L10n.string("errors.dailyFilesLimit", "That’s all for today: guests send up to 100 MB of files a day. You can send more tomorrow.") }
         /// This device is still being added to this chat. It happens by itself when the other person or another of your devices opens SocialHub; then send again.
         public static var deviceEnrollmentPending: String { L10n.string("errors.deviceEnrollmentPending", "This device is still being added to this chat. It happens by itself when the other person or another of your devices opens SocialHub; then send again.") }
         /// Documents can be up to 10 MB.
