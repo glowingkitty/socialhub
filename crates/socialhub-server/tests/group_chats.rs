@@ -438,8 +438,11 @@ fn a_groups_size_follows_the_plan_of_whoever_started_it() {
         alice.create_group("Too many", &others[..2], None),
         "group_full",
     );
+    assert_eq!(alice.my_limits().unwrap()["group_members"], 2);
     plan("plus");
+    assert_eq!(alice.my_limits().unwrap()["group_members"], 4);
     let chat = alice.create_group("Three", &others[..2], None).unwrap();
+    assert_eq!(alice.group_info(&chat).unwrap()["capacity"], 4);
     bob.sync_chat(&chat).unwrap();
     // Plus ends: nobody is removed and everybody can write; the group only can't grow.
     plan("free");
@@ -456,6 +459,20 @@ fn a_groups_size_follows_the_plan_of_whoever_started_it() {
     // The refused try used up his key package; his device offers a new one when it syncs.
     dave.publish_device().unwrap();
     alice.group_add(&chat, &others[2..]).unwrap();
+
+    // A guest starts a small group with somebody they met, and no larger one.
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("web").unwrap();
+    connect(&mut alice, &mut guest);
+    guest.publish_device().unwrap();
+    alice.publish_device().unwrap();
+    let chat = guest
+        .create_group("Neighbours", std::slice::from_ref(&alice_id), None)
+        .unwrap();
+    assert_eq!(guest.group_info(&chat).unwrap()["capacity"], 2);
+    alice.sync_chat(&chat).unwrap();
+    alice.send_chat(&chat, "hello").unwrap();
 }
 
 #[test]

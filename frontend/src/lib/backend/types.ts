@@ -861,6 +861,8 @@ export interface Backend {
   canAttachFiles?: () => boolean;
   /** Creating group chats is for accounts only; guests join groups they are added to. */
   canCreateGroups?: () => boolean;
+  /** What this person's plan allows, guests included. */
+  planLimits?: () => Promise<import("../plan-limits").PlanLimits>;
   /** Global availability of a username for signup, with free alternatives. */
   checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
   /** Removal requests (DSA Art. 16): anyone, no account needed. */

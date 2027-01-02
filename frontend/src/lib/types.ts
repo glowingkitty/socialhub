@@ -236,7 +236,7 @@ export interface Message { place?: import("./chat-place").ChatPlace; /** A post,
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.
  */
-export interface GroupMeta { name: string; photo?: string; photoAi?: boolean; admins: string[]; creatorId: string; /** This device waits for another device or an admin to add it. */ pending?: boolean; /** Demo only: the group's invite link (accounts: from the core). */ joinRequests?: import("./group-invite").GroupJoinRequest[];
+export interface GroupMeta { name: string; photo?: string; photoAi?: boolean; admins: string[]; creatorId: string; /** Most members, you included, where that follows a plan. */ capacity?: number; /** This device waits for another device or an admin to add it. */ pending?: boolean; /** Demo only: the group's invite link (accounts: from the core). */ joinRequests?: import("./group-invite").GroupJoinRequest[];
   inviteLink?: import("./group-invite").GroupInviteLink }
 /**
  * Delivered and read receipts of a live chat (docs/specs/chat-receipts.md): per other member how

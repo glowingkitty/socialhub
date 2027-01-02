@@ -12,7 +12,7 @@ import type { SecurityDevice } from "#lib/backend/types";
 import { money, type BillingStatus } from "#lib/billing";
 import { setDevicePaused } from "#lib/device-pause";
 import { GUEST_PLUS } from "#lib/guest-plus";
-import { leaveForPayment } from "#lib/plus-signup";
+import { payForPlus } from "#lib/plus-payment";
 import { useStore } from "#lib/store";
 import { MainButton } from "./ActionRow";
 import BottomSheet from "./BottomSheet";
@@ -69,12 +69,6 @@ export default function PlusEndedSheet({ devices, hadPlus, price, busy, error, o
       </li>)}</ul>
       <button type="button" className="keep-safe-later" disabled={busy} onClick={onClose}>{t("onboarding.notNow")}</button>
     </div>} />;
-}
-
-async function payForPlus() {
-  const { url } = await backend().billing!.checkout("plus", "month");
-  leaveForPayment();
-  window.location.assign(url);
 }
 
 /** Asks once per start while the account has no plan and several devices are in use. */

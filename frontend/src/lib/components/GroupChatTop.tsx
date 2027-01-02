@@ -15,17 +15,19 @@ import "./GroupChatTop.css";
 interface Props {
   /** Members, you included. */
   members: number;
+  /** Most members. */
+  max?: number;
   requests: GroupJoinRequest[];
   onInvite: () => void;
   onAccept: (id: string) => Promise<void>;
   onDecline: (id: string) => Promise<void>;
 }
 
-export default function GroupChatTop({ members, requests, onInvite, onAccept, onDecline }: Props) {
+export default function GroupChatTop({ members, max = GROUP_MEMBER_MAX, requests, onInvite, onAccept, onDecline }: Props) {
   useLanguage();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const full = members >= GROUP_MEMBER_MAX;
+  const full = members >= max;
   async function run(id: string, action: () => Promise<void>) {
     if (busy) return;
     setBusy(id);
@@ -46,7 +48,7 @@ export default function GroupChatTop({ members, requests, onInvite, onAccept, on
         </span>
         <span className="gct-text" data-component="GroupChatTop">
           <strong data-component="GroupChatTop">{t("groups.invitePeople")}</strong>
-          <small data-component="GroupChatTop">{full ? groupFullText(members) : t("groups.shareLinkMembers", { count: members, max: GROUP_MEMBER_MAX })}</small>
+          <small data-component="GroupChatTop">{full ? groupFullText(members, max) : t("groups.shareLinkMembers", { count: members, max })}</small>
         </span>
         <span className="gct-chevron" aria-hidden="true" data-component="GroupChatTop">›</span>
       </button>
@@ -58,7 +60,7 @@ export default function GroupChatTop({ members, requests, onInvite, onAccept, on
                 {tRich("groups.wantsToJoin", { name: request.name, b: (chunks) => <strong data-component="GroupChatTop">{chunks}</strong> })}
                 {request.guest ? <small data-component="GroupChatTop">{t("groups.noAccountYet")}</small> : null}
               </p>
-              {full ? <p className="gct-full" data-component="GroupChatTop">{t("groups.fullAddedLater", { count: members, max: GROUP_MEMBER_MAX })}</p> : null}
+              {full ? <p className="gct-full" data-component="GroupChatTop">{t("groups.fullAddedLater", { count: members, max })}</p> : null}
               <div className="gct-actions" data-component="GroupChatTop">
                 <button type="button" className="button outline" disabled={!!busy} onClick={() => void run(request.id, () => onDecline(request.id))}
                   aria-label={t("groups.a11yDecline", { name: request.name })} data-component="GroupChatTop">{t("groups.decline")}</button>

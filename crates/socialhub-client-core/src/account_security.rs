@@ -119,6 +119,10 @@ impl<T: Transport> Client<T> {
     pub fn sign_out_other_devices(&mut self) -> Result<Value> {
         self.post_json("/me/devices/sign-out-others", json!({}))
     }
+    /// What the plan in force allows, guests included; empty while limits don't follow the plan.
+    pub fn my_limits(&mut self) -> Result<Value> {
+        self.get("/me/limits")
+    }
     /// Without a paid plan: go on with one device (`None`: this one) and pause the others. They
     /// keep everything.
     pub fn use_only_device(&mut self, id: Option<&str>) -> Result<Value> {

@@ -1273,7 +1273,7 @@ export async function refreshFeed() {
 type ChatRecord = {
   id: string; kind?: "direct" | "group"; members: CorePerson[]; name?: string | null; photo?: boolean; photo_ai?: boolean;
   community_id?: string | null; community_title?: string | null; community_moderation?: CommunityView["moderation"];
-  version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
+  version?: number | null; admins?: string[]; owner_id?: string; capacity?: number | null; live_state?: string;
   /** Profile link chats (docs/specs/profile-links.md). */
   link?: "received" | "sent" | null;
   /** 1:1 chats: the other person is marked as met, so you can call (lib/calls/met.ts). */
@@ -1371,6 +1371,7 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
       photoAi: !!chat.photo_ai,
       admins: (chat.admins ?? []).map(personId),
       creatorId: chat.owner_id ? personId(chat.owner_id) : "",
+      capacity: chat.capacity ?? undefined,
       pending: chat.live_state === "device_enrollment_pending",
       // Kept apart: a group refresh must not drop the open requests (refreshJoinRequests).
       joinRequests: joinRequests.get(chat.id) ?? [],
@@ -3221,6 +3222,11 @@ const realBackend: Backend = {
     core<import("./media-provenance").AiProvenance | undefined>("media_provenance", { file }, undefined, { signal }),
   canAttachFiles: () => session.phase === "signed_in",
   canCreateGroups: () => session.phase === "signed_in",
+  async planLimits() {
+    if (!withCore()) return {};
+    const limits = await core<{ free?: boolean; group_members?: number; plus?: { group_members?: number } }>("my_limits");
+    return { free: limits.free, groupMembers: limits.group_members, plusGroupMembers: limits.plus?.group_members };
+  },
   profileImages,
   profilePictures,
   profileBackgrounds,

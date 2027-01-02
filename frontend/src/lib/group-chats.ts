@@ -23,13 +23,18 @@ import { isDemoFiller } from "./demo-filler";
 import type { Conversation, GroupEvent, Message, Person } from "./types";
 import { t, type MessageKey } from "./i18n";
 import { formatTime } from "./i18n/format";
+import { planLimits } from "./plan-limits";
 import { DEFAULT_EXPIRY_DAYS, type GroupInvite, type GroupInviteLink } from "./group-invite";
 
 export const GROUP_NAME_MAX = 60;
 /** Members of one group, you included (server: `limits.group_members`). */
 export const GROUP_MEMBER_MAX = 20;
+/** The size of a group: its own where that follows a plan, else the one for all. */
+export const groupMax = (group?: { capacity?: number }) => group?.capacity ?? GROUP_MEMBER_MAX;
+/** Most people in a group this person starts. */
+export const startGroupMax = () => planLimits.value.groupMembers ?? GROUP_MEMBER_MAX;
 /** "Group is full (20/20)". */
-export const groupFullText = (members = GROUP_MEMBER_MAX) => t("groups.full", { count: members, max: GROUP_MEMBER_MAX });
+export const groupFullText = (members = GROUP_MEMBER_MAX, max = GROUP_MEMBER_MAX) => t("groups.full", { count: members, max });
 
 export const isGroup = (chat: Conversation) => !!chat.group || chat.personIds.length > 1;
 export const isGroupAdmin = (chat: Conversation, who = "me") => !!chat.group?.admins.includes(who);
@@ -183,6 +188,8 @@ export function groups(): GroupBackend {
 }
 /** Guests can't create groups (accounts only); the demo can. */
 export const canCreateGroups = () => backend().canCreateGroups?.() ?? true;
+/** A chat with several people: with Guest and Plus guests start small ones too, never communities. */
+export const canStartGroups = () => canCreateGroups() || !!planLimits.value.groupMembers;
 
 // ---- the demo: groups kept in this browser ---------------------------------------------------
 

@@ -2778,6 +2778,12 @@ export interface MessageParams {
   "groups.leaveTitle": undefined;
   "groups.leaving": undefined;
   "groups.left": { "name": string | number };
+  "groups.limitFree": { "count": string | number };
+  "groups.limitFreeNote": undefined;
+  "groups.limitNote": { "count": string | number };
+  "groups.limitPlus": { "count": string | number };
+  "groups.limitPlusNote": undefined;
+  "groups.limitTitle": undefined;
   "groups.linkCopied": undefined;
   "groups.linkCopyError": undefined;
   "groups.linkCreateError": undefined;
