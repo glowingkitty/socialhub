@@ -386,6 +386,7 @@ test('Guest and Plus: a guest meets three people, signs up, pays, and keeps them
   const a = account('guest-plus');
   await startSignUp(page, a, offer.getByRole('button', { name: 'Sign up for Plus' }));
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
+  const firstPayment = page.url().match(/cs_test_[A-Za-z0-9]+/)![0];
   // The browser's Back: no second trip to payment without asking.
   await page.goBack();
   const sheet = page.locator('dialog.plus-signup');
@@ -393,6 +394,8 @@ test('Guest and Plus: a guest meets three people, signs up, pays, and keeps them
   await shot('2-stopped');
   await sheet.getByRole('button', { name: 'Go to payment' }).click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
+  // The page left behind can't be paid any more: never two subscriptions.
+  expect((await stripe<{ status: string }>('GET', `checkout/sessions/${firstPayment}`)).status).toBe('expired');
   await inEuros(page, /€3(\.00)?/);
   await payWithCard(page, CARD_OK, a.username);
   await expect(sheet).toHaveAccessibleName('You have Plus', { timeout: 120_000 });

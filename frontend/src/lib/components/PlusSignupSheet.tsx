@@ -78,6 +78,13 @@ export function PlusSignupHost({ kept }: { kept: KeptCounts }) {
       leaveForPayment();
       window.location.assign(url);
     } catch (failure) {
+      // Paid in another tab meanwhile: the server refuses a second payment and has the plan.
+      const now = await api.status().catch(() => null);
+      if (now && now.plan !== "free") {
+        billingState.status = now;
+        setStatus(now);
+        return setView("done");
+      }
       setError(friendlyError(failure, t("settings.plansError")));
       setView(back.current?.checkout === "success" ? "unconfirmed" : "error");
     }

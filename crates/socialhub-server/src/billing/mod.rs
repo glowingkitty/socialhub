@@ -533,6 +533,11 @@ async fn checkout(
         mark_portal_opened(&a.id);
         return Ok(Json(json!({"url": url, "kind": "change"})));
     }
+    // Stripe keeps a payment page open for a day: one left in another tab could be paid as well.
+    let earlier = open_checkout(&a.id);
+    if let Some(earlier) = &earlier {
+        close_checkout(&s, &stripe, &a.id, earlier).await?;
+    }
     let mut f = form![
         ("mode", "subscription"),
         ("line_items[0][price]", price_id),
@@ -569,7 +574,94 @@ async fn checkout(
             }
         })?;
     let url = session["url"].as_str().ok_or_else(unavailable)?;
+    if let Some(id) = session["id"].as_str() {
+        // Another request opened a page at the same moment: only the newest one stays.
+        let other = mark_checkout_opened(&a.id, id);
+        if let Some(other) = other.filter(|o| Some(o) != earlier.as_ref() && o != id) {
+            close_checkout(&s, &stripe, &a.id, &other).await?;
+        }
+    }
     Ok(Json(json!({"url": url, "kind": "checkout"})))
+}
+
+/// Each account's newest payment page, by when it was opened. In memory: after a restart an older
+/// page can still be paid, and the worker and the webhook apply whatever was paid.
+type OpenCheckouts = std::collections::HashMap<String, (String, i64)>;
+fn open_checkouts() -> std::sync::MutexGuard<'static, OpenCheckouts> {
+    static OPENED: std::sync::OnceLock<std::sync::Mutex<OpenCheckouts>> =
+        std::sync::OnceLock::new();
+    OPENED
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+}
+/// Stripe ends a payment page by itself after 24 hours.
+const CHECKOUT_OPEN_SECS: i64 = 24 * 60 * 60;
+fn open_checkout(account: &str) -> Option<String> {
+    open_checkouts().get(account).map(|(id, _)| id.clone())
+}
+/// Remembers the page and returns the one it replaces.
+fn mark_checkout_opened(account: &str, session: &str) -> Option<String> {
+    let now = Utc::now().timestamp();
+    let mut opened = open_checkouts();
+    opened.retain(|_, (_, at)| now - *at < CHECKOUT_OPEN_SECS);
+    opened
+        .insert(account.to_owned(), (session.to_owned(), now))
+        .map(|(id, _)| id)
+}
+
+/// Close an earlier payment page so it can't be paid any more. Paid already: take the plan over
+/// and refuse a second one. Stripe unreachable: refuse too, never two subscriptions.
+async fn close_checkout(
+    s: &AppState,
+    stripe: &stripe::Stripe,
+    account: &str,
+    session: &str,
+) -> Result<()> {
+    let path = format!("/v1/checkout/sessions/{session}");
+    let found = match stripe
+        .get(&path, &form![("expand[]", "subscription")])
+        .await
+    {
+        Ok(found) => found,
+        Err(e) if e.status == 404 => return Ok(()),
+        Err(e) => return Err(stripe_failed(e)),
+    };
+    match found["status"].as_str() {
+        Some("complete") => {
+            apply_checkout(s, account, &found).await?;
+            let mut c = s.pool.acquire().await?;
+            // Cancelled since: subscribing again is fine.
+            if decisive(&rows(&mut c, account).await?).is_some() {
+                return Err(ApiError::new(409, "already_subscribed"));
+            }
+        }
+        Some("open") => {
+            stripe
+                .post(&format!("{path}/expire"), &vec![], None)
+                .await
+                .map_err(stripe_failed)?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Store the customer and subscription of a completed Checkout Session of this account.
+async fn apply_checkout(s: &AppState, account: &str, found: &Value) -> Result<()> {
+    let mut tx = s.pool.begin().await?;
+    if let Some(customer) = found["customer"]
+        .as_str()
+        .or_else(|| found["customer"]["id"].as_str())
+    {
+        link_customer(&mut tx, account, customer).await?;
+    }
+    if let Some(sub) = machine::subscription(&found["subscription"]) {
+        // Read-back: keeps the stored event time, so every later webhook still applies.
+        store(&mut tx, s, sub, None).await?;
+    }
+    tx.commit().await?;
+    Ok(())
 }
 
 /// Back from Checkout: read the session and its subscription from Stripe so the plan shows at
@@ -615,18 +707,7 @@ async fn checkout_return(
     }
     let state = found["status"].as_str().unwrap_or("open").to_owned();
     if state == "complete" {
-        let mut tx = s.pool.begin().await?;
-        if let Some(customer) = found["customer"]
-            .as_str()
-            .or_else(|| found["customer"]["id"].as_str())
-        {
-            link_customer(&mut tx, &a.id, customer).await?;
-        }
-        if let Some(sub) = machine::subscription(&found["subscription"]) {
-            // Read-back: keeps the stored event time, so every later webhook still applies.
-            store(&mut tx, &s, sub, None).await?;
-        }
-        tx.commit().await?;
+        apply_checkout(&s, &a.id, &found).await?;
     }
     let a = crate::security::current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
