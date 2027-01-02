@@ -25,6 +25,10 @@ test('the sheet comes only with one person too many, and keeps who was chosen', 
   await page.getByRole('searchbox').fill('a'); // everybody, not only recent chats
   await people.and(page.getByRole('checkbox', { checked: false })).first().click();
   await expect(sheet).toBeVisible();
+  // Room above the title, like everywhere else.
+  const [box, title] = [await sheet.boundingBox(), await sheet.getByRole('heading').boundingBox()];
+  expect(title!.y - box!.y).toBeGreaterThan(14);
+  await page.screenshot({ path: `test-results/limits/${test.info().project.name}-over-group.png` });
   await sheet.getByRole('button', { name: /Start with 5/ }).click();
   await expect(sheet).toHaveCount(0);
   await page.getByRole('searchbox').fill('');

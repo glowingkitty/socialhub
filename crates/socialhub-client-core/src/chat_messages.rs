@@ -945,7 +945,7 @@ impl<T: Transport> Client<T> {
         destination: &str,
         manifest: &Value,
     ) -> Result<Value> {
-        ensure!(!self.is_anonymous(), "account_required");
+        self.ensure_sends_files()?;
         ensure!(
             manifest["context"]["conversation_id"] == source,
             "invalid_attachment"

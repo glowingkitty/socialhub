@@ -2580,8 +2580,7 @@ impl<T: Transport> Client<T> {
         data: &[u8],
         filename: &str,
     ) -> Result<Value> {
-        // Guests receive files but cannot send any; the server refuses the upload too.
-        ensure!(!self.is_anonymous(), "account_required");
+        self.ensure_sends_files()?;
         ensure!(
             self.state["outbox"].is_null(),
             "pending_outbox_requires_retry"
@@ -2612,7 +2611,7 @@ impl<T: Transport> Client<T> {
         reply: Option<&str>,
         expiry: Option<chat_messages::MediaExpiry>,
     ) -> Result<Value> {
-        ensure!(!self.is_anonymous(), "account_required");
+        self.ensure_sends_files()?;
         ensure!(
             !items.is_empty() && items.len() <= MAX_CHAT_MEDIA,
             "invalid_chat_media"
@@ -2788,13 +2787,14 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         ensure!(
             !self.is_anonymous()
-                || (body["attachment"].is_null()
-                    && body["media"].is_null()
-                    && ["media", "still", "anim"]
-                        .iter()
-                        .all(|part| body["sticker"][part].is_null())),
+                || ["media", "still", "anim"]
+                    .iter()
+                    .all(|part| body["sticker"][part].is_null()),
             "account_required"
         );
+        if !body["attachment"].is_null() || !body["media"].is_null() {
+            self.ensure_sends_files()?;
+        }
         let chosen = self.next_message_id.take();
         if !self.state["outbox"].is_null() || !self.state["outbox_held"].is_null() {
             // A message that failed on the way (offline, a lost response) is still waiting:
