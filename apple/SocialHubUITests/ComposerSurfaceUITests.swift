@@ -45,13 +45,16 @@ final class ComposerSurfaceUITests: XCTestCase {
     #if os(iOS)
     /// The system picker in front of the app: PHPicker or the document browser (both out of process,
     /// reached through their Cancel button and their own controls).
-    private func systemPickerShown(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
-        let cancel = app.buttons["Cancel"].firstMatch
-        let photos = app.navigationBars["Photos"].firstMatch
-        let browse = app.buttons["Browse"].firstMatch
-        let recents = app.buttons["Recents"].firstMatch
-        let shown = NSPredicate { _, _ in cancel.exists || photos.exists || browse.exists || recents.exists }
-        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: shown, object: nil)], timeout: timeout) == .completed
+    /// The document browser's first start on a fresh simulator can take longer than 10 s (iOS Tier 1,
+    /// 2 Jan 2027: it was on screen right after the old wait had given up).
+    private func systemPickerShown(_ app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
+        let signs = [app.buttons["Cancel"], app.navigationBars["Photos"], app.buttons["Browse"], app.buttons["Recents"]]
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if signs.contains(where: { $0.firstMatch.exists }) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        } while Date() < deadline
+        return signs.contains { $0.firstMatch.exists }
     }
 
     /// + shows Photo and File as separate direct actions (no "Add attachment" chooser, owner
@@ -64,7 +67,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         ] {
             for (identifier, label) in [(photo, "Photo"), (file, "File")] {
                 let app = XCUIApplication()
-                app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
+                app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHLook", "refined", "-SHSeed", "apple-reference",
                                        "-SHSection", section, "-SHAppearance", "light"]
                 app.launch()
                 defer { app.terminate() }
@@ -139,8 +142,9 @@ final class ComposerSurfaceUITests: XCTestCase {
     func testChatLocationOpensAndSharesFromTheBottomSheet() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
-                               "-SHSection", "chats", "-SHAppearance", "light", "-SHTestPlaces", "-SHTestSpot", "52.5132,13.4537"]
+        // -SHTestPlaces stays last: before -SHTestSpot, macOS opens the position as a file and shows no window.
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHLook", "refined", "-SHSeed", "apple-reference",
+                               "-SHSection", "chats", "-SHAppearance", "light", "-SHTestSpot", "52.5132,13.4537", "-SHTestPlaces"]
         app.launch()
         defer { app.terminate() }
         let chat = app.buttons["chat-christopher"]
@@ -153,9 +157,14 @@ final class ComposerSurfaceUITests: XCTestCase {
         activate(field)
         field.typeText("Keep this draft")
         activate(app.buttons["chat-add"])
-        let sharePlace = app.buttons["chat-share-place"]
-        XCTAssertTrue(sharePlace.waitForHittable())
+        let sharePlace = app.buttons["chat-share-place"].firstMatch
+        XCTAssertTrue(sharePlace.waitForExistence(timeout: 10))
+        #if os(macOS)
         activate(sharePlace)
+        #else
+        // The + actions are never "hittable" in a chat (see tapWhereShown); the sheet proves the tap.
+        sharePlace.tapWhereShown(in: app)
+        #endif
         let sheet = app.descendants(matching: .any)["chat-location-sheet"].firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 10))
         XCTAssertEqual(app.state, .runningForeground)
