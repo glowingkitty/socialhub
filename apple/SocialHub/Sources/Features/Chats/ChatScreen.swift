@@ -487,7 +487,7 @@ struct ChatScreen: View {
         if let message = reporting {
             ReportPostDialog(kind: .message, encrypted: true, close: { reporting = nil }) { reason, note in
                 try await model.reportMessage(message, chatId: conversationId, reason: reason, note: note)
-                model.toast(L10n.Requests.reported)
+                model.notify(L10n.Requests.reported)
             }
             .environment(model)
             .environment(\.theme, theme)

@@ -223,6 +223,9 @@ jobs:
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           tar -C apple -xf "$RUNNER_TEMP/tier1-native.tar"
+          # The restored build may hold modules made from an older core's headers: Xcode then fails with
+          # "has been modified since the module file" and misses new functions. It makes them again.
+          find "apple/build/tier1-$PLATFORM" \( -name 'SocialHubCore-*.pcm' -o -name 'SocialHubSignalImport-*.pcm' \) -delete 2>/dev/null || true
           xcodegen generate --spec apple/project.yml
       - name: Compile targets
         id: compile
