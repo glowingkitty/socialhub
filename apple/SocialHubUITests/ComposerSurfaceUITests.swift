@@ -67,7 +67,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         ] {
             for (identifier, label) in [(photo, "Photo"), (file, "File")] {
                 let app = XCUIApplication()
-                app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
+                app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHLook", "refined", "-SHSeed", "apple-reference",
                                        "-SHSection", section, "-SHAppearance", "light"]
                 app.launch()
                 defer { app.terminate() }
@@ -143,7 +143,7 @@ final class ComposerSurfaceUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         // -SHTestPlaces stays last: before -SHTestSpot, macOS opens the position as a file and shows no window.
-        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHSeed", "apple-reference",
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "YES", "-SHLook", "refined", "-SHSeed", "apple-reference",
                                "-SHSection", "chats", "-SHAppearance", "light", "-SHTestSpot", "52.5132,13.4537", "-SHTestPlaces"]
         app.launch()
         defer { app.terminate() }
