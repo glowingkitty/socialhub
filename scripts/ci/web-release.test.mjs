@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { documentationOnly, earlierLooks, embedded, fixFiles, fixesIn, generated, guardedBy, oneChange, problems, privacyStageA, requireServer, reusable, screenCheck, serverRevision, shownDesign, timeLine, untouched } from './web-release.mjs';
+import { documentationOnly, earlierLooks, embedded, fixFiles, fixesIn, generated, guardedBy, oneChange, problems, privacyStageA, requireServer, reusable, screenCheck, serverRevision, sharedOnlyAddsHome, shownDesign, timeLine, untouched } from './web-release.mjs';
 
 const i18n = 'frontend/src/lib/i18n';
 const buildRs = `const NAMESPACES: [&str; 2] = ["server", "email"];
@@ -203,4 +203,25 @@ test('fixes checked side by side: one that went live first costs the others only
   assert.throws(() => reusable({ ...before, checked_as: 'x' }, { fixes, main: 'new', live: [] }), /complete green check/);
   assert.equal(untouched(['frontend/a.ts'], ['frontend/b.ts']), true);
   assert.match(timeLine({ sha: 'c'.repeat(40), finished: '2026-12-26T12:00:00Z', started: '2026-12-26T12:05:00Z', green: true }, '2026-12-26T13:10:00Z'), /70 min, OVER THE 60-MINUTE TARGET/);
+});
+
+test('a web release may bring exactly one crate, Home, and the shared build files only gain its lines', () => {
+  const home = ['frontend/src/a.tsx', 'crates/socialhub-home/src/plan.rs', 'scripts/build-home.sh', 'Cargo.toml', 'Cargo.lock', 'infra/staging/Dockerfile', '.gitignore'];
+  assert.deepEqual(fixFiles([...home, 'scripts/ci/submit.mjs'], []), { web: home, left: ['scripts/ci/submit.mjs'] });
+  for (const file of ['crates/socialhub-homes/src/lib.rs', 'crates/socialhub-web-core/src/lib.rs', 'crates/socialhub-client-core/src/items.rs', 'crates/socialhub-server/src/event_guard.rs',
+    'crates/socialhub-server/migrations/0150_event_rush_guard.sql', 'infra/hetzner/compose.yaml', 'rust-toolchain.toml', 'compose.yaml']) {
+    assert.throws(() => fixFiles([...home, file], []), /server release/, file);
+  }
+  const docker = 'COPY scripts/build-vad.sh scripts/pack-face-model.sh scripts/\nRUN a \\\n    && b\n';
+  const built = docker.replace(' scripts/pack', ' scripts/build-home.sh scripts/pack').replace('&& b\n', '&& b \\\n    && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-home.sh\n')
+    + 'COPY --from=rust-build /src/frontend/src/lib/home/generated/ ./src/lib/home/generated/\n';
+  assert.ok(sharedOnlyAddsHome('infra/staging/Dockerfile', docker, built));
+  assert.ok(!sharedOnlyAddsHome('infra/staging/Dockerfile', docker, built.replace('&& b', '&& c')));
+  const lock = '[[package]]\nname = "serde"\nversion = "1.0.1"\n\n';
+  const added = '[[package]]\nname = "socialhub-home"\nversion = "0.1.0"\ndependencies = [\n "serde",\n "serde_json",\n "wasm-bindgen",\n]\n\n';
+  assert.ok(sharedOnlyAddsHome('Cargo.lock', lock, lock + added));
+  assert.ok(!sharedOnlyAddsHome('Cargo.lock', lock, lock.replace('1.0.1', '1.0.2') + added));
+  assert.ok(!sharedOnlyAddsHome('Cargo.lock', lock, lock + added.replace('"serde_json"', '"reqwest"')));
+  assert.ok(!sharedOnlyAddsHome('Cargo.toml', 'members = [\n]\n', 'members = [\n    "crates/socialhub-home",\n    "crates/other",\n]\n'));
+  assert.ok(!sharedOnlyAddsHome('compose.yaml', 'a', 'a'));
 });

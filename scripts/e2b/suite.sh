@@ -135,6 +135,10 @@ run_suite() {
       local selected=0 argument
       for argument in "$@"; do [[ "$argument" == -* ]] || selected=1; done
       if (( selected )); then
+        # Home's own specs need its picking logic; without it they skip themselves.
+        if [[ " $* " == *flows/home.spec.ts* && -f scripts/build-home.sh ]]; then
+          step "Home WASM (picking logic)"; rust_toolchain; wasm_bindgen; scripts/build-home.sh
+        fi
         screen_tests "$@"
       fi ;;
     repeat-web)
@@ -281,6 +285,7 @@ run_suite() {
       step "build server + CLI"; cargo build --locked -p socialhub-server -p socialhub-cli
       cargo build --locked -p socialhub-cli --example seed_web_feed
       cargo build --locked -p socialhub-crypto --bin socialhub-crypto  # calls: the frame reference
+      [[ ! -f scripts/build-home.sh ]] || { step "Home WASM (picking logic)"; scripts/build-home.sh; }
       step "WASM client core"; scripts/build-web-core.sh | tee target/wasm-size.txt
       scripts/build-signal-import.sh
       [[ "${SOCIALHUB_PWA_TEST:-}" == 1 ]] || { step "Whistle WASM (rough browser transcripts)"; scripts/build-whistle.sh; }
