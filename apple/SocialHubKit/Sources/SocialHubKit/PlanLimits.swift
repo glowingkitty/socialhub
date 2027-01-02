@@ -11,13 +11,18 @@ public struct PlanLimits: Equatable, Sendable {
     public var groupMembers: Int?
     /// The same with Plus.
     public var plusGroupMembers: Int?
+    /// Largest file they may send in a chat; nil: guests send none.
+    public var fileBytes: Int?
+    public var plusFileBytes: Int?
 
-    public init(free: Bool = false, groupMembers: Int? = nil, plusGroupMembers: Int? = nil) {
+    public init(free: Bool = false, groupMembers: Int? = nil, plusGroupMembers: Int? = nil, fileBytes: Int? = nil, plusFileBytes: Int? = nil) {
         self.free = free; self.groupMembers = groupMembers; self.plusGroupMembers = plusGroupMembers
+        self.fileBytes = fileBytes; self.plusFileBytes = plusFileBytes
     }
     init(_ json: JSONValue) {
         self.init(free: json["free"].bool == true, groupMembers: json["group_members"].int,
-                  plusGroupMembers: json["plus"]["group_members"].int)
+                  plusGroupMembers: json["plus"]["group_members"].int,
+                  fileBytes: json["file_bytes"].int, plusFileBytes: json["plus"]["file_bytes"].int)
     }
 }
 
@@ -29,4 +34,14 @@ extension LiveSession {
     }
     /// A chat with several people: with Guest and Plus guests start small ones too, never communities.
     public var canStartGroups: Bool { canCreateGroups || (online && planLimits.groupMembers != nil) }
+}
+
+/// A file larger than the plan allows in chats (web `file-limit.ts`).
+public enum FileLimit {
+    /// What the smaller version of a video aims for.
+    public static func target(_ limit: Int) -> Int { Int((Double(limit) * 0.9).rounded()) }
+    /// "48 MB", whole megabytes.
+    public static func size(_ bytes: Int) -> String {
+        L10n.Chats.bytesMB(size: L10nFormat.number(max(1, Int((Double(bytes) / (1024 * 1024)).rounded()))))
+    }
 }

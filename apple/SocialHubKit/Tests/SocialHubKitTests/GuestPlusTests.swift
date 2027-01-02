@@ -26,4 +26,20 @@ final class GuestPlusTests: XCTestCase {
         XCTAssertEqual(GuestPlus.fileNote(), L10n.Billing.numbersNoteFilesLimit)
         XCTAssertFalse(GuestPlus.fileNote().contains("Once everyone"))
     }
+
+    /// The same numbers as frontend/tests/unit/file-limit.spec.ts.
+    func testASmallerVideoFitsAndIsOnlyOfferedWhileItLooksGood() throws {
+        let limit = FileLimit.target(10 * 1024 * 1024)
+        XCTAssertEqual(FileLimit.size(limit), "9 MB")
+        for seconds in [5.0, 20, 60, 110] {
+            let version = try XCTUnwrap(PostVideoPolicy.smaller(limit, seconds: seconds))
+            XCTAssertLessThanOrEqual(Double(version.bitrate + 96_000) * seconds / 8, Double(limit))
+        }
+        XCTAssertEqual(PostVideoPolicy.smaller(limit, seconds: 20)?.shortEdge, 1080)
+        XCTAssertEqual(PostVideoPolicy.smaller(limit, seconds: 45)?.shortEdge, 720)
+        XCTAssertEqual(PostVideoPolicy.smaller(limit, seconds: 100)?.shortEdge, 480)
+        XCTAssertNil(PostVideoPolicy.smaller(limit, seconds: 600))
+        XCTAssertNil(PostVideoPolicy.smaller(limit, seconds: nil))
+        XCTAssertEqual(PostVideoPolicy.targetSize(width: 1080, height: 1920, shortEdge: 480).size, PixelSize(width: 480, height: 852))
+    }
 }

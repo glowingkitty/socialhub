@@ -41,7 +41,7 @@ struct ShareExtensionRoot: View {
         Group {
             if model.loaded {
                 ShareSheetView(share: model.share, targets: model.targets, suggestedChat: model.suggestedChat,
-                               fileFolder: model.folder, fileInbox: model.inbox, guest: model.access?.guest == true,
+                               fileFolder: model.folder, fileInbox: model.inbox, guest: model.access?.guest == true, guestSendsFiles: model.access?.sendsFiles == true,
                                compactComposers: true, publishingAllowed: model.access?.publishingAllowed, blocked: model.blocked, busy: model.busy, status: model.status, finish: finish, close: close)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

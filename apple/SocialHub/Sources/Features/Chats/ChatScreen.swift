@@ -332,8 +332,8 @@ struct ChatScreen: View {
                                         },
                                         onSendMentions: { text, preview, mentions in send(text, preview: preview, mentions: mentions) },
                                         onSharePlace: sharePlace,
-                                        attachLockedReason: model.guest.active ? L10n.Chats.attachLockedGuest : nil,
-                                        onLockedAttachment: model.guest.active ? { model.guest.signupForChatFiles() } : nil,
+                                        attachLockedReason: model.filesLocked ? L10n.Chats.attachLockedGuest : nil,
+                                        onLockedAttachment: model.filesLocked ? { model.guest.signupForChatFiles() } : nil,
                                         onSendFile: model.guest.isLive ? sendFile : nil,
                                         onSendMedia: { text, sources, prepared, files in
                                             Haptics.tap()
@@ -726,7 +726,7 @@ struct ChatScreen: View {
 
     /// Accounts in live mode: a picked file goes through the core with the text.
     private func sendFile(_ text: String, _ file: URL) {
-        guard !model.guest.active else { model.guest.signupForChatFiles(); return }
+        guard !model.filesLocked else { model.guest.signupForChatFiles(); return }
         Haptics.tap()
         model.sendLive(text, in: conversationId, file: file, replyTo: reply?.id)
         reply = nil

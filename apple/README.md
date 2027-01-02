@@ -5614,8 +5614,8 @@ v2 codes, same server errors). No differences; the views themselves did not chan
   `PlusEndedUITests` (screenshots `<device>-<appearance>-plus-ended-{choose,confirm,never,paused}`).
   Not built on a Mac yet.
 - The sheet at a guest's limit (2 January 2027), behind the same switch: `LimitSheet`, `GroupLimit` ("Six
-  people is a big group"), `PlanLimits`, `GroupChats.max`, `GroupLimitUITests` (screenshots
-  `<device>-<appearance>-limit-group`). Guests start groups without a photo. Not built on a Mac yet.
+  people is a big group"), `FileLimitHost` ("This video is too big", with a smaller version), `PlanLimits`, `GroupChats.max`, `GroupLimitUITests` (screenshots
+  `<device>-<appearance>-limit-{group,video,file}`). Guests start groups without a photo. Not built on a Mac yet.
   Before it is switched on: the join errors still say 20/20 (`problemGroupFull`).
 - Signing up for Plus (1 January 2027), behind the same switch: `PlusSignup` (what each answer of the App
   Store leads to), `PlusSignupSheet`, `PlanStore.startSignup`, the account sheet's `plus` form,

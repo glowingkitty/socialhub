@@ -356,7 +356,7 @@ struct RootView: View {
                     let compact = ProcessInfo.processInfo.arguments.contains("-SHShareExtensionSheet")
                     ShareSheetView(share: incoming.share, targets: model.shareTargets, suggestedChat: incoming.suggestedChat,
                                    voiceFolder: compact ? nil : incoming.folder, fileFolder: incoming.folder,
-                                   guest: model.guest.live.map { !$0.isSignedIn } ?? false, compactComposers: compact,
+                                   guest: model.guest.live.map { !$0.isSignedIn } ?? false, guestSendsFiles: !model.filesLocked, compactComposers: compact,
                                    publishingAllowed: compact && ProcessInfo.processInfo.arguments.contains("-SHShareFreePlan") ? false : nil,
                                    finish: { model.completeInAppShare($0) }, close: { model.inAppShare = nil })
                         .id(incoming.id)
@@ -395,6 +395,7 @@ struct RootView: View {
     private func privacy(_ content: some View) -> some View {
         content
             .modifier(KeepSafeHost())
+            .modifier(FileLimitHost())
             .modifier(PlusEndedHost())
             .modifier(PlusSignupHost())
             // Paid plans (Features/Plans): the upgrade sheet and the launch promo's welcome note
