@@ -976,3 +976,51 @@ fn two_devices_adding_the_same_one_never_split_the_chat() {
     two_devices_add_the_same_one("openmls-pq");
     two_devices_add_the_same_one("mls-rs");
 }
+
+/// How long a group of fifty takes (Guest and Plus); prints the times.
+/// `cargo test -p socialhub-server --test group_chats fifty -- --ignored --nocapture`
+#[test]
+#[ignore = "a measurement, not a check"]
+fn a_group_of_fifty() {
+    use std::time::Instant;
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.limits.promo.slots = 0;
+        s.limits.group_members_by_plan =
+            Some(socialhub_server::limits::GroupMembersByPlan { guest: 5, paid: 50 });
+    });
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    s.sql("UPDATE accounts SET plan='plus'");
+    let mut people: Vec<_> = (0..49)
+        .map(|n| member(&s, &format!("person{n:02}"), "openmls", &mut alice))
+        .collect();
+    let ids: Vec<String> = people.iter().map(|p| id(&p.account)).collect();
+    for size in [5, 20, 48] {
+        let start = Instant::now();
+        let chat = alice.create_group("Big", &ids[..size], None).unwrap();
+        println!("SIZE {} start {:?}", size + 1, start.elapsed());
+        let start = Instant::now();
+        people[0].sync_chat(&chat).unwrap();
+        println!("SIZE {} join {:?}", size + 1, start.elapsed());
+        let start = Instant::now();
+        alice.send_chat(&chat, "hello").unwrap();
+        println!("SIZE {} send {:?}", size + 1, start.elapsed());
+        let start = Instant::now();
+        people[0].sync_chat(&chat).unwrap();
+        println!("SIZE {} receive {:?}", size + 1, start.elapsed());
+        for person in &mut people[1..] {
+            person.publish_device().unwrap();
+        }
+        people[0].publish_device().unwrap();
+        if size == 48 {
+            let start = Instant::now();
+            alice.group_add(&chat, &ids[48..]).unwrap();
+            println!("SIZE 50 add one {:?}", start.elapsed());
+            let start = Instant::now();
+            people[0].send_chat(&chat, "hi").unwrap();
+            println!("SIZE 50 somebody else writes {:?}", start.elapsed());
+        }
+    }
+}
