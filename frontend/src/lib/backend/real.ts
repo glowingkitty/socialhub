@@ -1142,6 +1142,18 @@ function toPost(p: CorePost): Post | null {
 }
 /** `report` answers for a post or comment (`report_post_as` in the core). */
 type CoreReportAnswer = ReportAnswer & { status?: string };
+/** Posts hidden or removed since sign-in: an answer that was already on its way doesn't bring them back. */
+const gonePosts = new Set<string>();
+/**
+ * Hidden by this account, or removed after its report: out of the posts saved on this device too, else
+ * a reload (or being offline) shows it again. The card itself leaves when the sheet closes.
+ */
+function forgetSavedPost(id: string) {
+  gonePosts.add(id);
+  if (!feedRows) return;
+  feedRows = feedRows.filter((row) => row.id !== id);
+  saveFeedSoon();
+}
 /** A reported (or hidden) post or comment leaves this account's lists. */
 function dropReported(id: string, parent?: string) {
   if (!parent) demo.posts = demo.posts.filter((entry) => entry.id !== id);
@@ -1274,6 +1286,7 @@ export async function refreshFeed() {
   const revision = ++feedRevision;
   const page = await core<FeedPage>("feed_page", { limit: 30 });
   if (revision !== feedRevision) return;
+  page.posts = page.posts.filter((row) => !gonePosts.has(row.id));
   feedRows = page.posts;
   saveFeedSoon();
   const existing = new Map(demo.posts.map((post) => [post.id, post]));
@@ -2841,6 +2854,7 @@ const realBackend: Backend = {
     async reportPost(target, category, hide = false) {
       const answer = await core<CoreReportAnswer>("report", { kind: "post", id: target.id, category, hide });
       if (hide) dropReported(target.id, target.parent);
+      if (!target.parent && (hide || answer.result === "removed")) forgetSavedPost(target.id);
       return answer;
     },
     async requestHumanReview(reportId, note) {
@@ -2848,6 +2862,7 @@ const realBackend: Backend = {
     },
     async hide({ id }) {
       await core("post_hide", { id });
+      forgetSavedPost(id);
     },
     async editHistory(post) {
       const { versions } = await core<{ versions: { revision: number; created_at: string; text: string; place: string | null }[] }>(
@@ -4007,6 +4022,7 @@ function resetStores() {
   displayedConnectionRevision = undefined;
   scheduledMessages = [];
   feedRows = undefined;
+  gonePosts.clear();
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
   demo.events = [];
