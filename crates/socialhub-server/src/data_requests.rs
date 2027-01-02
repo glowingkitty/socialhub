@@ -37,7 +37,8 @@ async fn create(
     h: HeaderMap,
     ApiJson(d): ApiJson<Create>,
 ) -> Result<Json<Value>> {
-    let a = security::current_device(&s, &h).await?;
+    // Like export and deletion: also from a paused device.
+    let a = security::session(&s, &h).await?;
     let message = d.message.trim();
     if !KINDS.contains(&d.kind.as_str())
         || message.is_empty()

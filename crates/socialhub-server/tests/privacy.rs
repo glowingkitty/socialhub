@@ -449,12 +449,18 @@ const NOT_EXPORTED: &[(&str, &str)] = &[
         "daily_counters",
         "totals per day (emails sent, media checked), nothing about a person",
     ),
-    ("daily_totals", "sums per day, no ids, nothing about a person"),
+    (
+        "daily_totals",
+        "sums per day, no ids, nothing about a person",
+    ),
     (
         "operator_messages",
         "reports and warnings to the operator with those sums, nothing about a person",
     ),
-    ("server_limits", "the server's own limits, nothing about a person"),
+    (
+        "server_limits",
+        "the server's own limits, nothing about a person",
+    ),
 ];
 
 fn table_exists(s: &System, table: &str) -> bool {

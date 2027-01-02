@@ -224,7 +224,7 @@ pub async fn current_device(s: &AppState, h: &HeaderMap) -> Result<Account> {
     Ok(a)
 }
 /// [`current`] for what a paused device may still do: see its plan and devices, subscribe, be
-/// chosen, and export or delete the account.
+/// chosen, and export or delete the account or ask about its data.
 pub async fn current_or_paused(s: &AppState, h: &HeaderMap) -> Result<Account> {
     let actor = session(s, h).await?;
     if actor.anonymous() {
