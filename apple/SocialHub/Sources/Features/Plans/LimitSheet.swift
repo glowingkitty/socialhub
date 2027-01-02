@@ -81,9 +81,9 @@ struct GroupLimit: ViewModifier {
         let limits = model.planLimits
         let size = limits.groupMembers ?? 5
         content.refinedSheet(isPresented: $shown) {
-            LimitSheet(title: L10n.Groups.limitTitle, note: L10n.Groups.limitNote(count: size),
-                       free: .init(icon: .usersRound, title: L10n.Groups.limitFree(count: size), note: L10n.Groups.limitFreeNote),
-                       plus: .init(icon: .sparkles, title: L10n.Groups.limitPlus(count: limits.plusGroupMembers ?? 50), note: L10n.Groups.limitPlusNote),
+            LimitSheet(title: L10n.Groups.limitTitle, note: L10n.Groups.limitNote(count: L10nFormat.number(size)),
+                       free: .init(icon: .usersRound, title: L10n.Groups.limitFree(count: L10nFormat.number(size)), note: L10n.Groups.limitFreeNote),
+                       plus: .init(icon: .sparkles, title: L10n.Groups.limitPlus(count: L10nFormat.number(limits.plusGroupMembers ?? 50)), note: L10n.Groups.limitPlusNote),
                        price: PlanStore.shared.plusPrices.map { L10n.Billing.keepSafePrice(price: $0.month) },
                        goFree: { shown = false },
                        signUp: {
