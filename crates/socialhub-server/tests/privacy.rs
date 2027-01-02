@@ -234,6 +234,7 @@ const EXPORTED: &[(&str, &str)] = &[
     ("account_backup_codes", "backup_codes"),
     ("account_blocks", "blocks"),
     ("account_device_gate", "new_device_protection"),
+    ("account_freezes", "freezes"),
     ("account_devices", "signed_in_devices"),
     ("account_restrictions", "restrictions"),
     ("accounts", "identity"),
@@ -442,6 +443,10 @@ const NOT_EXPORTED: &[(&str, &str)] = &[
     ("push_server_key", "the server's own key"),
     ("space_photos", "licensed photos with their credits"),
     ("transparency_counts", "yearly numbers"),
+    (
+        "daily_counters",
+        "totals per day (emails sent, media checked), nothing about a person",
+    ),
 ];
 
 fn table_exists(s: &System, table: &str) -> bool {
