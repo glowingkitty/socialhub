@@ -276,7 +276,7 @@ export default function ChatsPage({
   );
   // What the plan allows, before somebody starts or fills a group or sends a file. Asked once this
   // device is known to the server, and again with each chat (the plan may have changed).
-  const known = backend().hasServerIdentity();
+  const known = backend().privacy?.hasServerIdentity() ?? true;
   const isGuest = !!guestAccount;
   useEffect(() => { if (known) void loadPlanLimits(); }, [known, isGuest, selected?.id]);
   useEffect(() => { focusSummaries(selected?.id); }, [selected?.id]);
