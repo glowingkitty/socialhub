@@ -18,6 +18,8 @@ start_web_stack() {
   export SOCIALHUB_LIMITS='{"account":{"messages":{"minute":60,"hour":1500,"day":5000},"connection_requests":{"day":100},"qr_codes":{"minute":20,"hour":400},"profile_updates":{"minute":30,"hour":300},"posts":{},"reports":{}},"quotas":{"enabled":false},"promo":{"slots":1000000},"calls":{"ring_seconds":12},"signups_per_ip":{},"directory":{},"per_ip":{"guest_messages":{"minute":120,"hour":1200,"day":5000},"guest_connection_requests":{"day":60},"guest_registrations":{},"username_checks":{"minute":30}},"guest_pow":{"per_minute":100000},"lookups":{"code_inspects":{},"contact_invite_inspects":{},"pairing_creates":{},"pairing_lookups":{}}}'
   # Guest and Plus: one free first month; every later account goes on to payment (billing.spec.ts).
   [[ "${VITE_SOCIALHUB_GUEST_PLUS:-}" == 1 ]] && SOCIALHUB_LIMITS="${SOCIALHUB_LIMITS/\"slots\":1000000/\"slots\":1}"
+  # …a guest's group holds three, one with Plus fifty (guest-group.spec.ts)…
+  [[ "${VITE_SOCIALHUB_GUEST_PLUS:-}" == 1 ]] && SOCIALHUB_LIMITS="{\"group_members_by_plan\":{\"guest\":3,\"paid\":50},${SOCIALHUB_LIMITS#\{}"
   # …and without a plan one device goes on (one-device.spec.ts).
   [[ "${VITE_SOCIALHUB_GUEST_PLUS:-}" == 1 ]] && export SOCIALHUB_FREE_ONE_DEVICE=1
   export SOCIALHUB_RP_ID=localhost SOCIALHUB_ORIGIN=http://localhost:5188
