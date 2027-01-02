@@ -1,0 +1,24 @@
+/**
+ * What this person's plan allows, guests included, as the server says it (`GET /me/limits`): for the
+ * sheets at a real limit. Nothing is known, and nothing changes, while Guest and Plus is off.
+ * Native: SocialHubKit `PlanLimits.swift`.
+ */
+import { backend } from "./backend";
+import { GUEST_PLUS } from "./guest-plus";
+import { observable } from "./store";
+
+export interface PlanLimits {
+  /** Without a paid plan. */
+  free?: boolean;
+  /** Most people in a group they start, they included. */
+  groupMembers?: number;
+  /** The same with Plus. */
+  plusGroupMembers?: number;
+}
+export const planLimits = observable<{ value: PlanLimits }>({ value: {} });
+
+export async function loadPlanLimits() {
+  if (!GUEST_PLUS) return;
+  const limits = await backend().planLimits?.().catch(() => undefined); // asked again the next time
+  if (limits) planLimits.value = limits;
+}

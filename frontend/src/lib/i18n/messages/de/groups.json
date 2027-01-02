@@ -244,5 +244,11 @@
   "communityQuestionsHint": "Gib bis zu fünf Fragen ein, eine pro Zeile.",
   "communityNoRequests": "Keine offenen Beitrittsanfragen.",
   "inviteSearchName": "Name suchen",
-  "inviteCount": "{count, number} einladen"
+  "inviteCount": "{count, number} einladen",
+  "limitTitle": "Sechs Leute sind eine große Gruppe",
+  "limitNote": "Gäste starten Gruppen mit bis zu {count} Leuten.",
+  "limitFree": "Mit {count} starten",
+  "limitFreeNote": "Du wählst, wer dabei ist.",
+  "limitPlus": "Bis zu {count} mit Plus",
+  "limitPlusNote": "Gäste können mitmachen."
 }

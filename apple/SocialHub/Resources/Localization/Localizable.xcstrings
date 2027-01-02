@@ -47400,6 +47400,108 @@
         }
       }
     },
+    "groups.limitFree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start with %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit %1$@ starten"
+          }
+        }
+      }
+    },
+    "groups.limitFreeNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You choose who."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du wählst, wer dabei ist."
+          }
+        }
+      }
+    },
+    "groups.limitNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guests start groups with up to %1$@ people."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gäste starten Gruppen mit bis zu %1$@ Leuten."
+          }
+        }
+      }
+    },
+    "groups.limitPlus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %1$@ with Plus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu %1$@ mit Plus"
+          }
+        }
+      }
+    },
+    "groups.limitPlusNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guests can join."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gäste können mitmachen."
+          }
+        }
+      }
+    },
+    "groups.limitTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Six people is a big group"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sechs Leute sind eine große Gruppe"
+          }
+        }
+      }
+    },
     "groups.linkCopied": {
       "extractionState": "manual",
       "localizations": {

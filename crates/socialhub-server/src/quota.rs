@@ -16,7 +16,9 @@ use serde_json::{json, Value};
 use sqlx::PgConnection;
 
 pub fn router() -> Router<AppState> {
-    Router::new().route("/me/quota", get(mine))
+    Router::new()
+        .route("/me/quota", get(mine))
+        .route("/me/limits", get(my_limits))
 }
 
 /// The current quota month and UTC day, and when each ends. The month is the UTC calendar
@@ -58,6 +60,22 @@ fn periods(now: DateTime<Utc>, anchor: Option<DateTime<Utc>>) -> Periods {
         day,
         day_end: midnight(day + Duration::days(1)),
     }
+}
+
+/// `GET /me/limits`: what this person can do with the plan in force, guests included, for the
+/// apps' notes at a real limit. Empty while the sizes don't follow the plan (Guest and Plus is off).
+async fn my_limits(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = crate::security::current_device(&s, &h).await?;
+    let Some(sizes) = s.settings.limits.group_members_by_plan else {
+        return Ok(Json(json!({})));
+    };
+    let mut c = s.pool.acquire().await?;
+    let free = effective_plan(&mut c, &s, &a).await?.0 == Plan::Free;
+    Ok(Json(json!({
+        "free": free,
+        "group_members": if free { sizes.guest } else { sizes.paid },
+        "plus": {"group_members": sizes.paid},
+    })))
 }
 
 /// Most members of a group started by `starter`. A plan that ends removes nobody: a larger group

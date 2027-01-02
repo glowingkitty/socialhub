@@ -2887,6 +2887,7 @@ impl<T: Transport + Clone> Session<T> {
             "post_quota" => self.authed(|c| c.post_quota())?,
             // Paid plans (docs/specs/subscriptions.md "Payments"): the plan, its subscription and
             // the catalog; every client may read them.
+            "my_limits" => self.authed(|c| c.my_limits())?,
             "billing_status" => self.authed(|c| c.get("/me/billing"))?,
             // Stripe (Checkout, the portal) only from the web app; the Apple apps sell through
             // In-App Purchase instead (owner decision, 14 Dec 2026).

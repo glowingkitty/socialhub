@@ -5363,6 +5363,18 @@ extension L10n {
         public static var leaving: String { L10n.string("groups.leaving", "Leaving…") }
         /// You left “{name}”
         public static func left(name: String) -> String { L10n.format("groups.left", "You left “%1$@”", [L10n.Arg.string(name)]) }
+        /// Start with {count}
+        public static func limitFree(count: String) -> String { L10n.format("groups.limitFree", "Start with %1$@", [L10n.Arg.string(count)]) }
+        /// You choose who.
+        public static var limitFreeNote: String { L10n.string("groups.limitFreeNote", "You choose who.") }
+        /// Guests start groups with up to {count} people.
+        public static func limitNote(count: String) -> String { L10n.format("groups.limitNote", "Guests start groups with up to %1$@ people.", [L10n.Arg.string(count)]) }
+        /// Up to {count} with Plus
+        public static func limitPlus(count: String) -> String { L10n.format("groups.limitPlus", "Up to %1$@ with Plus", [L10n.Arg.string(count)]) }
+        /// Guests can join.
+        public static var limitPlusNote: String { L10n.string("groups.limitPlusNote", "Guests can join.") }
+        /// Six people is a big group
+        public static var limitTitle: String { L10n.string("groups.limitTitle", "Six people is a big group") }
         /// Invite link copied
         public static var linkCopied: String { L10n.string("groups.linkCopied", "Invite link copied") }
         /// Couldn’t copy. Select the link and copy it.

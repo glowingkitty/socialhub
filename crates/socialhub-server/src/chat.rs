@@ -882,6 +882,19 @@ async fn chats(
             crate::community_review::policy_view(&mut conn, &s, id, Some(&a.id)).await?,
         );
     }
+    // How many people each group holds, where that follows a plan (`quota::group_capacity`).
+    let mut capacities: BTreeMap<String, usize> = BTreeMap::new();
+    if s.settings.limits.group_members_by_plan.is_some() {
+        for c in rows
+            .iter()
+            .filter(|c| c.group() && c.community_id.is_none())
+        {
+            if !capacities.contains_key(&c.owner_id) {
+                let size = crate::quota::group_capacity(&mut conn, &s, &c.owner_id).await?;
+                capacities.insert(c.owner_id.clone(), size);
+            }
+        }
+    }
     let chats: Vec<Value> = rows
         .iter()
         .map(|c| {
@@ -897,6 +910,11 @@ async fn chats(
             v["last_activity_at"] = json!(activity.get(&c.id).map(|t| t.to_rfc3339()));
             v["muted_until"] = mutes.get(&c.id).cloned().unwrap_or(Value::Null);
             v["own_receipt_at"] = json!(own_receipts.get(&c.id).map(|t| t.to_rfc3339()));
+            if c.group() && c.community_id.is_none() {
+                if let Some(size) = capacities.get(&c.owner_id) {
+                    v["capacity"] = json!(size);
+                }
+            }
             if let Some(through) = deleted.get(&c.id) {
                 v["deleted_through"] = json!(through);
             }
@@ -969,6 +987,9 @@ async fn chat_get(
     .fetch_optional(&mut *conn)
     .await?;
     let mut v = serde_json::to_value(&c).expect("conversation JSON");
+    if c_group && !community && s.settings.limits.group_members_by_plan.is_some() {
+        v["capacity"] = json!(crate::quota::group_capacity(&mut conn, &s, &c.owner_id).await?);
+    }
     if let Some(id) = &c.community_id {
         v["community_moderation"] =
             crate::community_review::policy_view(&mut conn, &s, id, Some(&a.id)).await?;

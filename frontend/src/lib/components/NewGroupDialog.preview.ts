@@ -11,6 +11,7 @@ export const variants = {
   named: { ...base, initial: { name: "Supper club" } },
   invite: { ...base, initial: { step: "people", name: "Supper club" } },
   chosen: { ...base, initial: { step: "people", name: "Supper club", selected: ids.slice(0, 2) } },
+  guest: { ...base, max: 5, limited: true, initial: { step: "people", name: "Supper club", selected: ids.slice(0, 4) } },
   rejected: { ...base, initial: { name: "Supper club", error: "That group name breaks the community guidelines. Try another one." } },
   noRecent: { ...base, recent: [], initial: { step: "people", name: "Supper club" } },
 };

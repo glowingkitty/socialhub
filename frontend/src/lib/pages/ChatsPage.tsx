@@ -110,8 +110,9 @@ import LinkChatTop from "#lib/components/LinkChatTop";
 import { askedToMeet, incomingMetRequest } from "#lib/link-chats";
 import { pollSocial } from "#lib/social";
 import { useGuestAccount } from "#lib/backend/guest";
+import { loadPlanLimits, planLimits } from "#lib/plan-limits";
 import { GroupInvite } from "#lib/components/GroupInviteLink";
-import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
+import { canCreateGroups, canStartGroups, groupMax, startGroupMax, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
@@ -199,6 +200,8 @@ export default function ChatsPage({
   useStore();
   useLanguage();
   const guestAccount = useGuestAccount();
+  // What the plan allows, before somebody starts or fills a group.
+  useEffect(() => { void loadPlanLimits(); }, [guestAccount]);
   const signupForFiles = guestAccount ? () => guestAccount("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
@@ -1756,7 +1759,7 @@ export default function ChatsPage({
                   return guestAccount ? <LinkChatTop side="guest" onSignup={() => guestAccount("signup")} /> : null;
                 })() : null}
                 {isGroup(selected) && isGroupAdmin(selected) ? (
-                  <GroupChatTop members={selected.personIds.length + 1} requests={selected.group?.joinRequests ?? []}
+                  <GroupChatTop members={selected.personIds.length + 1} max={groupMax(selected.group)} requests={selected.group?.joinRequests ?? []}
                     onInvite={() => { state.groupInvite = true; }}
                     onAccept={async (request) => { await groups().approveJoin(selected!.id, request); notify(t("groups.joinAccepted")); }}
                     onDecline={async (request) => { await groups().declineJoin(selected!.id, request); notify(t("groups.joinDeclined")); }} />
@@ -2027,7 +2030,7 @@ export default function ChatsPage({
             <strong>{t("groups.communityNewChat")}</strong>
           </button>}
           {!state.directChooser && <>
-          {canCreateGroups() ? (
+          {canStartGroups() ? (
             <button
               type="button"
               className="sc-chatspage new-group-entry"
@@ -2151,6 +2154,8 @@ export default function ChatsPage({
         }} />}
       {state.newGroup ? (
         <NewGroupDialog
+          max={startGroupMax()}
+          limited={!!planLimits.value.free}
           people={groupCandidates("")}
           recent={recentGroupCandidates()}
           onCreate={(name, ids, photo) => groups().create(name, ids, photo)}

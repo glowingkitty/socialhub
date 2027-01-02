@@ -23,8 +23,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Longest group name (the server checks the same).
 pub const GROUP_NAME_CHARS: usize = 60;
-/// Most members of one group, you included (server: `limits.group_members`).
-pub const GROUP_MEMBERS: usize = 20;
+/// Most members any group may have, you included; the server knows each group's own size
+/// (`limits.group_members`, `group_members_by_plan`).
+pub const GROUP_MEMBERS: usize = 50;
 
 fn info_context(chat: &str, epoch: &str) -> Value {
     purpose(
@@ -421,7 +422,12 @@ impl<T: Transport> Client<T> {
         evidence: Option<&Value>,
         requested_id: Option<&str>,
     ) -> Result<String> {
-        ensure!(!self.is_anonymous(), "account_required");
+        // A guest starts a small group where the server allows it (Guest and Plus).
+        ensure!(
+            !self.is_anonymous()
+                || (community_id.is_none() && self.my_limits()?["group_members"].is_u64()),
+            "account_required"
+        );
         ensure!(
             self.state["outbox"].is_null(),
             "pending_outbox_requires_retry"
@@ -542,6 +548,7 @@ impl<T: Transport> Client<T> {
             "photo": !body["photo"].is_null(), "photo_ai": body["photo"]["ai"] == true,
             "version": body["version"],
             "members": members, "admins": admins, "owner_id": info["owner_id"],
+            "capacity": info["capacity"],
             "invite_link": info["invite_link"],
             // A 1:1 chat started through a profile link: "received" or "sent"
             // (docs/specs/profile-links.md).
