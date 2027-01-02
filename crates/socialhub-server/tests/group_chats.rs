@@ -411,6 +411,51 @@ fn group_limits_per_account() {
     let _ = (&mut bob, &mut carol, &mut dave);
 }
 
+/// Guest and Plus: a group's size follows the plan of whoever started it.
+#[test]
+fn a_groups_size_follows_the_plan_of_whoever_started_it() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.limits.promo.slots = 0;
+        s.limits.group_members_by_plan =
+            Some(socialhub_server::limits::GroupMembersByPlan { guest: 2, paid: 4 });
+    });
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let carol = member(&s, "carol", "openmls", &mut alice);
+    let dave = member(&s, "david", "openmls", &mut alice);
+    let others = [id(&bob.account), id(&carol.account), id(&dave.account)];
+    let alice_id = id(&alice.account);
+    let plan = |plan: &str| {
+        s.sql(&format!(
+            "UPDATE accounts SET plan='{plan}' WHERE id='{alice_id}'"
+        ))
+    };
+    plan("free");
+    fail(
+        alice.create_group("Too many", &others[..2], None),
+        "group_full",
+    );
+    plan("plus");
+    let chat = alice.create_group("Three", &others[..2], None).unwrap();
+    bob.sync_chat(&chat).unwrap();
+    // Plus ends: nobody is removed and everybody can write; the group only can't grow.
+    plan("free");
+    fail(alice.group_add(&chat, &others[2..]), "group_full");
+    bob.send_chat(&chat, "still here").unwrap();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM conversation_members WHERE conversation_id='{chat}' AND active"
+        )),
+        3
+    );
+    plan("plus");
+    alice.sync_chat(&chat).unwrap();
+    alice.group_add(&chat, &others[2..]).unwrap();
+}
+
 #[test]
 fn stickers_travel_by_id_in_direct_and_group_chats() {
     let s = system();

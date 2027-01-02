@@ -450,8 +450,7 @@ async fn check_new_members(
     if actors.len() != members.len() {
         return Err(ApiError::unavailable());
     }
-    // One size for every group, guests included (`limits.group_members`, 20; owner, 5 Dec 2026),
-    // checked by the callers.
+    // The size (`quota::group_capacity`) is checked by the callers.
     let edges: HashSet<(String, String)> = sqlx::query_as(
         "SELECT owner_id,peer_id FROM connections WHERE owner_id=ANY($1) AND peer_id=ANY($1) AND active",
     )
@@ -570,7 +569,8 @@ async fn chat_create(
     let cap = if d.community_id.is_some() {
         crate::community::channel_capacity(&s)
     } else {
-        s.settings.limits.group_members
+        let mut conn = s.pool.acquire().await?;
+        crate::quota::group_capacity(&mut conn, &s, &a.id).await?
     };
     // A group can start with only its creator (people join later by link; owner, 5 Dec 2026).
     if (d.members.is_empty() && !group) || d.members.len() > cap {
@@ -581,8 +581,12 @@ async fn chat_create(
     if ids.len() > cap {
         return Err(ApiError::new(409, "group_full"));
     }
-    // Creating groups is for signed-up accounts; guests join the ones they are added to.
-    if group && a.anonymous() {
+    // Creating groups is for signed-up accounts; guests join the ones they are added to. With sizes
+    // by plan they start small ones too, never community channels.
+    if group
+        && a.anonymous()
+        && (s.settings.limits.group_members_by_plan.is_none() || d.community_id.is_some())
+    {
         return Err(ApiError::new(403, "account_required"));
     }
     let mut tx = s.pool.begin().await?;
@@ -1457,7 +1461,7 @@ async fn chat_send(
             let cap = if c.community_id.is_some() {
                 crate::community::channel_capacity(&s)
             } else {
-                s.settings.limits.group_members
+                crate::quota::group_capacity(&mut tx, &s, &c.owner_id).await?
             };
             if members.len() > cap {
                 return Err(ApiError::new(409, "group_full"));
