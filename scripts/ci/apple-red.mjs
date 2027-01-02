@@ -45,6 +45,31 @@ export function baseRan(failures, summary) {
   });
 }
 
+/**
+ * What finished comparison jobs of exactly this base already say about these failures (Marco, 26 Dec 2026: of a broken machine
+ * only its own part is repeated; a dropped iPhone job had thrown away ten finished Mac answers). `runs`: [{ id, title, jobs,
+ * summary, results: { platform: result.json } }]. An answer needs the job of that platform to have ended by itself, and the test
+ * to have run in it. 'red' only if it failed in every such job; passed or unsteady in one of them is 'green', which blocks.
+ * No answer: null.
+ */
+export function baseAnswers(failures, runs, base) {
+  return failures.map(({ platform, id }) => {
+    const seen = runs.flatMap((run) => {
+      if (!new RegExp(`^Apple daily base-[0-9a-f]{8} ${base}$`).test(run.title) || run.summary?.source_sha !== base) return [];
+      const job = run.jobs.find(({ name }) => name === `${device[platform]}-rerun`);
+      if (job?.status !== 'completed' || !['success', 'failure'].includes(job.conclusion)) return [];
+      const result = run.results[platform];
+      const test = id && result?.device === device[platform] && result.build === 'ok' && result.tests.find((entry) => entry.id === id);
+      if (!test || !['passed', 'failed', 'flaky'].includes(test.status)) return [];
+      const red = test.status === 'failed' && !notRedOnBase([{ platform, id }], run.summary).length;
+      return [{ run: run.id, red }];
+    });
+    if (!seen.length) return { platform, id, answer: null };
+    const green = seen.find(({ red }) => !red);
+    return { platform, id, answer: green ? 'green' : 'red', run: (green ?? seen[0]).run };
+  });
+}
+
 /** The failures the base does not have. A test that is only flaky on the base stays blocking. */
 export function notRedOnBase(failures, summary) {
   const red = new Set(summary.failed_tests.map((entry) => `${entry.area}: ${entry.id}`));

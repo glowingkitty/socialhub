@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { everFailed, exceptionFor, failures, greenSpecs, judge, onlyAddsTexts, readRun, validate } from './release-red.mjs';
+import { everFailed, exceptionFor, failures, greenSpecs, judge, onlyAddsTexts, readRun, validate, repeatWebReds } from './release-red.mjs';
 
 const row = (mark, title, file = 'calls.spec.ts', project = 'chromium') => `  ${mark}   4 [${project}] › tests/real/${file}:40:1 › ${title} (38.1s)`;
 const run = (rows, code) => readRun({ code, text: [...rows,
@@ -103,4 +103,25 @@ test('only specs without any failure in a complete run count as passed', () => {
   const rows = [row('✓', 'a'), row('✘', 'b'), row('✓', 'c', 'login.spec.ts'), row('-', 'd', 'billing.spec.ts')];
   assert.deepEqual(greenSpecs(run(rows, 1)), ['login', 'billing']);
   assert.deepEqual(greenSpecs(readRun({ code: 124, text: rows.join('\n') })), []);
+});
+
+test('web release: a red real-server test is repeated on both versions; unreliable passes, sensitive and worse block', async () => {
+  const one = (id, why = 'only on the release (main: passed)', isNew = true) => ({ id: `${id}.spec.ts › works [chromium]`, why, new: isNew });
+  const machine = (id, bad) => ({ text: [0, 1].map(() => `  ${bad ? '✘' : '✓'}  1 [chromium] › tests/real/${id}.spec.ts:3:1 › works (9.0s)`).join('\n') });
+  const facts = { list: { tests: [] }, sensitive: (id) => id.includes('login'), unstable: { tests: [] }, ownerOf: () => 'chat' };
+  const go = async (blocked, reds) => {
+    const verdict = { ok: false, problems: [], blocked, excused: [] };
+    const asked = [];
+    const unstable = await repeatWebReds({ verdict, ...facts, repeat: async (side, ids) => { asked.push(ids); return [1, 2, 3].map(() => ({ text: ids.map((id) => machine(id.split('/').at(-1).split('.')[0], reds(side, id)).text).join('\n') })); } });
+    return { verdict, unstable, asked };
+  };
+  const green = await go([one('events')], () => false);
+  assert.deepEqual([green.verdict.ok, green.unstable.map(({ id }) => id), green.verdict.excused[0].owner], [true, ['tests/real/events.spec.ts › works [chromium]'], 'chat']);
+  assert.match(green.unstable[0].why, /release 0 of 6 red, live 0 of 6 red/);
+  assert.equal((await go([one('login')], () => false)).verdict.ok, false, 'sign-in');
+  assert.equal((await go([one('events')], (side) => side === 'release')).verdict.ok, false, 'worse than live');
+  const both = await go([one('events', 'not on tests/release-excused.json', false)], () => true);
+  assert.deepEqual([both.verdict.ok, both.unstable], [true, []], 'red on live too');
+  const fixed = await go([one('events', 'payments: always blocks', false)], () => false);
+  assert.deepEqual([fixed.verdict.ok, fixed.asked], [false, []]);
 });

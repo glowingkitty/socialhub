@@ -1,0 +1,32 @@
+{
+ "purpose": "Red real-server tests of a web release whose cause is known (Marco, 26 Dec 2026, receipt 03adcf7380e4792c). An entry stops its test from blocking only for red runs with exactly this error message, only while live is red with the same message at least as often, and only until its repair date. `error`: words that must all be in the message. It is removed when the fix is live.",
+ "tests": [
+  {
+   "id": "tests/real/chat-files.spec.ts › a PDF shared through the installed web target arrives in two independent encrypted chats [chromium]",
+   "error": [
+    "expect(locator).toBeHidden() failed",
+    "getByRole('dialog', { name: 'Share to SocialHub' })",
+    "await expect(sheet).toBeHidden({ timeout: 60_000 });"
+   ],
+   "cause": "the share sheet offers a chat this device is not in yet; it then leaves the list and sending stops with \"Couldn't send, Retry\"",
+   "fix": "d6fbad359",
+   "owner": "5d11144d",
+   "due": "2026-12-29"
+  },
+  {
+   "id": "tests/real/connection-removed.spec.ts › removed while the app was closed: no list drawn before the first answer shows the private photo @phone [phone]",
+   "error": [
+    "expect(locator).toBeVisible() failed",
+    "getByRole('dialog', { name: 'Share to SocialHub' })",
+    ", Chat$/",
+    "element(s) not found",
+    "names.source}), Chat$`) })).toBeVisible({ timeout: 60_000 });"
+   ],
+   "cause": "open",
+   "fix": "",
+   "owner": "5d11144d",
+   "due": "2026-12-29",
+   "proof": ""
+  }
+ ]
+}

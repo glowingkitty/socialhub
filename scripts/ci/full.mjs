@@ -17,6 +17,7 @@ import { matcher } from './quarantine.mjs';
 import { failingIds } from './web-red.mjs';
 import { admit } from './apple-capacity.mjs';
 import { ownerOfTest, revertCheck } from './revert.mjs';
+import { readList, report as unreliable } from './flaky.mjs';
 import {
   ancestor, checkStatus, dispatch, fetchBranches, gh, git, lockedGit, log, mainCheckout, processOutput, processResult,
   promotion, repo, sha, state, status, tier1, waiter, watch,
@@ -318,6 +319,7 @@ async function diagnose(result) {
   for (const entry of pending.values()) attribute(entry.failure, entry.high - entry.low <= 1 ? steps[entry.high] : null, 'targeted bisect');
   }
   save(culpritsFile, culprits);
+  unreliable(readList()).forEach((line) => log(line)); // unreliable tests of releases: still run here, waiting for repair
 
   const byOwner = new Map();
   for (const failure of fresh) {
