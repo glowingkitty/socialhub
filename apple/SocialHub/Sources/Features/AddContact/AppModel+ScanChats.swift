@@ -79,9 +79,7 @@ extension AppModel {
             // The demo: the same steps without a server.
             try await guest.introduce(ProfileAction(name: scan.name, kind: kind))
             id = "scanned-\(personId)"
-            if !state.conversations.contains(where: { $0.id == id }) {
-                state.conversations.insert(Conversation(id: id, personIds: [personId], title: scan.name, unread: 0, messages: []), at: 0)
-            }
+            ProfileChat.add(id: id, personId: personId, name: scan.name, to: &state.conversations)
         }
         waitingScans[personId] = nil
         keepWaitingScans()
