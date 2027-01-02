@@ -20,8 +20,17 @@ export interface PlanLimits {
 }
 export const planLimits = observable<{ value: PlanLimits }>({ value: {} });
 
-/** Guests send files where the plans allow it. */
-export const sendsFilesAsGuest = () => !!planLimits.value.fileBytes;
+/** Nothing was answered yet (just opened, or offline). */
+const unknown = () => planLimits.value.free === undefined;
+
+/** Guests send files where the plans allow it. Until that is known nobody is sent to sign up: `fitToPlan` and the core ask first. */
+export const sendsFilesAsGuest = () => GUEST_PLUS && (unknown() || !!planLimits.value.fileBytes);
+
+/** The limits, asked for now when nothing is known yet. */
+export async function knownPlanLimits(): Promise<PlanLimits> {
+  if (unknown()) await loadPlanLimits();
+  return planLimits.value;
+}
 
 export async function loadPlanLimits() {
   if (!GUEST_PLUS) return;

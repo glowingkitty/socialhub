@@ -175,6 +175,7 @@ extension AppModel {
     /// `agreed`: they already chose the smaller version for this share.
     func fitToPlan(_ items: [(PreparedPostMedia, blur: String?, filename: String?)], attachments: [ChatFileUpload],
                    files: PostDraftFiles, agreed: Bool = false) async throws -> [(PreparedPostMedia, blur: String?, filename: String?)] {
+        if let live = guest.live, !live.planLimitsKnown { await live.refreshPlanLimits() }
         let limits = planLimits
         guard let limit = limits.fileBytes else { return items }
         func tooLarge(_ bytes: Int) -> FileOverLimit {

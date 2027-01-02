@@ -519,7 +519,7 @@ public final class LiveSession {
     public var hasProfile: Bool { !name.isEmpty && consent?.isCurrent == true }
     public var isSignedIn: Bool { phase == .signedIn }
     /// Files are for accounts only (the server refuses guest uploads as well).
-    public var canAttachFiles: Bool { phase == .signedIn || (online && planLimits.fileBytes != nil) }
+    public var canAttachFiles: Bool { phase == .signedIn || (online && guestsMaySendFiles) }
     /// Online: requests, connections and chats can be read.
     var online: Bool { phase == .signedIn || status?.guestOnline == true }
     /// The People tab badge.
@@ -667,6 +667,8 @@ public final class LiveSession {
     @ObservationIgnored public var onDeviceSignedOut: (@MainActor () -> Void)?
     /// What the plan allows (PlanLimits.swift).
     public internal(set) var planLimits = PlanLimits()
+    /// The server answered once since this session opened.
+    public internal(set) var planLimitsKnown = false
     /// This device is paused: the account goes on on another one (Guest and Plus). Everything stays here.
     /// Remembered, so a restart never shows an app that seems to have lost things.
     public internal(set) var devicePaused = UserDefaults.standard.bool(forKey: "socialhub.device-paused") {

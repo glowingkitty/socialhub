@@ -31,7 +31,10 @@ extension LiveSession {
     public func refreshPlanLimits() async {
         guard GuestPlus.isOn(), online, let answer = try? await call("my_limits") else { return }
         planLimits = PlanLimits(answer)
+        planLimitsKnown = true
     }
+    /// Until the limits are known nobody is sent to sign up: `fitToPlan` and the core ask first.
+    var guestsMaySendFiles: Bool { GuestPlus.isOn() && (!planLimitsKnown || planLimits.fileBytes != nil) }
     /// A chat with several people: with Guest and Plus guests start small ones too, never communities.
     public var canStartGroups: Bool { canCreateGroups || (online && planLimits.groupMembers != nil) }
 }

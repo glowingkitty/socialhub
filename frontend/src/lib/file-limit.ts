@@ -4,7 +4,7 @@
  */
 import type { ChatItem } from "./chat-media";
 import { chatFileLimitText } from "./chat-files";
-import { planLimits } from "./plan-limits";
+import { knownPlanLimits } from "./plan-limits";
 import { processPostVideo, smallerVideo, VideoCanceled } from "./post-video";
 import { observable } from "./store";
 
@@ -20,7 +20,7 @@ export const fileLimit = observable<{ question: FileLimitQuestion | null }>({ qu
 
 /** The items as they may be sent; rejects with `VideoCanceled` when somebody decides not to. */
 export async function fitToPlan(items: ChatItem[]): Promise<ChatItem[]> {
-  const { fileBytes: limit, free } = planLimits.value;
+  const { fileBytes: limit, free } = await knownPlanLimits();
   if (!limit) return items;
   const out: ChatItem[] = [];
   for (const item of items) {

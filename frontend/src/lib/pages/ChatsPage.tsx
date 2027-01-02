@@ -202,8 +202,6 @@ export default function ChatsPage({
   useStore();
   useLanguage();
   const guestAccount = useGuestAccount();
-  // What the plan allows, before somebody starts or fills a group.
-  useEffect(() => { void loadPlanLimits(); }, [guestAccount]);
   const signupForFiles = guestAccount && !sendsFilesAsGuest() ? () => guestAccount("signup", { reason: t("chats.attachLockedGuest") }) : undefined;
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
