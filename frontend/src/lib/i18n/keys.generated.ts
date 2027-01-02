@@ -1046,6 +1046,7 @@ export interface MessageParams {
   "chats.fileFallback": undefined;
   "chats.fileGone": { "file": string | number };
   "chats.fileNamed": { "file": string | number };
+  "chats.fileOverLimit": { "size": string | number; "max": string | number };
   "chats.fileRequested": { "file": string | number };
   "chats.fileTooLarge": { "file": string | number; "size": string | number };
   "chats.fileWord": undefined;
@@ -1083,6 +1084,14 @@ export interface MessageParams {
   "chats.keepFor1h": undefined;
   "chats.keepFor1m": undefined;
   "chats.keptInChat": undefined;
+  "chats.limitFileLeave": undefined;
+  "chats.limitFileNote": { "size": string | number; "max": string | number };
+  "chats.limitFilePlus": { "max": string | number };
+  "chats.limitFilePlusNote": undefined;
+  "chats.limitFileTitle": undefined;
+  "chats.limitSmaller": undefined;
+  "chats.limitSmallerNote": { "size": string | number };
+  "chats.limitVideoTitle": undefined;
   "chats.linkPreviewAdd": undefined;
   "chats.linkPreviewLoading": undefined;
   "chats.linkPreviewUnavailable": undefined;
@@ -2021,6 +2030,7 @@ export interface MessageParams {
   "errors.connectionRateLimited": undefined;
   "errors.creatorStaysAdmin": undefined;
   "errors.dailyConnectionLimit": undefined;
+  "errors.dailyFilesLimit": undefined;
   "errors.deviceEnrollmentPending": undefined;
   "errors.documentTooLarge": undefined;
   "errors.emailAlreadyRegistered": undefined;

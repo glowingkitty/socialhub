@@ -18538,6 +18538,23 @@
         }
       }
     },
+    "chats.fileOverLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is %1$@. You can send files of up to %2$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei hat %1$@. Du kannst Dateien bis %2$@ senden."
+          }
+        }
+      }
+    },
     "chats.fileRequested": {
       "extractionState": "manual",
       "localizations": {
@@ -19178,6 +19195,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bleibt im Chat"
+          }
+        }
+      }
+    },
+    "chats.limitFileLeave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don’t send it"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht senden"
+          }
+        }
+      }
+    },
+    "chats.limitFileNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It has %1$@. Guests send up to %2$@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es sind %1$@. Gäste senden bis zu %2$@."
+          }
+        }
+      }
+    },
+    "chats.limitFilePlus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %1$@ with Plus"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu %1$@ mit Plus"
+          }
+        }
+      }
+    },
+    "chats.limitFilePlusNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each photo, video or file."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes Foto, Video oder jede Datei."
+          }
+        }
+      }
+    },
+    "chats.limitFileTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file is too big"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei ist zu groß"
+          }
+        }
+      }
+    },
+    "chats.limitSmaller": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send a smaller version"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleinere Version senden"
+          }
+        }
+      }
+    },
+    "chats.limitSmallerNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %1$@, still sharp on most screens."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etwa %1$@, auf den meisten Bildschirmen noch scharf."
+          }
+        }
+      }
+    },
+    "chats.limitVideoTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video is too big"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Video ist zu groß"
           }
         }
       }
@@ -34108,6 +34261,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast heute viele neue Kontakte geknüpft. Versuch es morgen noch mal."
+          }
+        }
+      }
+    },
+    "errors.dailyFilesLimit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That’s all for today: guests send up to 100 MB of files a day. You can send more tomorrow."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für heute ist Schluss: Gäste senden bis zu 100 MB Dateien am Tag. Morgen kannst du wieder welche senden."
           }
         }
       }

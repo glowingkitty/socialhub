@@ -114,5 +114,6 @@
   "subscriptionOfAnotherAccount": "This App Store subscription belongs to another account.",
   "invalidBackupCode": "That backup code is invalid or has already been used.",
   "resetExpired": "This reset expired or your security settings changed. Request a new email code.",
-  "noRecoveryPasskey": "This account has no recovery passkey. Try a recovery key or backup code."
+  "noRecoveryPasskey": "This account has no recovery passkey. Try a recovery key or backup code.",
+  "dailyFilesLimit": "That’s all for today: guests send up to 100 MB of files a day. You can send more tomorrow."
 }

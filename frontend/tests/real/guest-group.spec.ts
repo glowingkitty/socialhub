@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { meetThree } from './meet';
 
 /** With the new plans on (VITE_SOCIALHUB_GUEST_PLUS=1 for the build and the server, whose guests start groups of three). */
-test('a guest starts a small group, and one person more shows the free way and Plus', { tag: '@phone' }, async ({ page, browser }, info) => {
+test('a guest starts a small group and sends a small file; past each limit the free way and Plus show', { tag: '@phone' }, async ({ page, browser }, info) => {
   test.skip(process.env.VITE_SOCIALHUB_GUEST_PLUS !== '1', 'needs the new plans');
   test.setTimeout(600_000);
   const offer = await meetThree(page, browser);
@@ -35,4 +35,24 @@ test('a guest starts a small group, and one person more shows the free way and P
   await expect(page.getByRole('log', { name: 'Messages' }).getByText('You created the group “Supper club”')).toBeVisible();
   await expect(page.getByText('Group is full (3/3)')).toBeVisible();
   await page.screenshot({ path: info.outputPath('2-group.png') });
+
+  // Files: a small one goes, a big one asks first and can stay here.
+  const attach = (name: string, size: number) => page.locator('.composer input[type="file"], input[type="file"]').first().setInputFiles({ name, mimeType: 'application/zip', buffer: Buffer.alloc(size, 7) });
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  await attach('recipes.zip', 200_000);
+  await send.click();
+  const log = page.getByRole('log', { name: 'Messages' });
+  await expect(log.getByText('recipes.zip')).toBeVisible();
+  await expect(send).toHaveCount(0);
+  await attach('all-recipes.zip', 3 * 1024 * 1024);
+  await send.click();
+  await expect(limit).toHaveAccessibleName('This file is too big');
+  await expect(limit.getByText('It has 3 MB. Guests send up to 1 MB.')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('3-file.png') });
+  await limit.getByRole('button', { name: 'Don’t send it' }).click();
+  await expect(limit).toHaveCount(0);
+  await expect(log.getByText('all-recipes.zip')).toHaveCount(0);
+  // The small one is on the server, not only in this browser.
+  await page.reload();
+  await expect(log.getByText('recipes.zip')).toBeVisible({ timeout: 60_000 });
 });

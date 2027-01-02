@@ -123,6 +123,7 @@ import ModerationStatus from "./ModerationStatus";
 import { PlansPage } from "./PlansSettings";
 import { UpgradeHost } from "./UpgradeSheet";
 import KeepSafeHost from "./KeepSafeHost";
+import { FileLimitHost } from "./FileLimitSheet";
 import { PlusSignupHost } from "./PlusSignupSheet";
 import { PlusEndedHost } from "./PlusEndedSheet";
 import { metPeople } from "#lib/keep-safe";
@@ -1519,6 +1520,7 @@ export default function AppShell({
         state.settingsGroup = "plan";
         state.menuOpen = true;
       }} />
+      <FileLimitHost />
       {guestAccount ? <KeepSafeHost people={demo.people} onSignUp={() => guestAccount("signup", { plus: true })} /> : null}
       {signedIn ? <PlusSignupHost kept={{ people: metPeople(demo.people).length, chats: demo.conversations.filter(({ request }) => !request).length, notes: demo.contacts.filter(({ notes }) => notes?.trim()).length }} /> : null}
       {signedIn && !plusSignup.pending ? <PlusEndedHost onHistory={() => { state.settingsGroup = "backups"; state.menuOpen = true; }} /> : null}

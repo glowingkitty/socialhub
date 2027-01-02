@@ -34,3 +34,17 @@ test('the sheet comes only with one person too many, and keeps who was chosen', 
   await page.getByRole('searchbox').fill('');
   await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(4);
 });
+
+test('a big video can go smaller, or not at all; a long one and other files only with Plus', async ({ page }, info) => {
+  await page.goto(open('FileLimitSheet', 'dark'));
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toHaveAccessibleName('This video is too big');
+  await expect(sheet.getByText('It has 48 MB. Guests send up to 10 MB.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /Send a smaller version.*About 9 MB/ })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Don’t send it' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: `test-results/limits/${info.project.name}-video.png` });
+  await page.goto(open('FileLimitSheet', 'light', 'file'));
+  await expect(sheet).toHaveAccessibleName('This file is too big');
+  await expect(sheet.getByRole('button', { name: /smaller/ })).toHaveCount(0);
+  await page.screenshot({ path: `test-results/limits/${info.project.name}-file.png` });
+});

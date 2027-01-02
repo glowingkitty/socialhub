@@ -15,8 +15,8 @@ interface Way { icon: LucideName; title: string; note: string }
 export interface LimitSheetProps {
   title: string;
   note: string;
-  /** What works without paying; it really has to. */
-  free: Way & { onSelect: () => void };
+  /** What works without paying; it really has to. Missing when nothing does. */
+  free?: Way & { onSelect: () => void };
   plus: Way;
   /** "€3 a month, stop any time". */
   price: string;
@@ -34,7 +34,7 @@ export default function LimitSheet({ title, note, free, plus, price, leave, busy
   // Beside the sheet it opens over, not in it: otherwise that one's styles reach this one.
   return createPortal(<BottomSheet className="keep-safe limit-sheet" heading={title} note={note} tint="#6b3a28" closeDisabled={busy} onClose={onClose} data-component="LimitSheet"
     footer={<div className="keep-safe-actions">
-      <button type="button" className="limit-way" disabled={busy} onClick={free.onSelect}>{text(free)}<Lucide name="chevron-right" size={20} /></button>
+      {free ? <button type="button" className="limit-way" disabled={busy} onClick={free.onSelect}>{text(free)}<Lucide name="chevron-right" size={20} /></button> : null}
       <div className="limit-way">{text(plus)}</div>
       {error ? <p role="alert">{error}</p> : null}
       <MainButton icon="sparkles" label={t("billing.plusSignUp")} disabled={busy} onClick={onPlus} />
