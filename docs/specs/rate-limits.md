@@ -45,7 +45,8 @@ Members per chat (`group_members`): 20, the creator and guests included (409 `gr
 is full (20/20)"; [group invite links](group-invite-links.md)). See [group chats](group-chats.md).
 
 Payload caps: a guest's `mls_message` is at most 16 KiB (accounts: 256,000 bytes), so files
-cannot travel inline; larger messages get 413 `message_too_large`. A signed peer card is at
+cannot travel inline; larger messages get 413 `message_too_large`. Where guests may send files
+(`chat_files_by_plan`, off) they get the accounts' size. A signed peer card is at
 most 8 KiB (413 `card_too_large`; room for the largest mutual-connection hint list). A signed
 private profile packet is at most 112 KiB (413 `private_profile_too_large`; a padded plaintext
 of up to 72 KiB with a 48 KiB photo, docs/specs/private-profile.md). The durable PostgreSQL cap on connections a guest takes part

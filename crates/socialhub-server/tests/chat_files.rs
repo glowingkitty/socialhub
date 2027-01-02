@@ -321,6 +321,22 @@ fn what_may_be_sent_follows_the_plan() {
     };
     assert_eq!(days(&object), 7);
 
+    // Ten with a long description in one message: more than a guest's text message may have.
+    let mut items = vec![];
+    for n in 0..10 {
+        let mut item = file(&mut guest, &chat, &pdf(1_000), &format!("Plan {n}.pdf"));
+        item["summary"] = json!(["a".repeat(900), "b".repeat(900)]);
+        items.push(item);
+    }
+    guest.send_chat_media(&chat, "ten", items).unwrap();
+    alice.sync_chat(&chat).unwrap();
+    assert_eq!(last(&mut alice, &chat)["text"], "ten");
+    s.sql("UPDATE media_objects SET created_at=created_at-interval '2 days' WHERE purpose='chat_file'");
+    let limits = guest.my_limits().unwrap();
+    assert_eq!(limits["files_left_today"], 250_000);
+    let item = file(&mut guest, &chat, &small, "Plan.pdf");
+    guest.send_chat_media(&chat, "again", vec![item]).unwrap();
+
     // One file too big; then the day is used up, also when a file was taken back.
     let try_upload = |c: &mut Sdk, len: usize| {
         let data = pdf(len);

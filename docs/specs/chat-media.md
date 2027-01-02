@@ -29,7 +29,7 @@ height, duration_ms, blur, filename, file}]}` where `file` is the manifest with 
 `feed` and `poster` manifests (keys inside). Up to 10 items per message. Signed canonical JSON
 allows integers only, hence `duration_ms`. Other files keep the [attachment path](chat-attachments.md).
 **Guests can't send** photos, videos or files (the core and the server refuse; the attach button
-says "Create an account to send files"); they receive them. The attach control now says “Create a free account to send photos and files”.
+says "Create an account to send files"); they receive them. With [Guest and Plus](chat-files.md) (off) they can. The attach control now says “Create a free account to send photos and files”.
 
 ## In the chat
 

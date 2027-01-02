@@ -107,6 +107,17 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
 - **Guests** send text. Voice messages, photos, videos, files and stickers with uploaded artwork
   require signup. The microphone, camera and file controls open the signup sheet with the reason.
   Guests can play or download received media, and existing messages from guests remain readable.
+- **Guest and Plus** (built, off: `limits.chat_files_by_plan` on the server, `GUEST_PLUS` on the web,
+  `GuestPlus.released` in the app; all three are switched together). Guests send files of up to 10 MiB,
+  100 MiB a day, which wait seven days; with Plus 100 MiB a file, thirty days. Without the setting
+  everything above stays as it is. The server checks the declared and the received size (413
+  `file_too_large`, 429 `daily_files_limit`; files taken back still count) and `GET /me/limits` tells
+  the apps (`file_bytes`, `files_left_today`, `plus.file_bytes`). Over the limit a sheet asks before
+  anything is sent: a video can go as a smaller version of about 9 MB while it still looks good (up to
+  about 110 seconds), other files need Plus. A guest's message may then be as large as an account's,
+  since a message with ten photos carries their keys and previews and the server can't see which one
+  does. Code: web `file-limit.ts`, `FileLimitSheet.tsx`; Apple `LimitSheet.swift`, `PlanLimits.swift`.
+  When it is switched on, the privacy policy's "Guests can send text in chats" has to change too.
 
 ## Recording while you move around
 Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
