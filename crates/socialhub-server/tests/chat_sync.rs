@@ -637,6 +637,27 @@ fn a_device_paused_for_longer_than_the_server_keeps_messages_goes_on() {
          DELETE FROM chat_messages WHERE conversation_id='{chat}'"
     ));
 
+    // Before it takes over, it gets what it missed from the device in use, which approves.
+    ok(&mut laptop, "history_transfer_request", json!({}));
+    let asked = ok(&mut phone, "history_transfer_requests", json!({}));
+    ok(
+        &mut phone,
+        "history_transfer_approve",
+        json!({"id": asked[0]["id"]}),
+    );
+    ok(&mut laptop, "history_transfer_import", json!({}));
+    ok(&mut laptop, "history_transfer_complete", json!({}));
+    let held = paged(&mut laptop, &chat);
+    for text in [
+        "before the pause",
+        "during the pause",
+        "after the keys changed",
+    ] {
+        assert!(held.iter().any(|m| m.contains(text)), "{text}: {held:#?}");
+    }
+    // Still paused: it only fetched.
+    assert!(laptop.call("me", &json!({}), None).is_err());
+
     // What it had is still there, and it takes part again.
     ok(&mut laptop, "security_use_only", json!({}));
     assert_eq!(paged(&mut laptop, &chat), held);
@@ -648,7 +669,6 @@ fn a_device_paused_for_longer_than_the_server_keeps_messages_goes_on() {
     send(&mut bo, &chat, "welcome back");
     catch_up(&mut laptop, &chat);
     let now = paged(&mut laptop, &chat);
-    println!("laptop after: {now:#?}");
     assert!(
         now.iter().any(|m| m.contains("before the pause")),
         "{now:#?}"

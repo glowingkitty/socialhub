@@ -1039,6 +1039,8 @@ extension L10n {
         public static var overviewTitle: String { L10n.string("billing.overviewTitle", "Never lose your people") }
         /// Use this device instead
         public static var pausedHere: String { L10n.string("billing.pausedHere", "Use this device instead") }
+        /// Get my newer chats here first
+        public static var pausedHistory: String { L10n.string("billing.pausedHistory", "Get my newer chats here first") }
         /// Everything on this device is still here. With Plus, you can use all your devices.
         public static var pausedNote: String { L10n.string("billing.pausedNote", "Everything on this device is still here. With Plus, you can use all your devices.") }
         /// Sign up for Plus

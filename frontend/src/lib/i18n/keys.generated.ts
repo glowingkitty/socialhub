@@ -515,6 +515,7 @@ export interface MessageParams {
   "billing.overviewPrice": { "month": string | number; "year": string | number };
   "billing.overviewTitle": undefined;
   "billing.pausedHere": undefined;
+  "billing.pausedHistory": undefined;
   "billing.pausedNote": undefined;
   "billing.pausedPlus": undefined;
   "billing.pausedTitle": undefined;
