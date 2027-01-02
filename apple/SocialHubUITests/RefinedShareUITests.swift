@@ -32,6 +32,9 @@ final class RefinedShareUITests: SocialHubUITestCase {
         let tile = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'met-tile-'")).firstMatch
         waitFor(tile)
         XCTAssertFalse(app.buttons["met-remove"].exists)
+        // Always thirds of the row, also with fewer than three suggestions (18 at the sides, 10 between).
+        let sheet = app.descendants(matching: .any)["met-sheet"].firstMatch.frame
+        XCTAssertEqual(tile.frame.width, (sheet.width - 56) / 3, accuracy: 2)
         let name = tile.label
         tile.tap()
         app.buttons["met-save"].tap()
