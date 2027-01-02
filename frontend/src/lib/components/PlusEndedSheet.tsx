@@ -6,10 +6,11 @@
 import { useEffect, useState } from "react";
 import { t, useLanguage } from "#lib/i18n";
 import { backend } from "#lib/backend";
+import { session } from "#lib/backend/real";
 import { friendlyError } from "#lib/backend/errors";
 import type { SecurityDevice } from "#lib/backend/types";
 import { money, type BillingStatus } from "#lib/billing";
-import { devicePause } from "#lib/device-pause";
+import { setDevicePaused } from "#lib/device-pause";
 import { GUEST_PLUS } from "#lib/guest-plus";
 import { leaveForPayment } from "#lib/plus-signup";
 import { useStore } from "#lib/store";
@@ -101,7 +102,7 @@ export function PlusEndedHost({ onHistory }: { onHistory: () => void }) {
     onDevice={(device) => void run(async () => {
       await backend().security!.useOnly(device.id);
       setDevices(null);
-      if (!device.current) devicePause.on = true;
+      if (!device.current) setDevicePaused(true);
     })}
     onHistory={() => { setDevices(null); onHistory(); }} onClose={() => setDevices(null)} />;
 }
@@ -120,30 +121,37 @@ export function DevicePausedPage({ price, busy, error, onPlus, onUseHere }: Devi
   </section></main>;
 }
 
+/** Used again: a fresh start, as after any time away. */
+function goOn() {
+  setDevicePaused(false);
+  window.location.reload();
+}
+
 /** The page with its actions. It looks again whenever the person comes back to it. */
 export function DevicePausedHost() {
   useStore();
+  const ready = session.phase === "signed_in";
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const look = () => {
-      if (document.visibilityState !== "visible") return;
+      if (!ready || document.visibilityState !== "visible") return;
       backend().billing?.status().then((found) => {
         setStatus(found);
-        if (found && found.device_choice !== "paused") window.location.reload();
+        if (found && found.device_choice !== "paused") goOn();
       }).catch(() => undefined); // offline: looks again later
     };
     look();
     const timer = setInterval(look, 30_000);
     document.addEventListener("visibilitychange", look);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); };
-  }, []);
+  }, [ready]);
   const run = (task: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     task().catch((failure) => setError(friendlyError(failure, t("settings.plansError")))).finally(() => setBusy(false));
   };
   return <DevicePausedPage price={plusPrice(status)} busy={busy} error={error} onPlus={() => run(payForPlus)}
-    onUseHere={() => run(async () => { await backend().security!.useOnly(); window.location.reload(); })} />;
+    onUseHere={() => run(async () => { await backend().security!.useOnly(); goOn(); })} />;
 }

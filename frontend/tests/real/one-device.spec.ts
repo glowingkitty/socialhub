@@ -46,7 +46,11 @@ test('without Plus one device goes on, and the paused one keeps everything', { t
   for (const key of before.keys) expect(after.keys).toContain(key);
   // Still paused after a restart, never the log-in page.
   await one.reload();
-  await expect(paused(one)).toBeVisible({ timeout: 60_000 });
+  await expect(one.getByText(/isn’t saved in this browser/)).toHaveCount(0);
+  await expect(paused(one)).toBeVisible({ timeout: 5_000 });
+  await one.waitForTimeout(3_000); // nothing else shows once the app has started
+  await expect(one.getByText(/isn’t saved in this browser/)).toHaveCount(0);
+  await expect(one.locator('main')).toHaveCount(1);
   await one.screenshot({ path: info.outputPath('2-paused.png') });
 
   // Chosen instead: it goes on without logging in, with everything; now the other one is paused.

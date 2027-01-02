@@ -300,6 +300,13 @@
     "userDefaults": 1
    }
   },
+  "apple/SocialHubKit/Sources/SocialHubKit/LiveSession.swift": {
+   "class": "preference",
+   "reason": "Whether this device is paused (yes or no, no personal data).",
+   "kinds": {
+    "userDefaults": 1
+   }
+  },
   "apple/SocialHub/Sources/Features/Plans/KeepSafeSheet.swift": {
    "class": "preference",
    "reason": "When a guest was last asked to sign up for Plus (a time, no personal data).",
@@ -729,6 +736,13 @@
   "frontend/src/lib/app-lock.ts": {
    "class": "key",
    "reason": "App-lock on/off, delay and an Argon2id check value (never the PIN).",
+   "kinds": {
+    "localStorage": 1
+   }
+  },
+  "frontend/src/lib/device-pause.ts": {
+   "class": "preference",
+   "reason": "Whether this device is paused (yes or no, no personal data).",
    "kinds": {
     "localStorage": 1
    }
