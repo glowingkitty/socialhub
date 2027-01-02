@@ -61,7 +61,7 @@ import PublicProfileBanner from "#lib/components/PublicProfileBanner";
 import ProjectCard from "#lib/components/ProjectCard";
 import "#lib/components/ProjectOpen.css";
 import ProjectComposer from "#lib/components/ProjectComposer";
-import type { Project } from "#lib/types";
+import type { Project, Person } from "#lib/types";
 import { goto } from "#lib/router";
 import { fillerPosts } from "#lib/demo-filler";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
@@ -213,7 +213,7 @@ export default function ProfilePage({
   const pictureOrigin = useRef<HTMLElement | null>(null);
   const refs = useRef({}).current;
   // The guest preview's sample profiles are demo filler: never shown as connections.
-  let person = scannedPeer && contact ? { interests: [], ...contactPerson(contact), ...(scannedDetails?.id === scannedPeer ? scannedDetails : {}), id: scannedPeer, connected: false } as Person : guestSample ? { ...personById(personId), dummy: true } : personById(personId),
+  let person = scannedPeer && contact ? { ...contactPerson(contact), ...(scannedDetails?.id === scannedPeer ? scannedDetails : {}), id: scannedPeer, connected: false } as Person : guestSample ? { ...personById(personId), dummy: true } : personById(personId),
     own = personId === "me";
   const metOpening = useMetOpening(contact ? contact.meetingPlace : person && metPlaceOf(person));
   const target = own ? ownPostTarget(page.url) : null;

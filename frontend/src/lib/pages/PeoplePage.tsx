@@ -257,7 +257,9 @@ export default function PeoplePage({
   const contactsShown =
     (activeFilters.relation === "all" || activeFilters.relation === "met" || activeFilters.relation === "connections" || (REAL_BACKEND && activeFilters.relation === "close")) && !activeFilters.interests.length;
   // Private records linked to a SocialHub profile show on that person, not as their own card.
-  const ownContacts = demo.contacts.filter((contact) => !isProfileLink(contact, demo.people));
+  const ownContacts = demo.contacts.filter((contact) => scannedPeerOf(contact) || !isProfileLink(contact, demo.people));
+  // Just scanned: their card, with what is still to do, stands for them also when they are listed publicly.
+  const scannedIds = demo.contacts.flatMap((contact) => scannedPeerOf(contact) ?? []);
   const savedContacts = REAL_BACKEND && activeFilters.relation === "close"
     ? ownContacts.filter((contact) => contact.closeFriend)
     : ownContacts;
@@ -285,7 +287,7 @@ export default function PeoplePage({
   // Every signed-up account with a public profile (docs/specs/message-requests.md): after your
   // own circles, nearest city first (the server's order), before any dummy profile.
   const publicProfiles = directoryMode && (activeFilters.relation === "all" || activeFilters.relation === "discover")
-    ? directoryPeople(new Set(own.map(({ id }) => id))).filter((person) => personMatches(person))
+    ? directoryPeople(new Set([...own.map(({ id }) => id), ...scannedIds])).filter((person) => personMatches(person))
     : [];
   const shown = [...own, ...publicProfiles];
   // Dummy profiles come only after every real one: once the directory has no more pages.

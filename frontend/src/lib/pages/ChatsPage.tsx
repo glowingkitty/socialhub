@@ -65,7 +65,7 @@ import { goto, usePage } from "#lib/router";
 import { panels, openPanel, closePanel, historyBackLabel } from "#lib/panels";
 import { demo, ui, notify, personById, saveDemo, startChat } from "#lib/demo";
 import { lastSeenLine } from "#lib/last-seen";
-import { scanDraft } from "#lib/scan-chats";
+import { reopenScanChat, scanDraft } from "#lib/scan-chats";
 import type { Person } from "#lib/types";
 import ChatListItem from "#lib/components/ChatListItem";
 import CatchUpCard from "#lib/components/CatchUpCard";
@@ -270,6 +270,9 @@ export default function ChatsPage({
         initialSelectedId ??
         (inShell ? "" : demo.selectedChat)),
   );
+  // The chat with someone just scanned lives on this device only: after a reload it is made again.
+  const missingChat = selected ? "" : state.selectionOverride ?? initialSelectedId ?? "";
+  useEffect(() => { if (missingChat) reopenScanChat(missingChat); }, [missingChat]);
   useEffect(() => { focusSummaries(selected?.id); }, [selected?.id]);
   const draft = useMemo(() => {
     if (!selected || !panel) return undefined;

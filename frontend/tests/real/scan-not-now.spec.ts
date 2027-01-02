@@ -12,8 +12,9 @@ test('closing "Introduce yourself" loses nothing; scanning again works, also in 
   const context = await browser.newContext();
   const guest = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
+    const owner = account('notnow');
     const a = await context.newPage();
-    await startSignUp(a, account('notnow'));
+    await startSignUp(a, owner);
     await skipProfilePhotos(a, 'Lena Notnow');
     await a.goto('/#people');
     await opened(a);
@@ -50,15 +51,14 @@ test('closing "Introduce yourself" loses nothing; scanning again works, also in 
     await expect(field(b)).toHaveValue('Hello again');
     // In People they are first, with what is still to do; the text is there after a reload too.
     await b.reload();
-    await expect(details(b).getByRole('button', { name: 'Message', exact: true })).toBeVisible({ timeout: 30_000 });
-    await details(b).getByRole('button', { name: 'Message', exact: true }).click();
-    await expect(field(b)).toHaveValue('Hello again');
+    await expect(field(b)).toHaveValue('Hello again', { timeout: 30_000 });
     await expect(b.getByRole('region', { name: 'Conversation with Lena Notnow' }).getByText('You just met')).toBeVisible();
     await b.goto('/#people');
     await expect(b.getByRole('heading', { name: 'You recently met' })).toBeVisible();
     await expect(b.getByText('Message not sent yet')).toBeVisible();
     await b.getByText('Message not sent yet').scrollIntoViewIfNeeded();
     await b.screenshot({ path: info.outputPath('people.png') });
+    await expect(b.locator('[data-person-id]').filter({ hasText: owner.username }), 'once, not also as a public profile').toHaveCount(0);
     await b.getByRole('button', { name: "View Lena Notnow's profile" }).click();
     await expect(details(b).getByRole('heading', { name: 'Lena Notnow' }).first()).toBeVisible({ timeout: 30_000 });
     // The very same code again, in the new tab a phone's camera opens while the first one is still there.

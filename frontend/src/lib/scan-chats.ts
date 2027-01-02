@@ -76,6 +76,9 @@ export function scanChatFor(personId: string): string | null {
   return id;
 }
 
+/** After a reload in such a chat: the same chat again, with its text. */
+export const reopenScanChat = (chatId: string) => chatId.startsWith(REQUEST_CHAT_PREFIX) && scanChatFor(chatId.slice(REQUEST_CHAT_PREFIX.length));
+
 /** The ticket this tab still holds for them, also after a reload. */
 async function ticketFor(personId: string | undefined) {
   const known = scanOf(personId);

@@ -61,9 +61,7 @@ test('scan, profile, write, introduce yourself, connected: nothing is asked befo
 
     // Reloading goes on with the same scan.
     await b.reload();
-    await expect(lena(b)).toBeVisible({ timeout: 60_000 });
-    await toChat();
-    await field(b).fill('Hello from the scan');
+    await expect(field(b), 'the chat and its text are still there').toHaveValue('Hello from the scan', { timeout: 60_000 });
     await b.getByRole('button', { name: 'Send', exact: true }).click();
     await sheet(b).locator('input[type=file]').setInputFiles(await drawnPicture(b));
     await expect(sheet(b).getByRole('img', { name: 'Your picture' })).toBeVisible({ timeout: 30_000 });
