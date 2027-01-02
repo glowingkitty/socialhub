@@ -325,7 +325,7 @@ fn what_may_be_sent_follows_the_plan() {
     let mut items = vec![];
     for n in 0..10 {
         let mut item = file(&mut guest, &chat, &pdf(1_000), &format!("Plan {n}.pdf"));
-        item["summary"] = json!(["a".repeat(900), "b".repeat(900)]);
+        item["summary"] = json!(vec!["a".repeat(450); 4]);
         items.push(item);
     }
     guest.send_chat_media(&chat, "ten", items).unwrap();
