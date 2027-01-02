@@ -4,7 +4,7 @@ import { checkinState, loadCheckins } from "#lib/checkin-state";
 import { demo } from "#lib/demo";
 import { t, type PlainMessageKey } from "#lib/i18n";
 import { pictureSrc } from "#lib/media";
-import { ownMeetingPlace, pickOwnMeeting } from "#lib/met-context";
+import { noMeetingPlace, ownMeetingPlace, pickOwnMeeting } from "#lib/met-context";
 import { decodeImageFile } from "#lib/qr-scanner";
 import { useStore } from "#lib/store";
 import { pictureType } from "#lib/type-pictures";
@@ -128,7 +128,7 @@ export default function ShareLook({ name, qr, qrAlt, qrMs, status, onCopyCode, o
           : onCopyCode ? <button type="button" aria-label={t("profile.a11yCopyConnectionLink")} onClick={onCopyCode}>{image}</button> : image}
       </div>}
       <h1>{scanning ? t("profile.scanTheirCode") : name}</h1>
-      <MeetingCard place={here} onEdit={() => setMeeting(true)} />
+      {place === undefined && noMeetingPlace() ? null : <MeetingCard place={here} onEdit={() => setMeeting(true)} />}
       <div className="share-actions">
         <ActionRow
           start={{ icon: "user-plus", label: t("addContact.addWithoutScanning"), onClick: () => setAdding(true) }}

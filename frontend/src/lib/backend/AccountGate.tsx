@@ -11,6 +11,10 @@ import { GuestAccount, type GuestAccountTab, type OpenGuestAccount } from "./gue
 import { useStore } from "../store";
 import { ContactImportFlow } from "../pages/SignalImportPage";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
+import LockdownSheet from "../components/LockdownSheet";
+import AppLockPinSheet from "../components/AppLockPinSheet";
+import { needsAppCode } from "../app-lock";
+import { lockdownState, setLockdown } from "../lockdown";
 import ProfileBackgroundsEditor from "../components/ProfileBackgroundsEditor";
 import ProfileInterestsStep from "../components/ProfileInterestsStep";
 import PasswordStrength, { passwordProblem } from "../components/PasswordStrength";
@@ -19,7 +23,7 @@ import { privateNameProblem } from "../components/PrivateNameField";
 import { backend } from ".";
 import { useProfileImagePicker, type ProfileImageKind } from "../profile-images";
 import type { CropPoint } from "../profile-crop";
-import { notify } from "../demo";
+import { notify, personById } from "../demo";
 import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, recoverUsingPasskey, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { dismissLocalProfile, localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
@@ -409,13 +413,21 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
   const [name, setName] = useState(localProfile.name);
   const [nameError, setNameError] = useState("");
   const [saving, setSaving] = useState(false);
-  const pickerProps = { state: picker.state, step: signupProgress(kind), onChoose: (file: File) => void picker.choose(file),
+  const [sheet, setSheet] = useState(false);
+  const [choosePin, setChoosePin] = useState(false);
+  useStore();
+  const lockdown = lockdownState.on;
+  // Your own profile as it stands: the step shows it taking shape in the real profile header.
+  const person = personById("me");
+  const pickerProps = { person, state: picker.state, step: signupProgress(kind), onChoose: (file: File) => void picker.choose(file),
     onSave: (point?: CropPoint, strokes?: InkStroke[]) => void picker.save(point, strokes), onRemove: () => void picker.remove(), onCancel: picker.reset };
   if (kind === "public") return <ProfilePhotosStep kind="public" {...pickerProps} onSkip={onNext} onContinue={onNext} />;
   async function saveName() {
-    if (!backend().profileImages?.current("private")) return;
-    const problem = privateNameProblem(name, true);
+    // Lockdown waives the private name and face photo (docs/specs/lockdown.md LD-2).
+    if (!lockdown && !backend().profileImages?.current("private")) return;
+    const problem = privateNameProblem(name, !lockdown);
     if (problem) return setNameError(problem);
+    if (lockdown && !name.trim()) return onNext();
     const api = backend().sharedProfile;
     setSaving(true);
     try {
@@ -428,8 +440,14 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
     }
   }
   return (
-    <ProfilePhotosStep kind="private" {...pickerProps} name={name} nameError={nameError} saving={saving}
-      onNameChange={(value) => { setName(value); setNameError(""); }} onContinue={() => void saveName()} />
+    <>
+      <ProfilePhotosStep kind="private" {...pickerProps} name={name} nameError={nameError} saving={saving} lockdown={lockdown}
+        onRatherNot={() => setSheet(true)}
+        onNameChange={(value) => { setName(value); setNameError(""); }} onContinue={() => void saveName()} />
+      {sheet ? <LockdownSheet mode="on" onClose={() => setSheet(false)}
+        onConfirm={(places) => void setLockdown(true, places).then(() => { setSheet(false); setChoosePin(needsAppCode()); }, () => notify(t("privacy.lockdownSaveFailed")))} /> : null}
+      {choosePin ? <AppLockPinSheet after={0} lead={t("privacy.lockdownCodeLead")} onClose={() => setChoosePin(false)} /> : null}
+    </>
   );
 }
 /** The optional backgrounds step (private and public), after the profile pictures. */
@@ -794,7 +812,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     setGuestRoute(null);
   }, [phase, guestRoute]);
   useEffect(() => {
-    if (phase === "signed_in" && session.ownPrivateMissing && !signupPhotos.step) signupPhotos.step = "private";
+    if (phase === "signed_in" && session.ownPrivateMissing && !lockdownState.on && !signupPhotos.step) signupPhotos.step = "private";
   }, [phase, session.ownPrivateMissing, signupPhotos.step]);
   // No username on screen (owner, 28 Nov 2026); tests and styles read the signed-in state here.
   const signedInAs = phase === "signed_in" ? session.status?.account?.username ?? "" : null;
