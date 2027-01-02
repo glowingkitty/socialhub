@@ -53,7 +53,6 @@ impl<T: Transport> Client<T> {
 
     /// The guideline check of a group name; returns the normalized name.
     pub fn check_group_name(&mut self, name: &str) -> Result<String> {
-        ensure!(!self.is_anonymous(), "account_required");
         let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
         ensure!(
             !name.is_empty() && name.chars().count() <= GROUP_NAME_CHARS,
