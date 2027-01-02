@@ -163,10 +163,8 @@ export async function skipRemainingSignupSteps(page: Page, { dismissGift = true 
   await page.getByRole('dialog', { name: 'Add your people' }).getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('dialog', { name: /^(Add a photo of your face|Add a public photo|Add a background|What are you into\?)$/ })).toHaveCount(0);
 }
-/** Signup step 2: save a generated private photo (the face check is mocked). */
-export async function addPrivatePhoto(page: Page) {
-  const step = page.getByRole('dialog', { name: 'Add a photo of your face' });
-  await mockPrivatePhotoChecker(page.context());
+/** A drawn picture for the mocked face check: nobody's photo. */
+export async function drawnPicture(page: Page) {
   const data = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 640;
@@ -177,10 +175,14 @@ export async function addPrivatePhoto(page: Page) {
     paint.fillRect(160, 160, 320, 320);
     return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
   });
+  return { name: 'signup-fixture.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
+}
+/** Signup step 2: save a generated private photo (the face check is mocked). */
+export async function addPrivatePhoto(page: Page) {
+  const step = page.getByRole('dialog', { name: 'Add a photo of your face' });
+  await mockPrivatePhotoChecker(page.context());
   // The step's own file input (tapping the picture or "Choose a photo" opens it).
-  await step.getByLabel('Add a photo of your face', { exact: true }).setInputFiles({
-    name: 'signup-fixture.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64'),
-  });
+  await step.getByLabel('Add a photo of your face', { exact: true }).setInputFiles(await drawnPicture(page));
   await step.getByRole('button', { name: 'Use this photo' }).click();
   await expect(step.getByRole('button', { name: 'Change photo', exact: true })).toBeVisible({ timeout: 60_000 });
 }

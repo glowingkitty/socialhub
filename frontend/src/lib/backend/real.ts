@@ -2219,8 +2219,16 @@ export async function ensureGuestIdentity(reason: ProfileReason) {
   await claimDevice();
   if (session.phase === "signed_in") return;
   await requireLocalProfile(reason);
-  if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start", { name: localProfile.name }));
+  if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start", localProfile.name ? { name: localProfile.name } : undefined));
   else await syncProfileName();
+  // The face picture goes into the end-to-end encrypted private profile, and from there sealed to
+  // whoever they connect with; the server has no picture of someone without an account.
+  const picture = localProfile.picture;
+  if (picture) {
+    const { shared } = await core<{ shared?: SharedProfile }>("profile");
+    await core("profile_shared_set", { shared: { ...shared, photo: { mime: "image/jpeg", data: await base64(picture) } } });
+    if (localProfile.picture === picture) localProfile.picture = null;
+  }
   applyGuestMe();
 }
 /**
@@ -3567,7 +3575,8 @@ const realBackend: Backend = {
     },
     async create(id) {
       // One-to-one only: a group with just this person in it is not their chat.
-      const existing = demo.conversations.find((chat) => !chat.group && chat.personIds.length === 1 && chat.personIds[0] === id);
+      // A chat for a first message (request-chats.ts, scan-chats.ts) exists on this device only.
+      const existing = demo.conversations.find((chat) => !chat.group && !chat.request && chat.personIds.length === 1 && chat.personIds[0] === id);
       if (existing) return existing.id;
       const { id: chatId } = await core<{ id: string }>("chat_create", { peer_id: id.slice(AUTHOR_PREFIX.length) });
       await applyChat(await chatInfo(chatId));

@@ -237,6 +237,7 @@
   "saved": "Gespeichert.",
   "savedNotice": "Gespeichert. Deine Verbindungen sehen ihn Ende-zu-Ende-verschlüsselt.",
   "loadingProfile": "Dein Profil wird geladen …",
+  "introduceSendTo": "An {name} senden",
   "introduceTitle": "Stell dich vor",
   "introduceOnce": "Wird nur einmal gefragt.",
   "introducePictureAlt": "Dein Bild",

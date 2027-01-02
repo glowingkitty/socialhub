@@ -10276,6 +10276,8 @@ extension L10n {
         public static var introducePictureAlt: String { L10n.string("profile.introducePictureAlt", "Your picture") }
         /// Only seen by people you meet or message.
         public static var introduceSeen: String { L10n.string("profile.introduceSeen", "Only seen by people you meet or message.") }
+        /// Send to {name}
+        public static func introduceSendTo(name: String) -> String { L10n.format("profile.introduceSendTo", "Send to %1$@", [L10n.Arg.string(name)]) }
         /// Introduce yourself
         public static var introduceTitle: String { L10n.string("profile.introduceTitle", "Introduce yourself") }
         /// Invite

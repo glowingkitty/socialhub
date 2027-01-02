@@ -20,6 +20,7 @@ import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
 import { pollSocial, social } from "#lib/social";
 import { requestChatFor } from "#lib/request-chats";
+import { scanChatFor } from "#lib/scan-chats";
 import PublicProfileForm from "#lib/components/PublicProfileForm";
 import { draftFromContact } from "#lib/demo";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -430,6 +431,12 @@ export default function ProfilePage({
     if (contact) {
       const peer = contact.accounts?.find(({ kind }) => kind === "socialhub-peer" || kind === "socialhub-profile")?.raw;
       const chats = backend().chats;
+      const justScanned = peer && !demo.people.some(({ id, connected }) => id === peer && connected) ? scanChatFor(peer) : null;
+      if (justScanned) {
+        if (panel) openPanel({ kind: "chat", id: justScanned });
+        else void goto(sectionHref("chats", { query: { panel: `chat:${justScanned}` } }));
+        return;
+      }
       if (peer && chats) {
         void backend().refreshPeople?.().then(() => {
           if (!demo.people.some(({ id, connected }) => id === peer && connected)) {

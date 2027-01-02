@@ -296,7 +296,7 @@ export interface Conversation {
    * A message request in the regular chat UI (lib/request-chats.ts): `draft` until the first
    * message is sent, then `pending` (waiting for them) until they accept.
    */
-  request?: { personId: string; state: "draft" | "pending" };
+  request?: { personId: string; state: "draft" | "pending"; /** Just scanned: the first message makes the connection (scan-chats.ts). */ scan?: boolean };
   /**
    * Disappearing messages (docs/specs/disappearing-messages.md): seconds after sending that new
    * messages vanish for everyone (unset or 0: off). Accounts: from the core

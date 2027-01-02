@@ -5206,6 +5206,7 @@ export interface MessageParams {
   "profile.introduceOnce": undefined;
   "profile.introducePictureAlt": undefined;
   "profile.introduceSeen": undefined;
+  "profile.introduceSendTo": { "name": string | number };
   "profile.introduceTitle": undefined;
   "profile.invite": undefined;
   "profile.inviteCopied": undefined;

@@ -429,7 +429,9 @@ export default function ProfileHeader(props: Props) {
       : t("notifications.catchUpStopName", { name: (contact ? contactDisplayName(contact) : person?.name ?? "").split(" ")[0] }),
     onSelect: () => setCatchUpNever(catchUpKey, !isNever(catchUp.state, catchUpKey)),
   } : undefined;
-  const messageTitle = contact ? (messenger ? t("people.messageOn", { name: first, platform: messenger.label }) : t("people.noMessenger")) : undefined;
+  const messageTitle = contact ? (messenger ? t("people.messageOn", { name: first, platform: messenger.label })
+    // On SocialHub (a scanned code): they are written to right here.
+    : contact.accounts?.some(({ kind }) => kind === "socialhub-peer" || kind === "socialhub-profile") ? undefined : t("people.noMessenger")) : undefined;
   const lives = contact
     ? contact.homeCities?.length
       ? contact.homeCities.join(" · ")

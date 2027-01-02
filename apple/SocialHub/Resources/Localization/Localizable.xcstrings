@@ -90742,6 +90742,23 @@
         }
       }
     },
+    "profile.introduceSendTo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send to %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An %1$@ senden"
+          }
+        }
+      }
+    },
     "profile.introduceTitle": {
       "extractionState": "manual",
       "localizations": {
