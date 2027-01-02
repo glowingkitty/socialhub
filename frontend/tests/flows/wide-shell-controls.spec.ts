@@ -97,7 +97,7 @@ test.describe('wide shell controls', () => {
   test('bars return after scrolling, stay open over controls, and fold on the next scroll away', async ({ page }) => {
     await page.goto('/#posts');
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
-    const menu = page.getByRole('button', { name: /^Open (settings|menu)$/ });
+    const menu = page.getByRole('button', { name: /^(Open (settings|menu)|Back to Home)$/ });
     const fallback = shellControl(page, '.options-fab');
     await expect(nav).toBeVisible();
     await beginScrollGesture(page, 290);
@@ -130,7 +130,7 @@ test.describe('wide shell controls', () => {
     await expect(hidden(page)).toHaveCount(1);
     await bringBarsBack(page);
     await expect(nav).toBeVisible();
-    await nav.getByRole('link', { name: 'Posts' }).hover();
+    await nav.getByRole('link', { name: 'Events' }).hover();
     const scroll = await page.evaluate(() => scrollY);
     await page.mouse.wheel(0, 110);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
@@ -183,7 +183,7 @@ test.describe('wide shell controls', () => {
     await expect(hidden(page)).toHaveCount(1);
     await page.keyboard.press('Tab');
     await expect(hidden(page)).toHaveCount(0);
-    const menu = page.getByRole('button', { name: /^Open (settings|menu)$/ });
+    const menu = page.getByRole('button', { name: /^(Open (settings|menu)|Back to Home)$/ });
     await endScrollGesture(page);
     await expect(menu).toBeFocused();
     await page.mouse.wheel(0, 135);
@@ -285,6 +285,6 @@ test('hidden bars recover after scrolling and resizing in both directions', asyn
     }
     await expect(hidden(page)).toHaveCount(0);
     await expect(nav).toBeVisible();
-    await expect(nav.getByRole('link', { name: 'Posts' })).toHaveCSS('pointer-events', 'auto');
+    await expect(nav.getByRole('link', { name: 'Events' })).toHaveCSS('pointer-events', 'auto');
   }
 });

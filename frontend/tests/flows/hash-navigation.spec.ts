@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {healthy} from '../helpers';
+import {inNewLook} from '../refined';
 import {readShareCode} from '../qr';
 
 const section=(page:import('@playwright/test').Page)=>page.locator('.section-stack');
@@ -21,11 +22,11 @@ test('hash sections keep one app shell with Back, Forward, global queries and di
  await healthy(page);expect(errors).toEqual([]);await page.screenshot({path:`test-results/hash-navigation/sections-${info.project.name}.png`,animations:'disabled'});
 });
 
-test('legacy URLs redirect to fragments and unknown fragments safely render People',async({page})=>{
+test('legacy URLs redirect to fragments and unknown fragments safely render the start',async({page})=>{
  await page.goto('/events?palette=lagoon');await expect(section(page)).toHaveAttribute('data-section','events');
  await expect(page).toHaveURL(/\/\?palette=lagoon#events$/);
- await page.goto('/?palette=orchid#unrecognized-section');await expect(section(page)).toHaveAttribute('data-section','people');
- await expect(nav(page).getByRole('link',{name:'People',exact:true})).toHaveAttribute('aria-current','page');
+ await page.goto('/?palette=orchid#unrecognized-section');const home=await inNewLook(page);await expect(section(page)).toHaveAttribute('data-section',home?'home':'people');
+ await expect(nav(page).getByRole('link',{name:home?'Home':'People',exact:true})).toHaveAttribute('aria-current','page');
  await page.goto('/?palette=lagoon#spaces');await expect(section(page)).toHaveAttribute('data-section','spaces');await page.reload();await expect(section(page)).toHaveAttribute('data-section','spaces');
  await healthy(page);
 });
@@ -64,7 +65,7 @@ test('hash-only navigation actually animates section content and respects reduce
  await nav(page).getByRole('link',{name:'Events',exact:true}).click();await expect(section(page)).toHaveAttribute('data-section','events');
  await expect.poll(()=>page.evaluate(()=>(window as any).__sectionMotion.some((x:number)=>x>1))).toBe(true);
  await expect.poll(()=>page.evaluate(()=>(window as any).__sectionMotion.some((x:number)=>x< -1))).toBe(true);
- await page.emulateMedia({reducedMotion:'reduce'});await nav(page).getByRole('link',{name:'Posts',exact:true}).click();await expect(section(page)).toHaveAttribute('data-section','posts');
+ await page.emulateMedia({reducedMotion:'reduce'});await nav(page).getByRole('link',{name:'Chats',exact:true}).click();await expect(section(page)).toHaveAttribute('data-section','chats');
  await expect(page.locator('.section-content')).toHaveCount(1);await expect(page.locator('.section-content')).toHaveCSS('transform','none');await healthy(page);
 });
 

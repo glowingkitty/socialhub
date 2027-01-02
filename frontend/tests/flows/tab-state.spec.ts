@@ -19,14 +19,14 @@ test('returning to Chats keeps its conversation, scroll position and unsent draf
   await messages.evaluate(el => { el.scrollTop = 24; });
   await expect.poll(() => messages.evaluate(el => el.scrollTop)).toBe(24);
 
-  await tab(page, 'Posts');
+  await tab(page, 'Spaces');
   if (wide) await expect(chat).toBeVisible();
   else await expect(chat).toHaveCount(0);
-  // Opening a different pane on Posts also unmounts the chat on a wide viewport.
+  // Opening a different pane on Spaces also unmounts the chat on a wide viewport.
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
 
-  // An unread update that arrives while Posts is open must not move this reading position.
+  // An unread update that arrives while Spaces is open must not move this reading position.
   await page.evaluate(async () => {
     const { demo } = await import('/src/lib/demo.ts' as string) as typeof import('../../src/lib/demo');
     demo.conversations.find(chat => chat.id === 'makers')!.unread = 1;
@@ -40,7 +40,7 @@ test('returning to Chats keeps its conversation, scroll position and unsent draf
   await page.keyboard.press('Escape');
   await expect(chat).toHaveCount(0);
   await expect(page).toHaveURL(wide ? /#events$/ : /#chats$/);
-  await tab(page, 'Posts');
+  await tab(page, 'Spaces');
   await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#context-pane')).toHaveCount(0);
@@ -58,14 +58,8 @@ test('each tab restores its own detail and Back stays on the current tab', async
   await page.getByRole('button', { name: /^View 40C3: Chaos Communication Congress/ }).click();
   await expect(pane.getByRole('heading', { name: /40C3/ })).toBeVisible();
   const event = new URL(page.url()).searchParams.get('panel');
-  await tab(page, 'Posts');
-  await viewButton(page, 'grid').click();
-  await page.locator('#main-content .section-list .post-grid-tile').first().click();
-  await page.getByRole('button', { name: 'View post', exact: true }).click();
-  await expect(pane.locator('.post-detail .post-card')).toBeVisible();
-  const post = new URL(page.url()).searchParams.get('panel');
 
-  for (const [name, detail] of [['People', profile], ['Events', event], ['Posts', post], ['Events', event]]) {
+  for (const [name, detail] of [['People', profile], ['Events', event], ['People', profile], ['Events', event]]) {
     await tab(page, name!);
     expect(new URL(page.url()).searchParams.get('panel')).toBe(detail);
     await expect(pane).toBeVisible();
@@ -80,7 +74,6 @@ test('each tab restores its own detail and Back stays on the current tab', async
 
 const rootTabs = [
   { tab: 'People', hash: 'people', panel: 'profile:marco' },
-  { tab: 'Posts', hash: 'posts', panel: 'post:craft-night' },
   { tab: 'Events', hash: 'events', panel: 'event:crafting' },
   { tab: 'Spaces', hash: 'communities', panel: 'space:xhain' },
   { tab: 'Chats', hash: 'chats', panel: 'chat:makers' },
@@ -130,9 +123,9 @@ test('reselecting a wide tab clears its borrowed pane without closing the source
   test.skip(page.viewportSize()!.width < 900, 'A narrow tab does not borrow a pane.');
   await page.goto('/?panel=chat:makers#chats');
   const pane = page.locator('#context-pane');
-  await tab(page, 'Posts');
+  await tab(page, 'Spaces');
   await expect(pane.getByRole('log')).toBeVisible();
-  await tab(page, 'Posts');
+  await tab(page, 'Spaces');
   await expect(pane).toHaveCount(0);
   await tab(page, 'Chats');
   await expect(pane.getByRole('log')).toBeVisible();

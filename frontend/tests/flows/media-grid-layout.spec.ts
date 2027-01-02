@@ -49,7 +49,7 @@ for (const [width, columns] of [[390, 2], [768, 2], [1200, 3], [1512, 3]]) {
     // Refined events keep to a narrower list on wide windows; the posts' photos still take the full width.
     if (refined) expect(eventBounds.width).toBeLessThanOrEqual(content);
     else expect(eventBounds.width).toBe(content);
-    await page.getByRole('link', { name: 'Posts', exact: true }).click();
+    await page.evaluate(() => { location.hash = 'posts'; });
     await viewControl(page, 'grid').click();
     const grid = page.locator('#main-content .section-list .post-grid').first();
     // Refined photos stand three in a row from the tablet on (PostGrid.css).

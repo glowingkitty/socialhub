@@ -106,8 +106,8 @@ test('locked recording keeps the pill on other tabs', async ({ page }) => {
   await slide(page, at, 0, -110);
   await page.mouse.up();
   await expect(page.getByRole('button', { name: 'Pause recording' })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Posts' }).click();
-  // Phones: the pill. Wide screens keep the chat open beside Posts, with its own locked controls.
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Events' }).click();
+  // Phones: the pill. Wide screens keep the chat open beside Events, with its own locked controls.
   if ((page.viewportSize()?.width ?? 0) < 900) await expect(page.getByRole('group', { name: /^Recording a voice message for / })).toBeVisible();
   else await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
 });

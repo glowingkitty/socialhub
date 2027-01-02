@@ -33,10 +33,10 @@ test('scrollable content fades only toward available content and leaves controls
   await expect(bottom).toHaveCSS('opacity', '0');
   await expect(top).toHaveCSS('opacity', '1');
   // The fade overlays must never intercept a floating navigation control.
-  const posts = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Posts', exact: true });
-  await posts.click();
-  await expect(page.locator('.post-card').first()).toBeVisible();
-  await expect(page).toHaveURL(/#posts$/);
+  const events = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Events', exact: true });
+  await events.click();
+  await expect(page.locator('.section-stack')).toHaveAttribute('data-section', 'events');
+  await expect(page).toHaveURL(/#events$/);
 });
 
 test('right pane scroll fades follow its bounds independently of the left section', async ({ page }, testInfo) => {

@@ -6079,6 +6079,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "socialhub-home"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "socialhub-media-meta"
 version = "0.1.0"
 dependencies = [

@@ -81,7 +81,7 @@ test('recording keeps running across tabs and chats; the pill returns to it; sto
   await expect(pill(page)).toBeVisible();
   await coversNothing(page);
 
-  await tabBar(page).getByRole('link', { name: 'Posts', exact: true }).click();
+  await tabBar(page).getByRole('link', { name: 'Events', exact: true }).click();
   await expect(pill(page)).toBeVisible();
   await expect(pill(page)).toContainText('Christopher');
   await coversNothing(page);
@@ -129,7 +129,7 @@ test('cancel and stop from the pill without going back', async ({ page }) => {
   await openChat(page, /^Open conversation with Christopher/);
   await startRecording(page);
   await openChat(page, /^Open conversation with Friday Makers, group/);
-  await tabBar(page).getByRole('link', { name: 'Posts', exact: true }).click();
+  await tabBar(page).getByRole('link', { name: 'Events', exact: true }).click();
   await pill(page).getByRole('button', { name: 'Cancel recording' }).click();
   await expect(pill(page)).toHaveCount(0);
   await openChat(page, /^Open conversation with Christopher/);

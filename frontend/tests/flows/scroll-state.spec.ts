@@ -93,7 +93,7 @@ test('Share opened from far down Posts starts at its top', async ({ page }) => {
 });
 
 test('Settings opened from far down a list sits in the viewport', async ({ page }) => {
-  await page.goto('/#posts');
+  await page.goto('/#people');
   await scrollPage(page, 4000);
   await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
   const menu = page.getByRole('dialog', { name: 'Settings' });

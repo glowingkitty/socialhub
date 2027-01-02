@@ -152,7 +152,7 @@ for (const height of [664, 844]) test.describe(`390 × ${height}`, () => {
     const spaces = page.locator(".nav-position").getByText("Spaces", { exact: true });
     for (const visit of ["the post", "its comments"]) {
       await page.goto("/#people");
-      await page.locator(".nav-position").getByText("Posts", { exact: true }).click();
+      await page.evaluate(() => { location.hash = "posts"; });
       const photo = page.getByRole("button", { name: "Open photo fullscreen" }).first();
       await expect(photo).toBeVisible();
       // Only its upper part is in view, so closing has to move the list.

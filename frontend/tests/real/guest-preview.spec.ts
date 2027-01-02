@@ -33,7 +33,7 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   page.on("request", (request) => { if (request.url().includes("/auth/device/")) deviceRequests.push(request.url()); });
   // Someone new sees "Log in" on the start page; the other sections have the profile button.
   await expect(page.locator(".app-header").getByRole("button", { name: "Log in", exact: true })).toBeVisible();
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Posts" }).click();
+  await page.evaluate(() => { location.hash = "posts"; });
   const profileButton = page.getByRole("button", { name: "Your profile", exact: true });
   await expect(profileButton.getByTestId("profile-person-icon")).toBeVisible();
   await expect(profileButton.locator("img")).toHaveCount(0);
@@ -81,7 +81,7 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   captions.endStep("Open signup only after choosing the banner button.");
   await page.getByRole("dialog", { name: "SocialHub account" }).getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Posts" }).click();
+  await page.evaluate(() => { location.hash = "posts"; });
   await expect(page.getByText("Coffee in Berlin")).toBeVisible();
   const publicPost = page.locator(".post-feed article[data-component=PostCard]").filter({ hasText: "Coffee in Berlin" });
   await expect(publicPost).toBeVisible();

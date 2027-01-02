@@ -43,7 +43,7 @@ async function openChristopher(page: Page) {
 
 test.beforeEach(async ({ page }) => fakeMicrophone(page));
 
-test('a voice message keeps playing on the Posts tab, with the mini-player above the tab bar', async ({ page }) => {
+test('a voice message keeps playing on another tab, with the mini-player above the tab bar', async ({ page }) => {
   await openChristopher(page);
   const before = await log(page).locator('.cf-voice').count();
   await sendVoice(page, 4000);
@@ -54,7 +54,7 @@ test('a voice message keeps playing on the Posts tab, with the mini-player above
   // Inside its chat there is no mini-player.
   await expect(mini(page)).toHaveCount(0);
 
-  await tabBar(page).getByRole('link', { name: 'Posts', exact: true }).click();
+  await tabBar(page).getByRole('link', { name: 'Events', exact: true }).click();
   await expect(log(page)).toHaveCount(0);
   // Still playing: the app's own audio element, not one inside the (closed) chat.
   await expect.poll(async () => (await player(page))?.paused).toBe(false);
@@ -74,7 +74,7 @@ test('a voice message keeps playing on the Posts tab, with the mini-player above
   await mini(page).getByRole('button', { name: 'Play', exact: true }).click();
   await expect.poll(async () => (await player(page))?.paused).toBe(false);
 
-  // Other tabs too (People, Events): it keeps playing.
+  // Other tabs too (People): it keeps playing.
   await tabBar(page).getByRole('link', { name: 'People', exact: true }).click();
   await expect.poll(async () => (await player(page))?.paused).toBe(false);
   await expect(mini(page)).toBeVisible();
@@ -92,7 +92,7 @@ test('stop in the mini-player ends playback', async ({ page }) => {
   await sendVoice(page, 4000);
   await expect(log(page).locator('.cf-voice')).toHaveCount(before + 1, { timeout: 10_000 });
   await log(page).locator('.cf-voice').nth(before).getByRole('button', { name: 'Play voice message' }).click();
-  await tabBar(page).getByRole('link', { name: 'Posts', exact: true }).click();
+  await tabBar(page).getByRole('link', { name: 'Events', exact: true }).click();
   await expect(mini(page)).toBeVisible();
   await mini(page).getByRole('button', { name: 'Stop playback' }).click();
   await expect(mini(page)).toHaveCount(0);
@@ -110,7 +110,7 @@ test('the run of voice messages goes on to the next one while you are on another
   await expect.poll(async () => (await player(page))?.paused).toBe(false);
   const first = (await player(page))!.src;
 
-  await tabBar(page).getByRole('link', { name: 'Posts', exact: true }).click();
+  await tabBar(page).getByRole('link', { name: 'Events', exact: true }).click();
   // The first ends and the second starts by itself, with the chat closed.
   await expect.poll(async () => (await player(page))!.src, { timeout: 8_000 }).not.toBe(first);
   await expect.poll(async () => (await player(page))?.paused).toBe(false);

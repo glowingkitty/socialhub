@@ -14,7 +14,7 @@ test("signup checks the chosen username globally and suggests free ones @phone",
   await page.goto("/#people");
   await opened(page);
   // The start page shows someone new "Log in"; the profile button is on the other sections.
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Posts" }).click();
+  await page.evaluate(() => { location.hash = "posts"; });
   await page.getByRole("button", { name: "Your profile", exact: true }).click();
   await acceptProfileSheet(page, taken.username);
   await page.goto("/#people");

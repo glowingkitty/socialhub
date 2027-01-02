@@ -86,8 +86,8 @@ export function switchTab(section: Section, palette: string, wide: boolean, scro
     state: detail ? { tabPaneOwner: saved ? section : owner } satisfies HistoryState : {},
   });
 }
-const SECTION_LABELS: Record<string, MessageKey> = {
-  people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats", add_contact: "shell.sectionAddContact", profile: "common.profile",
+const SECTION_LABELS: Record<Section, MessageKey> = {
+  home: "common.home", people: "common.people", posts: "common.posts", events: "common.events", spaces: "common.spaces", chats: "common.chats", add_contact: "shell.sectionAddContact", profile: "common.profile",
 };
 const KIND_LABELS: Record<Panel["kind"], MessageKey> = {
   share: "common.share", profile: "common.profile", event: "shell.kindEvent", space: "shell.kindSpace", chat: "shell.kindChat", contact: "shell.kindContact", post: "shell.kindPost", project: "shell.kindProjects",
@@ -99,8 +99,8 @@ export function setPanelNamer(namer: (panel: Panel) => string | undefined) { nam
 export function screenLabel(url: URL): string {
   const panel = panelFromUrl(url);
   if (panel) return nameOf(panel) ?? t(KIND_LABELS[panel.kind]);
-  const section = url.hash.slice(1) || "people";
-  return SECTION_LABELS[section] ? t(SECTION_LABELS[section]) : section[0].toUpperCase() + section.slice(1);
+  // The Spaces list's address still says #communities: the section names itself, never the address.
+  return t(SECTION_LABELS[sectionForUrl(url)]);
 }
 const historyState = (): HistoryState => (typeof history === "undefined" ? {} : (history.state as HistoryState | null) ?? {});
 /** The label of the screen Back returns to, when the open panel was opened inside the app. */

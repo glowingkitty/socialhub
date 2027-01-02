@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import AppShell from "#lib/components/AppShell";
+import HomePage from "#lib/pages/HomePage";
 import PeoplePage from "#lib/pages/PeoplePage";
 import GuestBrowse from "#lib/pages/GuestBrowse";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -57,6 +58,7 @@ function Screen({ section }: { section: Section }) {
   const guestAccount = useGuestAccount();
   // A scanned code opens over an empty page: no start page, and none of its pictures and requests, behind it.
   if (guestAccount && section === "people" && connectionScan.link && connectionScan.code) return null;
+  if (section === "home") return <HomePage />;
   if (guestAccount && section !== "add_contact" && section !== "chats") return <GuestBrowse section={section} onSignup={() => guestAccount("signup")} />;
   switch (section) {
     case "people":
