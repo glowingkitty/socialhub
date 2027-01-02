@@ -634,7 +634,7 @@ fn a_device_paused_for_longer_than_the_server_keeps_messages_goes_on() {
     // 40 days later the server has none of it any more.
     s.sql(&format!(
         "UPDATE account_devices SET last_seen_at=now()-interval '40 days' WHERE paused_at IS NOT NULL;
-         DELETE FROM chat_messages WHERE chat_id='{chat}'"
+         DELETE FROM chat_messages WHERE conversation_id='{chat}'"
     ));
 
     // What it had is still there, and it takes part again.
