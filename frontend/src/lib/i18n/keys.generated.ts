@@ -5199,6 +5199,14 @@ export interface MessageParams {
   "profile.guestTitle": undefined;
   "profile.guestUsernameNote": undefined;
   "profile.guidelinesLink": undefined;
+  "profile.introduceEncrypted": undefined;
+  "profile.introduceLockdown": undefined;
+  "profile.introduceName": undefined;
+  "profile.introduceNameHelp": undefined;
+  "profile.introduceOnce": undefined;
+  "profile.introducePictureAlt": undefined;
+  "profile.introduceSeen": undefined;
+  "profile.introduceTitle": undefined;
   "profile.invite": undefined;
   "profile.inviteCopied": undefined;
   "profile.inviteFailed": undefined;

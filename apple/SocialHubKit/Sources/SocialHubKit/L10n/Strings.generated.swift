@@ -10262,6 +10262,22 @@ extension L10n {
         public static var guestUsernameNote: String { L10n.string("profile.guestUsernameNote", "You choose a public username when you create an account.") }
         /// Read the community guidelines
         public static var guidelinesLink: String { L10n.string("profile.guidelinesLink", "Read the community guidelines") }
+        /// End-to-end encrypted
+        public static var introduceEncrypted: String { L10n.string("profile.introduceEncrypted", "End-to-end encrypted") }
+        /// No face picture? Use Lockdown mode
+        public static var introduceLockdown: String { L10n.string("profile.introduceLockdown", "No face picture? Use Lockdown mode") }
+        /// What do people call you?
+        public static var introduceName: String { L10n.string("profile.introduceName", "What do people call you?") }
+        /// First name or nickname. Better not your full name.
+        public static var introduceNameHelp: String { L10n.string("profile.introduceNameHelp", "First name or nickname. Better not your full name.") }
+        /// Asked only once.
+        public static var introduceOnce: String { L10n.string("profile.introduceOnce", "Asked only once.") }
+        /// Your picture
+        public static var introducePictureAlt: String { L10n.string("profile.introducePictureAlt", "Your picture") }
+        /// Only seen by people you meet or message.
+        public static var introduceSeen: String { L10n.string("profile.introduceSeen", "Only seen by people you meet or message.") }
+        /// Introduce yourself
+        public static var introduceTitle: String { L10n.string("profile.introduceTitle", "Introduce yourself") }
         /// Invite
         public static var invite: String { L10n.string("profile.invite", "Invite") }
         /// Invite copied, paste it in the chat
