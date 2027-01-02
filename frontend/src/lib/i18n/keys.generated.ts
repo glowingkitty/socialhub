@@ -5199,6 +5199,7 @@ export interface MessageParams {
   "profile.guestTitle": undefined;
   "profile.guestUsernameNote": undefined;
   "profile.guidelinesLink": undefined;
+  "profile.introduceCall": { "name": string | number };
   "profile.introduceEncrypted": undefined;
   "profile.introduceLockdown": undefined;
   "profile.introduceName": undefined;

@@ -237,6 +237,7 @@
   "saved": "Saved.",
   "savedNotice": "Saved. Your connections see it end-to-end encrypted.",
   "loadingProfile": "Loading your profile…",
+  "introduceCall": "Call {name}",
   "introduceSendTo": "Send to {name}",
   "introduceTitle": "Introduce yourself",
   "introduceOnce": "Asked only once.",

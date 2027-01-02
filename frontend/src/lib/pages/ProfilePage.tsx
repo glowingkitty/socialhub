@@ -20,7 +20,7 @@ import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
 import { pollSocial, social } from "#lib/social";
 import { requestChatFor } from "#lib/request-chats";
-import { scanChatFor } from "#lib/scan-chats";
+import { connectToCall, scanChatFor, scanOf } from "#lib/scan-chats";
 import PublicProfileForm from "#lib/components/PublicProfileForm";
 import { draftFromContact } from "#lib/demo";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -292,7 +292,9 @@ export default function ProfilePage({
 
   const contactPhotoInput = useRef<HTMLInputElement>(null);
   const [contactPhotoFile, setContactPhotoFile] = useState<File>();
-  const mediaContact = contact ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
+  /** Just scanned and not connected yet (owner, 1 Jan 2027): their profile to look at, not an entry to edit. */
+  const scannedPeer = contact?.accounts?.map(({ raw }) => raw).find((raw) => scanOf(raw));
+  const mediaContact = contact && !scannedPeer ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
   // Signed-up accounts (tests may stand in for them: backend/test-profile-media.ts).
   const ownMediaEditable = (REAL_BACKEND || testProfileMediaEnabled()) && own && !publicProfile && !contact && backend().profileImages?.available();
   const shownBackground = backgroundOf(displayPerson);
@@ -834,13 +836,17 @@ export default function ProfilePage({
           hideMeet={!!guestAccount && !linkedChat}
           tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={!guestPerson && !guestAccount && canShareProfile(displayPerson) ? follow : undefined}
-          onAddPhone={contact ? () => {
+          onAddPhone={contact && !scannedPeer ? () => {
             if (state.tab !== "About me") selectTab("About me"); // i18n-ignore: tab id
             window.setTimeout(() => window.dispatchEvent(new CustomEvent("reach-add", { detail: { id: contact.id, field: "phone" } })), 60);
           } : undefined}
           onInvite={contact && canInviteContact(contact) ? () => inviteContact(contact) : undefined}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink && !linkedChat ? undefined : () => message()}
-          onCall={contact ? (contact.phone?.trim() ? () => { window.location.href = `tel:${contact.phone!.replace(/[^\d+]/g, "")}`; } : undefined) : otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
+          onCall={scannedPeer ? () => {
+            void connectToCall(scannedPeer).then((id) => startCall(id), (error: Error) => {
+              if (error.message !== "profile_required") notify(friendlyError(error, t("addContact.connectionOpenFailed")));
+            });
+          } : contact ? (contact.phone?.trim() ? () => { window.location.href = `tel:${contact.phone!.replace(/[^\d+]/g, "")}`; } : undefined) : otherPerson && relationOf(person) !== "other" && (!REAL_BACKEND || backend().chats) ? call : undefined}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onConfirmMet={incomingMet && backend().connectionCodes ? () => {

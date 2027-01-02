@@ -90623,6 +90623,23 @@
         }
       }
     },
+    "profile.introduceCall": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call %1$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ anrufen"
+          }
+        }
+      }
+    },
     "profile.introduceEncrypted": {
       "extractionState": "manual",
       "localizations": {

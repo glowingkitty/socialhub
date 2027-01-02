@@ -53,6 +53,12 @@ test('closing "Introduce yourself" loses nothing; scanning again works, also in 
     // The very same code again, in the new tab a phone's camera opens while the first one is still there.
     const c = await guest.newPage();
     await scan(c, first, 'same-code-new-tab');
+    // Calling first asks the same, named after the call; closing it calls nobody.
+    await details(c).getByRole('button', { name: /^Call/ }).first().click();
+    await expect(sheet(c).getByRole('button', { name: 'Call Lena' })).toBeVisible();
+    await c.screenshot({ path: info.outputPath('call-sheet.png') });
+    await sheet(c).getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(c.getByRole('dialog')).toHaveCount(0);
     const d = await guest.newPage();
     await scan(d, await link(), 'next-code');
     await mockPrivatePhotoChecker(guest);

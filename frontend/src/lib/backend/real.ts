@@ -676,6 +676,15 @@ let peerImageAgain = false;
  * a thumb only when it changed; a connection's private thumb is fetched again after a while
  * (a new one arrives with their peer card, which the status doesn't version).
  */
+/** The picture someone without an account shares, opened on this device (guest-picture.ts). */
+async function guestPictureUrl(id: string): Promise<string | null> {
+  const { shared } = await core<{ shared?: SharedProfile }>("private_profile_refresh", { peer_id: id }).catch((error: Error) => {
+    if (/private_profile_missing/.test(error.message)) return { shared: undefined };
+    throw error;
+  });
+  const photo = shared && sharedToDraft(shared).photo;
+  return photo ? URL.createObjectURL(photo) : null;
+}
 function refreshPeerImages(): Promise<void> {
   if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve();
   if (peerImageRefresh) {
@@ -695,7 +704,9 @@ function refreshPeerImages(): Promise<void> {
         if (notConnected(id)) status.private = status.pending = false;
         // Their newer private picture is on its way: loading, never their public one.
         const pending = !status.private && !!status.pending;
-        const kind: ProfileImageKind | null = status.private ? "private" : pending ? null : status.public ? "public" : null;
+        // Without an account there is no picture on the server: it is in their encrypted private profile.
+        const guestPicture = !status.private && !pending && !status.public && !!person.guest && !!connectedIds && !notConnected(id);
+        const kind: ProfileImageKind | null = status.private || guestPicture ? "private" : pending ? null : status.public ? "public" : null;
         const version = kind === "private" ? status.private_revision ?? privateImageVersions[id] : status.public?.version;
         const key = pending ? "pending" : `${kind}:${version ?? ""}`;
         let entry = known;
@@ -704,8 +715,15 @@ function refreshPeerImages(): Promise<void> {
           // while the server and encrypted peer card report the same revision.
           let url: string | null = null;
           if (kind) {
-            try { url = await imageUrl(id, kind); }
-            catch { if (known?.key === key && !known.loading) continue; }
+            try { url = guestPicture ? await guestPictureUrl(id) : await imageUrl(id, kind); }
+            catch {
+              if (known?.key === key && !known.loading) continue;
+              if (guestPicture) {
+                // The key comes with their card: just connected, ask again soon; later with the usual round.
+                if (Date.now() - Date.parse(person.connectedAt ?? "") < 10 * 60_000) anyPending = true;
+                continue;
+              }
+            }
           }
           if (generation !== peerImageGeneration) {
             if (url) URL.revokeObjectURL(url);
@@ -722,7 +740,7 @@ function refreshPeerImages(): Promise<void> {
             dropSized(known.url);
           }
           // A private picture that didn't download is loading too (asked again soon).
-          const loading = pending || (kind === "private" && !url);
+          const loading = pending || (kind === "private" && !url && !guestPicture);
           entry = { key, url, ai: kind === "public" && !!status.public?.ai, at: Date.now(), kind, loading };
           if (kind === "public" && !url) peerImages.delete(id);
           else peerImages.set(id, entry);
@@ -2268,6 +2286,16 @@ export async function connectDevice(reason: ProfileReason = "connect") {
     // Told once, when the device identity is created on our server (data-inventory F7).
     notify(t(GUEST_EXPIRY_NOTICE));
   }
+  await publishGuestPicture();
+}
+/**
+ * The encrypted private profile was saved before this device was online; the core publishes it with the
+ * next own code. Someone who only scans shows none, so whoever they connect with could not open their
+ * picture: publish it before connecting. Still encrypted; only people with the profile key open it.
+ */
+async function publishGuestPicture() {
+  const { shared, shared_published } = await core<{ shared?: SharedProfile; shared_published?: boolean }>("profile");
+  if (shared?.photo && shared_published === false) await core("profile_shared_set", { shared });
 }
 /** Shown once when a guest's device first registers with the server. */
 export const GUEST_EXPIRY_NOTICE: PlainMessageKey = "onboarding.guestExpiryNotice";

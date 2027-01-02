@@ -18,9 +18,9 @@ export default function LocalProfileSheet() {
   const [lockdown, setLockdownOpen] = useState(false);
   const prompt = localProfile.prompt;
   if (!prompt) return null;
-  // Someone the first message goes to: the shared sheet (owner, 1 Jan 2027).
+  // The first message or call to someone just scanned: the shared sheet (owner, 1 Jan 2027).
   if (REFINED && prompt.to && !prompt.renewal) return <>
-    <IntroduceYourselfSheet action={t("profile.introduceSendTo", { name: prompt.to.trim().split(/\s+/)[0] })} actionIcon="send"
+    <IntroduceYourselfSheet action={t(prompt.to.action === "call" ? "profile.introduceCall" : "profile.introduceSendTo", { name: prompt.to.name.trim().split(/\s+/)[0] })} actionIcon={prompt.to.action === "call" ? "phone" : "send"}
       initialName={localProfile.name} lockdown={lockdownState.on} onLockdown={() => setLockdownOpen(true)} onClose={dismissLocalProfile}
       onSubmit={({ name, picture }) => acceptLocalProfile(name, new Date(), picture)} />
     {lockdown ? <LockdownSheet mode="on" onClose={() => setLockdownOpen(false)}

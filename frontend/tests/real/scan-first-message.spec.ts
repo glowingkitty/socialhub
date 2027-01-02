@@ -43,6 +43,7 @@ test('scan, profile, write, introduce yourself, connected: nothing is asked befo
     await expect(b.getByRole('region', { name: /details$/ }).getByRole('button', { name: 'Message', exact: true })).toBeVisible();
     await b.waitForTimeout(600); // the picture only: the page has slid in
     await b.screenshot({ path: info.outputPath('1-profile.png') });
+    await expect(b.getByRole('region', { name: /details$/ }).getByRole('button', { name: /Upload|phone number/ }), 'nothing to edit').toHaveCount(0);
     await toChat();
     await expect(asked(b)).toHaveCount(0);
     await field(b).fill('Hello from the scan');
@@ -67,6 +68,7 @@ test('scan, profile, write, introduce yourself, connected: nothing is asked befo
     await expect(sheet(b)).toHaveCount(0);
     const bubble = (page: Page) => page.locator('[data-component=MessageBubble]').filter({ hasText: 'Hello from the scan' }).first();
     await expect(bubble(b)).toBeVisible({ timeout: 60_000 });
+    await expect(b.getByRole('region', { name: 'Conversation with Lena Firstmsg' }), 'her name, not her username').toBeVisible();
     await b.screenshot({ path: info.outputPath('4-sent.png') });
 
     const close = a.getByRole('button', { name: 'Close share profile' });
@@ -74,7 +76,12 @@ test('scan, profile, write, introduce yourself, connected: nothing is asked befo
     await a.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Chats' }).click();
     await a.getByRole('button', { name: /^Open conversation with Robin Firstmsg/ }).click({ timeout: 90_000 });
     await expect(bubble(a)).toBeVisible({ timeout: 60_000 });
+    // Robin has no account: the picture comes out of their encrypted profile.
+    await expect(a.getByRole('region', { name: 'Conversation with Robin Firstmsg' }).locator('img[src^="blob:"]').first()).toBeVisible({ timeout: 60_000 });
+    await a.waitForTimeout(600); // the picture only
     await a.screenshot({ path: info.outputPath('5-lena.png') });
     expect(sent.some((body) => body.includes('Robin Firstmsg') || body.includes('Hello from the scan')), 'name and text never leave readable').toBe(false);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.some((body) => body.includes('/9j/4AAQSkZJRg')), 'nor the picture').toBe(false);
   } finally { await context.close(); await guest.close(); }
 });

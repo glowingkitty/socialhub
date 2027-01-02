@@ -22,6 +22,8 @@ export interface Consent {
   terms: string;
   privacy: string;
 }
+/** The action that waits for the sheet, and for whom. */
+export interface ProfileAction { name: string; action: "send" | "call" }
 export type ProfileReason = "profile" | "share" | "connect" | "chat" | "contact";
 
 const PROFILE_KEY = "socialhub-local-profile";
@@ -74,7 +76,7 @@ export const localProfile = observable({
   username: stored.username,
   consent: typeof localStorage === "undefined" ? null : read<Consent>(CONSENT_KEY),
   /** Set while the name and consent sheet is open. */
-  prompt: null as null | { reason: ProfileReason; renewal: boolean; /** Who the action is for ("Send to Lena"). */ to?: string },
+  prompt: null as null | { reason: ProfileReason; renewal: boolean; /** What the button finishes ("Send to Lena"). */ to?: ProfileAction },
   /** The face picture just given, until the private profile has it; never stored here. */
   picture: null as Blob | null,
 });
@@ -108,7 +110,7 @@ let waiting: { resolve: () => void; reject: (error: Error) => void }[] = [];
  * Resolves once a name exists and the current documents are accepted. Opens the sheet when
  * needed; rejects with `profile_required` if it is dismissed.
  */
-export function requireLocalProfile(reason: ProfileReason, to?: string): Promise<void> {
+export function requireLocalProfile(reason: ProfileReason, to?: ProfileAction): Promise<void> {
   if (hasLocalProfile()) return Promise.resolve();
   localProfile.prompt ??= { reason, renewal: !!localProfile.name && !!localProfile.consent, to };
   return new Promise((resolve, reject) => waiting.push({ resolve, reject }));

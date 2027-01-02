@@ -10262,6 +10262,8 @@ extension L10n {
         public static var guestUsernameNote: String { L10n.string("profile.guestUsernameNote", "You choose a public username when you create an account.") }
         /// Read the community guidelines
         public static var guidelinesLink: String { L10n.string("profile.guidelinesLink", "Read the community guidelines") }
+        /// Call {name}
+        public static func introduceCall(name: String) -> String { L10n.format("profile.introduceCall", "Call %1$@", [L10n.Arg.string(name)]) }
         /// End-to-end encrypted
         public static var introduceEncrypted: String { L10n.string("profile.introduceEncrypted", "End-to-end encrypted") }
         /// No face picture? Use Lockdown mode
